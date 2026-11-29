@@ -209,7 +209,11 @@ class FFBooking_Rest {
 	public static function slots( $request ) {
 		$event = FFBooking_Event_Types::get_by_slug( (string) $request->get_param( 'event' ) );
 
-		if ( ! $event || ! $event['active'] ) {
+		// Die Vorschau aus dem Backend zeigt auch Termintypen, die noch nicht buchbar sind.
+		// Das gilt nur fuer angemeldete Admins, die Anfrage traegt dafuer den REST-Nonce.
+		$preview = $request->get_param( 'preview' ) && current_user_can( 'manage_options' );
+
+		if ( ! $event || ( ! $event['active'] && ! $preview ) ) {
 			return new WP_Error( 'ffbooking_unknown_event', __( 'This appointment type does not exist.', 'fines-finest-booking' ), array( 'status' => 404 ) );
 		}
 

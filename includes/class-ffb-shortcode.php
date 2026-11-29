@@ -32,6 +32,66 @@ class FFBooking_Shortcode {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_for_content' ) );
 		// Prioritaet 1: vor den Weiterleitungen von WordPress, die einen alten Link sonst umbiegen oder verlieren.
 		add_action( 'template_redirect', array( __CLASS__, 'maybe_standalone_cancel' ), 1 );
+		add_action( 'template_redirect', array( __CLASS__, 'maybe_standalone_preview' ), 1 );
+	}
+
+	/**
+	 * Termintyp fuer die Vorschau aus dem Backend, nur fuer angemeldete Admins.
+	 *
+	 * @return array|null
+	 */
+	public static function preview_event() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nur Anzeige, geschuetzt durch die Rechtepruefung.
+		$id = isset( $_GET['ffbooking_preview'] ) ? absint( wp_unslash( $_GET['ffbooking_preview'] ) ) : 0;
+		if ( ! $id || ! current_user_can( 'manage_options' ) || ! FFBooking_Install::ready() ) {
+			return null;
+		}
+
+		return FFBooking_Event_Types::get( $id );
+	}
+
+	/**
+	 * Vorschau-Adresse ausserhalb der Buchungsseite: eigene, schlanke Seite.
+	 * Auf der Buchungsseite zeigt der Shortcode die Vorschau im Design der Website.
+	 */
+	public static function maybe_standalone_preview() {
+		if ( is_admin() ) {
+			return;
+		}
+		$event = self::preview_event();
+		if ( ! $event || ( self::is_booking_page_request() && ! post_password_required() ) ) {
+			return;
+		}
+
+		nocache_headers();
+		status_header( 200 );
+		header( 'Content-Type: text/html; charset=utf-8' );
+		?>
+<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+<head>
+	<meta charset="<?php bloginfo( 'charset' ); ?>">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex, nofollow">
+	<title>
+	<?php
+	/* translators: %s: name of the appointment type */
+	echo esc_html( sprintf( __( 'Preview: %s', 'fines-finest-booking' ), $event['title'] ) );
+	?>
+	</title>
+	<?php
+	self::enqueue();
+	wp_add_inline_style( 'ffbooking-frontend', 'body{margin:0;padding:3rem 1.25rem;background:' . ffbooking_get_color( 'color_bg_deep' ) . ';}.ffb{max-width:760px;margin:0 auto;}' );
+	wp_print_styles( array( 'ffbooking-frontend' ) );
+	?>
+</head>
+<body>
+	<?php echo self::render_widget( $event, 45, '', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_widget() escaped jede Ausgabe selbst. ?>
+	<?php wp_print_scripts( array( 'ffbooking-frontend' ) ); ?>
+</body>
+</html>
+		<?php
+		exit;
 	}
 
 	/**
@@ -257,7 +317,7 @@ class FFBooking_Shortcode {
 			$weekdays_short[] = $wp_locale->get_weekday_abbrev( $name );
 		}
 
-		return array(
+		$config = array(
 			'root'          => esc_url_raw( rest_url( FFBooking_Rest::NS ) ),
 			'consentText'   => ffbooking_get_setting( 'consent_text' ),
 			// Ohne eigene Adresse gilt die Datenschutzseite aus Einstellungen, Datenschutz.
@@ -299,8 +359,16 @@ class FFBooking_Shortcode {
 				'cancelConfirm'   => __( 'Yes, cancel appointment', 'fines-finest-booking' ),
 				/* translators: 1: weekday name, 2: day of month, 3: month name */
 				'longDate'        => __( '%1$s, %3$s %2$d', 'fines-finest-booking' ),
+				'previewSubmit'   => __( 'Preview: booking is switched off', 'fines-finest-booking' ),
 			),
 		);
+
+		// Nur in der Vorschau: Mit dem REST-Nonce erkennt die Schnittstelle den angemeldeten Admin.
+		if ( self::preview_event() ) {
+			$config['nonce'] = wp_create_nonce( 'wp_rest' );
+		}
+
+		return $config;
 	}
 
 	/**
@@ -360,6 +428,12 @@ class FFBooking_Shortcode {
 		$cancel_token = self::cancel_token();
 		if ( $cancel_token ) {
 			return self::render_cancel( $cancel_token );
+		}
+
+		// Vorschau aus dem Backend: zeigt den gewaehlten Termintyp, auch wenn er noch nicht buchbar ist.
+		$preview = self::preview_event();
+		if ( $preview ) {
+			return self::render_widget( $preview, (int) $atts['days'], '', true );
 		}
 
 		$slug = sanitize_title( $atts['event'] );
@@ -445,16 +519,28 @@ class FFBooking_Shortcode {
 	 * @param array  $event  Termintyp.
 	 * @param int    $days   Vorschau-Tage.
 	 * @param string $quelle Herkunft aus dem Shortcode.
+	 * @param bool   $preview Vorschau aus dem Backend: zeigt einen Hinweis, Buchen ist gesperrt.
 	 * @return string
 	 */
-	protected static function render_widget( $event, $days, $quelle = '' ) {
+	protected static function render_widget( $event, $days, $quelle = '', $preview = false ) {
 		$notify = (string) ffbooking_get_setting( 'notify_email' );
 		$link   = '<a href="mailto:' . esc_attr( $notify ) . '">' . esc_html( $notify ) . '</a>';
 
 		ob_start();
 		?>
 		<div class="ffb">
-			<div class="ffb-widget" data-ffb-widget data-event="<?php echo esc_attr( $event['slug'] ); ?>" data-days="<?php echo (int) max( 7, $days ); ?>" data-quelle="<?php echo esc_attr( self::resolve_source( $quelle ) ); ?>">
+			<?php if ( $preview ) : ?>
+				<p class="ffb-note ffb-preview-note">
+				<?php
+				echo esc_html(
+					$event['active']
+						? __( 'Preview for you as admin. Visitors see the same calendar. Nothing can be booked here.', 'fines-finest-booking' )
+						: __( 'Preview for you as admin. This appointment type is not bookable yet, visitors do not see it. Nothing can be booked here.', 'fines-finest-booking' )
+				);
+				?>
+				</p>
+			<?php endif; ?>
+			<div class="ffb-widget" data-ffb-widget data-event="<?php echo esc_attr( $event['slug'] ); ?>" data-days="<?php echo (int) max( 7, $days ); ?>" data-quelle="<?php echo esc_attr( self::resolve_source( $quelle ) ); ?>"<?php echo $preview ? ' data-preview="1"' : ''; ?>>
 				<div class="ffb-loading"><?php echo esc_html__( 'Loading appointments …', 'fines-finest-booking' ); ?></div>
 			</div>
 			<noscript>

@@ -493,3 +493,9 @@ textarea.ffb-field__input {
 		width: 100%;
 	}
 }
+
+/* Vorschau aus dem Backend */
+.ffb .ffb-preview-note {
+	margin: 0 0 1rem;
+	border-left: 3px solid var(--ffb-accent);
+}

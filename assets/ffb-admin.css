@@ -236,3 +236,45 @@
 		margin-bottom: 4px;
 	}
 }
+
+/* ---------- Termintyp: Geschaeftszeiten uebernehmen und Vorschau ---------- */
+.ffb-admin .ffb-copy-hours {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: .4em .8em;
+	margin: 0 0 1em;
+}
+
+.ffb-admin .ffb-preview__list {
+	max-width: 46em;
+	margin: .75em 0 1em;
+	padding: .75em 1em;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 2px;
+}
+
+.ffb-admin .ffb-preview__list[aria-busy="true"] { opacity: .6; }
+
+.ffb-admin .ffb-preview__days {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: .35em 1.2em;
+	margin: 0;
+}
+
+.ffb-admin .ffb-preview__days dt { font-weight: 600; }
+
+.ffb-admin .ffb-preview__days dd { margin: 0; }
+
+.ffb-admin .ffb-preview__note { margin: 0 0 .6em; color: #996800; }
+
+.ffb-admin .ffb-preview__empty { margin: 0; }
+
+.ffb-admin .ffb-preview__error { margin: 0; color: #d63638; }
+
+@media (max-width: 600px) {
+	.ffb-admin .ffb-preview__days { grid-template-columns: 1fr; }
+	.ffb-admin .ffb-preview__days dd { margin-bottom: .5em; }
+}

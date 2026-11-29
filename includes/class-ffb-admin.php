@@ -38,6 +38,7 @@ class FFBooking_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_init', array( __CLASS__, 'handle_actions' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+		add_action( 'wp_ajax_ffbooking_preview_slots', array( __CLASS__, 'ajax_preview_slots' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'activation_notice' ) );
 		add_action( 'admin_notices', array( 'FFBooking_Install', 'admin_notices' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FFBOOKING_FILE ), array( __CLASS__, 'plugin_links' ) );
@@ -131,12 +132,17 @@ class FFBooking_Admin {
 			'ffbooking-admin',
 			'FFBOOKING_ADMIN',
 			array(
-				'copied'      => __( 'Copied', 'fines-finest-booking' ),
+				'copied'         => __( 'Copied', 'fines-finest-booking' ),
 				/* translators: %s: the ending of every Google client ID */
-				'idSuffix'    => sprintf( __( 'The client ID ends with %s. Copy it again in full.', 'fines-finest-booking' ), FFBooking_Google_Check::CLIENT_SUFFIX ),
-				'idSwapped'   => __( 'This looks like the client secret. Enter the client ID here and the secret in the field below.', 'fines-finest-booking' ),
-				'secretIsId'  => __( 'This looks like the client ID. Enter the client secret here, it usually starts with GOCSPX-.', 'fines-finest-booking' ),
-				'spaces'      => __( 'There is a space or line break in it. Copy the value again.', 'fines-finest-booking' ),
+				'idSuffix'       => sprintf( __( 'The client ID ends with %s. Copy it again in full.', 'fines-finest-booking' ), FFBooking_Google_Check::CLIENT_SUFFIX ),
+				'idSwapped'      => __( 'This looks like the client secret. Enter the client ID here and the secret in the field below.', 'fines-finest-booking' ),
+				'secretIsId'     => __( 'This looks like the client ID. Enter the client secret here, it usually starts with GOCSPX-.', 'fines-finest-booking' ),
+				'spaces'         => __( 'There is a space or line break in it. Copy the value again.', 'fines-finest-booking' ),
+				'ajaxUrl'        => admin_url( 'admin-ajax.php' ),
+				'previewNonce'   => wp_create_nonce( 'ffbooking_preview' ),
+				'previewLoading' => __( 'Calculating free times …', 'fines-finest-booking' ),
+				'previewError'   => __( 'The preview could not be loaded.', 'fines-finest-booking' ),
+				'hoursCopied'    => __( 'Business hours copied. Save to keep them.', 'fines-finest-booking' ),
 			)
 		);
 	}
@@ -479,6 +485,28 @@ class FFBooking_Admin {
 		$input = isset( $_POST['ffb'] ) ? wp_unslash( $_POST['ffb'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Missing -- Nonce prueft handle_actions(), die Werte werden unten einzeln bereinigt.
 		$id    = isset( $_POST['ffbooking_id'] ) ? (int) $_POST['ffbooking_id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce prueft handle_actions().
 
+		$result = FFBooking_Event_Types::save( self::event_data_from_input( (array) $input ), $id );
+
+		if ( is_wp_error( $result ) ) {
+			set_transient( 'ffbooking_admin_error', $result->get_error_message(), 60 );
+			wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-event-types&ffbooking_notice=error' ) );
+			exit;
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . (int) $result . '&ffbooking_notice=saved' ) );
+		exit;
+	}
+
+	/**
+	 * Macht aus den Feldern des Termintyp-Formulars die Daten fuer FFBooking_Event_Types::save().
+	 *
+	 * Speichern und Vorschau nutzen dieselbe Umwandlung. So zeigt die Vorschau genau das,
+	 * was nach dem Speichern gilt.
+	 *
+	 * @param array $input Rohes Formular-Array, bereits ohne Schraegstriche.
+	 * @return array
+	 */
+	public static function event_data_from_input( $input ) {
 		$availability = array();
 		foreach ( array_keys( self::weekdays() ) as $day ) {
 			$availability[ (string) $day ] = self::windows_from_selects( $input, 'day_' . $day );
@@ -492,7 +520,7 @@ class FFBooking_Admin {
 
 		$questions = self::parse_questions( isset( $input['questions'] ) ? (string) $input['questions'] : '' );
 
-		$data = array(
+		return array(
 			'title'            => $input['title'] ?? '',
 			'slug'             => $input['slug'] ?? '',
 			'description'      => $input['description'] ?? '',
@@ -513,17 +541,165 @@ class FFBooking_Admin {
 			'active'           => ! empty( $input['active'] ),
 			'sort_order'       => $input['sort_order'] ?? 0,
 		);
+	}
 
-		$result = FFBooking_Event_Types::save( $data, $id );
-
-		if ( is_wp_error( $result ) ) {
-			set_transient( 'ffbooking_admin_error', $result->get_error_message(), 60 );
-			wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-event-types&ffbooking_notice=error' ) );
-			exit;
+	/**
+	 * Vorschau der freien Zeiten aus dem noch nicht gespeicherten Formular (admin-ajax).
+	 *
+	 * Rechnet mit denselben Regeln wie die Buchungsseite: Geschaeftszeiten, Vorlauf, Puffer,
+	 * Sperrtage, belegte Zeiten aus Google und bestehende Buchungen. Speichert nichts.
+	 */
+	public static function ajax_preview_slots() {
+		check_ajax_referer( 'ffbooking_preview', 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You are not allowed to do this.', 'fines-finest-booking' ) ), 403 );
+		}
+		if ( ! FFBooking_Install::ready() ) {
+			wp_send_json_error( array( 'message' => __( 'The database tables of the plugin are missing.', 'fines-finest-booking' ) ), 500 );
 		}
 
-		wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . (int) $result . '&ffbooking_notice=saved' ) );
-		exit;
+		$input = isset( $_POST['ffb'] ) ? wp_unslash( $_POST['ffb'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Die Werte bereinigen event_data_from_input() und preview_event().
+		$id    = isset( $_POST['ffbooking_id'] ) ? (int) $_POST['ffbooking_id'] : 0;
+
+		$event = self::preview_event( self::event_data_from_input( (array) $input ), $id );
+		$days  = 14;
+		$data  = FFBooking_Availability::get_slots( $event, '', $days );
+
+		if ( is_wp_error( $data ) ) {
+			wp_send_json_error( array( 'message' => __( 'The busy times from Google Calendar could not be loaded, so no preview is possible right now. The reason is in the error log in the settings.', 'fines-finest-booking' ) ), 503 );
+		}
+
+		$out = array();
+		foreach ( $data['days'] as $day ) {
+			$date   = new DateTimeImmutable( $day['date'] . ' 12:00:00', ffbooking_timezone() );
+			$labels = array();
+			foreach ( $day['slots'] as $slot ) {
+				$labels[] = $slot['label'];
+			}
+			$out[] = array(
+				/* translators: date format for the slot preview, see https://www.php.net/manual/datetime.format.php */
+				'label' => wp_date( __( 'D, M j', 'fines-finest-booking' ), $date->getTimestamp() ),
+				'slots' => $labels,
+			);
+		}
+
+		$notes = array();
+		if ( ! FFBooking_Google::is_connected() ) {
+			$notes[] = __( 'Google Calendar is not connected. Busy times from your calendar are not taken into account.', 'fines-finest-booking' );
+		}
+		if ( empty( $event['active'] ) ) {
+			$notes[] = __( 'This appointment type is not bookable at the moment. On the booking page nobody sees these times yet.', 'fines-finest-booking' );
+		}
+
+		wp_send_json_success(
+			array(
+				'days'  => $out,
+				'empty' => empty( $out ) ? self::preview_empty_reason( $event ) : '',
+				'notes' => $notes,
+			)
+		);
+	}
+
+	/**
+	 * Baut aus den Formulardaten einen Termintyp, wie ihn FFBooking_Event_Types::get() liefern wuerde.
+	 *
+	 * @param array $data Ergebnis von event_data_from_input().
+	 * @param int   $id   ID des Termintyps, 0 fuer neu.
+	 * @return array
+	 */
+	public static function preview_event( $data, $id ) {
+		// Gleiche Untergrenzen wie FFBooking_Event_Types::save().
+		$zahl = static function ( $value, $min ) {
+			return max( $min, (int) $value );
+		};
+
+		return array(
+			'id'            => (int) $id,
+			'slug'          => '',
+			'title'         => sanitize_text_field( (string) $data['title'] ),
+			'duration'      => $zahl( $data['duration'], 5 ),
+			'slot_step'     => $zahl( $data['slot_step'], 5 ),
+			'buffer_before' => $zahl( $data['buffer_before'], 0 ),
+			'buffer_after'  => $zahl( $data['buffer_after'], 0 ),
+			'min_notice'    => $zahl( $data['min_notice'], 0 ),
+			'max_days'      => $zahl( $data['max_days'], 1 ),
+			'daily_limit'   => $zahl( $data['daily_limit'], 0 ),
+			'availability'  => FFBooking_Event_Types::normalize_availability( $data['availability'] ),
+			'blackouts'     => FFBooking_Event_Types::clean_blackouts( $data['blackouts'] ),
+			'active'        => empty( $data['active'] ) ? 0 : 1,
+		);
+	}
+
+	/**
+	 * Nennt den wahrscheinlichsten Grund, warum die Vorschau keine Zeiten zeigt.
+	 *
+	 * @param array $event Termintyp aus preview_event().
+	 * @return string
+	 */
+	public static function preview_empty_reason( $event ) {
+		$has_windows = false;
+		foreach ( $event['availability'] as $windows ) {
+			if ( ! empty( $windows ) ) {
+				$has_windows = true;
+				break;
+			}
+		}
+		if ( ! $has_windows ) {
+			return __( 'No free times in the next 14 days: no time windows are set for any weekday.', 'fines-finest-booking' );
+		}
+
+		$global = FFBooking_Availability::global_limits();
+		if ( $global['enforce'] ) {
+			$overlap = false;
+			foreach ( $event['availability'] as $day => $windows ) {
+				$hours = isset( $global['hours'][ $day ] ) ? $global['hours'][ $day ] : array();
+				if ( FFBooking_Availability::intersect_windows( $windows, $hours ) ) {
+					$overlap = true;
+					break;
+				}
+			}
+			if ( ! $overlap ) {
+				return __( 'No free times in the next 14 days: the time windows lie completely outside the business hours from the settings.', 'fines-finest-booking' );
+			}
+		}
+
+		return __( 'No free times in the next 14 days. Check the minimum notice, the blocked days and your Google Calendar.', 'fines-finest-booking' );
+	}
+
+	/**
+	 * Geschaeftszeiten aus den Einstellungen fuer den Knopf "Geschaeftszeiten uebernehmen".
+	 *
+	 * @return array Wochentag 1 bis 7 => Liste von [von, bis]. Leer, wenn keine eingetragen sind.
+	 */
+	public static function business_hours() {
+		$hours = array();
+		$any   = false;
+		for ( $day = 1; $day <= 7; $day++ ) {
+			$hours[ (string) $day ] = array_slice( self::parse_windows( ffbooking_get_setting( 'hours_' . $day, '' ) ), 0, 2 );
+			if ( $hours[ (string) $day ] ) {
+				$any = true;
+			}
+		}
+
+		return $any ? $hours : array();
+	}
+
+	/**
+	 * Adresse, unter der Fine den Buchungskalender eines Termintyps so sieht wie Kund*innen.
+	 *
+	 * Ist eine Buchungsseite eingetragen, zeigt sie die Vorschau im Design der Website.
+	 * Sonst liefert das Plugin eine schlanke eigene Seite.
+	 *
+	 * @param int $id ID des Termintyps.
+	 * @return string
+	 */
+	public static function preview_url( $id ) {
+		$base = (string) ffbooking_get_setting( 'booking_page_url' );
+		if ( '' === $base ) {
+			$base = home_url( '/' );
+		}
+
+		return add_query_arg( 'ffbooking_preview', (int) $id, $base );
 	}
 
 	/**
@@ -1310,6 +1486,27 @@ class FFBooking_Admin {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Time windows', 'fines-finest-booking' ); ?></th>
 						<td>
+							<p class="description" style="margin:0 0 1em;"><?php esc_html_e( 'When this appointment type can be booked. The business hours in the settings apply to all appointment types on top of this.', 'fines-finest-booking' ); ?></p>
+							<?php $ffbooking_hours = self::business_hours(); ?>
+							<p class="ffb-copy-hours">
+								<button type="button" class="button" data-ffb-copy-hours="<?php echo esc_attr( wp_json_encode( $ffbooking_hours ) ); ?>" <?php disabled( empty( $ffbooking_hours ) ); ?>><?php esc_html_e( 'Copy business hours', 'fines-finest-booking' ); ?></button>
+								<span class="description" data-ffb-copy-hours-status role="status">
+								<?php
+								if ( empty( $ffbooking_hours ) ) {
+									echo wp_kses(
+										sprintf(
+											/* translators: %s: link "Times and limits" to the settings tab */
+											__( 'No business hours are set yet. You can enter them under %s.', 'fines-finest-booking' ),
+											'<a href="' . esc_url( admin_url( 'admin.php?page=ffbooking-settings#ffb-tab-limits' ) ) . '">' . esc_html__( 'Times and limits', 'fines-finest-booking' ) . '</a>'
+										),
+										array( 'a' => array( 'href' => array() ) )
+									);
+								} else {
+									esc_html_e( 'Fills in the time windows below with the business hours from the settings. You can adjust them afterwards.', 'fines-finest-booking' );
+								}
+								?>
+								</span>
+							</p>
 							<?php foreach ( self::weekdays() as $num => $label ) : ?>
 								<p style="margin:0 0 .5em;">
 									<label style="display:inline-block;width:110px;vertical-align:middle;"><?php echo esc_html( $label ); ?></label>
@@ -1401,6 +1598,23 @@ class FFBooking_Admin {
 							<label><input type="checkbox" name="ffb[active]" value="1" <?php checked( $event['active'], 1 ); ?>> <?php esc_html_e( 'Bookable', 'fines-finest-booking' ); ?></label>
 							&nbsp;&nbsp;
 							<label><?php esc_html_e( 'Order', 'fines-finest-booking' ); ?> <input name="ffb[sort_order]" type="number" value="<?php echo (int) $event['sort_order']; ?>" class="small-text"></label>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Preview', 'fines-finest-booking' ); ?></th>
+						<td>
+							<div class="ffb-preview" data-ffb-preview>
+								<p class="description"><?php esc_html_e( 'Free times of the next 14 days with the values in this form, even before saving. Business hours, buffers, minimum notice, blocked days, your Google Calendar and existing bookings are taken into account.', 'fines-finest-booking' ); ?></p>
+								<div class="ffb-preview__list" data-ffb-preview-list aria-live="polite"></div>
+								<p>
+									<?php if ( $id ) : ?>
+										<a class="button" href="<?php echo esc_url( self::preview_url( $id ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View booking calendar', 'fines-finest-booking' ); ?></a>
+										<span class="description"><?php esc_html_e( 'Opens a new tab with the booking calendar as visitors see it, in the saved state. Nothing can be booked there.', 'fines-finest-booking' ); ?></span>
+									<?php else : ?>
+										<span class="description"><?php esc_html_e( 'After the first save you can view the booking calendar here as visitors see it.', 'fines-finest-booking' ); ?></span>
+									<?php endif; ?>
+								</p>
+							</div>
 						</td>
 					</tr>
 				</table>
@@ -1632,6 +1846,7 @@ class FFBooking_Admin {
 				<div class="ffb-panel" data-ffb-panel="limits">
 				<h2><?php esc_html_e( 'Limits for all appointment types', 'fines-finest-booking' ); ?></h2>
 				<p class="description" style="max-width:46em;"><?php esc_html_e( 'These values apply in addition to the settings of the individual appointment types and can only restrict further, never extend. No appointment type can override them.', 'fines-finest-booking' ); ?></p>
+				<p class="description" style="max-width:46em;"><?php esc_html_e( 'In each appointment type, the button "Copy business hours" takes over these times as its time windows with one click.', 'fines-finest-booking' ); ?></p>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Business hours', 'fines-finest-booking' ); ?></th>

@@ -5,7 +5,7 @@ Tags: booking, appointments, google calendar, google meet, gdpr
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -88,6 +88,12 @@ The plugin answers every link with the cancellation parameter itself. If the boo
 7. Settings with the setup status: every open step links to the next action.
 
 == Changelog ==
+
+= 1.5.0 =
+* New preview when editing an appointment type: the free times of the next 14 days, calculated from the values in the form before saving, with business hours, buffers, minimum notice, blocked days, Google Calendar and existing bookings.
+* New button "View booking calendar": opens the booking calendar as visitors see it, also for appointment types that are not bookable yet. Only admins can open it and nothing can be booked there.
+* New button "Copy business hours": fills the time windows of an appointment type with the business hours from the settings in one click.
+* Clearer explanation of how business hours and the time windows of an appointment type work together.
 
 = 1.4.2 =
 * The settings page is split into tabs: Google Calendar, Times and limits, Emails, Brevo, Privacy, Design and Recent errors. The setup status stays on top. The page remembers the tab you used last.

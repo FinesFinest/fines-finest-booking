@@ -83,6 +83,8 @@
 		this.slug = root.getAttribute( 'data-event' ) || '';
 		this.days = parseInt( root.getAttribute( 'data-days' ), 10 ) || 45;
 		this.quelle = root.getAttribute( 'data-quelle' ) || '';
+		// Vorschau aus dem Backend: zeigt alles wie fuer Kund*innen, bucht aber nichts.
+		this.preview = '1' === root.getAttribute( 'data-preview' );
 		this.data = null;
 		this.selectedDate = null;
 		this.selectedSlot = null;
@@ -102,9 +104,17 @@
 		this.root.innerHTML = '';
 		this.root.appendChild( el( 'div', 'ffb-loading', t( 'loading', 'Loading appointments …' ) ) );
 
-		getSession().catch( function () {} );
+		var path = '/slots?event=' + encodeURIComponent( this.slug ) + '&days=' + this.days;
+		var options;
 
-		api( '/slots?event=' + encodeURIComponent( this.slug ) + '&days=' + this.days )
+		if ( this.preview ) {
+			path += '&preview=1';
+			options = { credentials: 'same-origin', headers: { 'X-WP-Nonce': config.nonce || '' } };
+		} else {
+			getSession().catch( function () {} );
+		}
+
+		api( path, options )
 			.then( function ( data ) {
 				self.data = data;
 				self.selectedDate = data.days.length ? data.days[ 0 ].date : null;
@@ -268,6 +278,10 @@
 
 		var submit = el( 'button', 'ffb-btn ffb-btn--primary', t( 'submit', 'Book appointment' ) );
 		submit.type = 'submit';
+		if ( this.preview ) {
+			submit.disabled = true;
+			submit.textContent = t( 'previewSubmit', 'Preview: booking is switched off' );
+		}
 		form.appendChild( submit );
 
 		var message = el( 'div', 'ffb-message' );
@@ -276,6 +290,9 @@
 
 		form.addEventListener( 'submit', function ( event ) {
 			event.preventDefault();
+			if ( self.preview ) {
+				return;
+			}
 			self.submit( form, submit, message );
 		} );
 

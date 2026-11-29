@@ -215,4 +215,143 @@
 			}
 		}, true );
 	}() );
+
+	// Termintyp: Geschaeftszeiten uebernehmen und Vorschau der freien Zeiten.
+	( function () {
+		var preview = document.querySelector( '[data-ffb-preview]' );
+		var form = preview ? preview.closest( 'form' ) : null;
+		var copyButton = document.querySelector( '[data-ffb-copy-hours]' );
+		var timer = null;
+		var request = 0;
+
+		function select( name ) {
+			return form ? form.querySelector( 'select[name="ffb[' + name + ']"]' ) : null;
+		}
+
+		if ( copyButton && form ) {
+			copyButton.addEventListener( 'click', function () {
+				var hours;
+				try {
+					hours = JSON.parse( copyButton.getAttribute( 'data-ffb-copy-hours' ) || '{}' );
+				} catch ( e ) {
+					return;
+				}
+				for ( var day = 1; day <= 7; day++ ) {
+					var windows = hours[ String( day ) ] || [];
+					for ( var i = 0; i < 2; i++ ) {
+						var von = select( 'day_' + day + '_von_' + i );
+						var bis = select( 'day_' + day + '_bis_' + i );
+						if ( von ) {
+							von.value = windows[ i ] ? windows[ i ][ 0 ] : '';
+						}
+						if ( bis ) {
+							bis.value = windows[ i ] ? windows[ i ][ 1 ] : '';
+						}
+					}
+				}
+				var status = document.querySelector( '[data-ffb-copy-hours-status]' );
+				if ( status ) {
+					status.textContent = texte.hoursCopied || '';
+				}
+				schedule( 0 );
+			} );
+		}
+
+		if ( ! preview || ! form || ! window.fetch || ! window.FormData ) {
+			return;
+		}
+
+		var list = preview.querySelector( '[data-ffb-preview-list]' );
+
+		function message( text, isError ) {
+			list.innerHTML = '';
+			var p = document.createElement( 'p' );
+			p.className = isError ? 'ffb-preview__error' : 'ffb-preview__empty';
+			p.textContent = text;
+			list.appendChild( p );
+		}
+
+		function render( data ) {
+			list.innerHTML = '';
+			( data.notes || [] ).forEach( function ( note ) {
+				var p = document.createElement( 'p' );
+				p.className = 'ffb-preview__note';
+				p.textContent = note;
+				list.appendChild( p );
+			} );
+			if ( ! data.days || ! data.days.length ) {
+				var leer = document.createElement( 'p' );
+				leer.className = 'ffb-preview__empty';
+				leer.textContent = data.empty || '';
+				list.appendChild( leer );
+				return;
+			}
+			var dl = document.createElement( 'dl' );
+			dl.className = 'ffb-preview__days';
+			data.days.forEach( function ( day ) {
+				var dt = document.createElement( 'dt' );
+				dt.textContent = day.label;
+				var dd = document.createElement( 'dd' );
+				dd.textContent = day.slots.join( ', ' );
+				dl.appendChild( dt );
+				dl.appendChild( dd );
+			} );
+			list.appendChild( dl );
+		}
+
+		function load() {
+			var body = new FormData( form );
+			body.delete( 'ffbooking_action' );
+			body.delete( '_wpnonce' );
+			body.append( 'action', 'ffbooking_preview_slots' );
+			body.append( 'nonce', texte.previewNonce || '' );
+
+			var mine = ++request;
+			list.setAttribute( 'aria-busy', 'true' );
+			if ( ! list.firstChild ) {
+				message( texte.previewLoading || '', false );
+			}
+
+			fetch( texte.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body } )
+				.then( function ( response ) {
+					return response.json().catch( function () {
+						return null;
+					} );
+				} )
+				.then( function ( result ) {
+					// Eine aeltere Antwort darf eine neuere nicht ueberschreiben.
+					if ( mine !== request ) {
+						return;
+					}
+					list.removeAttribute( 'aria-busy' );
+					if ( result && result.success ) {
+						render( result.data );
+					} else {
+						message( ( result && result.data && result.data.message ) || texte.previewError || '', true );
+					}
+				} )
+				.catch( function () {
+					if ( mine === request ) {
+						list.removeAttribute( 'aria-busy' );
+						message( texte.previewError || '', true );
+					}
+				} );
+		}
+
+		function schedule( delay ) {
+			window.clearTimeout( timer );
+			timer = window.setTimeout( load, delay );
+		}
+
+		form.addEventListener( 'change', function () {
+			schedule( 400 );
+		} );
+		form.addEventListener( 'input', function ( event ) {
+			if ( 'number' === event.target.type || 'ffb-blackouts' === event.target.id ) {
+				schedule( 800 );
+			}
+		} );
+
+		load();
+	}() );
 }() );
