@@ -56,7 +56,9 @@ class FFBooking_Mailer {
 		$name = isset( $booking['name'] ) ? trim( preg_replace( '/[\r\n"<>,;:\\\\]+/', ' ', (string) $booking['name'] ) ) : '';
 		$name = trim( preg_replace( '/\s+/', ' ', $name ) );
 
-		$headers[] = '' !== $name ? sprintf( 'Reply-To: "%s" <%s>', $name, $email ) : 'Reply-To: ' . $email;
+		// Ohne Anfuehrungszeichen: wp_mail() reicht den Namen samt Anfuehrungszeichen an PHPMailer weiter,
+		// der sie dann maskiert. Das Quoting uebernimmt PHPMailer selbst.
+		$headers[] = '' !== $name ? sprintf( 'Reply-To: %s <%s>', $name, $email ) : 'Reply-To: ' . $email;
 
 		return $headers;
 	}

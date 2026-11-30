@@ -157,14 +157,14 @@ class MailTextTest extends TestCase {
 	 */
 	public function test_reply_to_auf_buchende_person() {
 		$headers = FFBooking_Mailer::headers_reply_to( array( 'name' => 'Anna Muster', 'email' => 'anna@example.com' ) );
-		$this->assertContains( 'Reply-To: "Anna Muster" <anna@example.com>', $headers );
+		$this->assertContains( 'Reply-To: Anna Muster <anna@example.com>', $headers );
 		$this->assertStringStartsWith( 'From: ', $headers[1], 'Die Standard-Header bleiben.' );
 
 		$boese = FFBooking_Mailer::headers_reply_to( array( 'name' => "Anna\r\nBcc: x@example.com \"<>", 'email' => 'anna@example.com' ) );
 		$zeile = end( $boese );
 		$this->assertStringNotContainsString( "\n", $zeile );
 		$this->assertStringNotContainsString( "\r", $zeile );
-		$this->assertSame( 'Reply-To: "Anna Bcc x@example.com" <anna@example.com>', $zeile );
+		$this->assertSame( 'Reply-To: Anna Bcc x@example.com <anna@example.com>', $zeile );
 
 		$ohne_name = FFBooking_Mailer::headers_reply_to( array( 'name' => '', 'email' => 'anna@example.com' ) );
 		$this->assertSame( 'Reply-To: anna@example.com', end( $ohne_name ) );

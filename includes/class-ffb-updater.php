@@ -29,6 +29,7 @@ class FFBooking_Updater {
 	 */
 	public static function init() {
 		add_filter( 'update_plugins_github.com', array( __CLASS__, 'check' ), 10, 3 );
+		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'inject_update' ) );
 		add_filter( 'plugins_api', array( __CLASS__, 'details' ), 10, 3 );
 		add_filter( 'upgrader_source_selection', array( __CLASS__, 'fix_folder_name' ), 10, 4 );
 		add_action( 'admin_init', array( __CLASS__, 'enable_auto_update_once' ) );
@@ -112,6 +113,64 @@ class FFBooking_Updater {
 			'icons'        => array(),
 			'banners'      => array(),
 		);
+	}
+
+	/**
+	 * Traegt ein bekanntes neueres Release in die Update-Liste von WordPress ein.
+	 *
+	 * wp_update_plugins() fragt zuerst api.wordpress.org. Scheitert diese Anfrage, speichert
+	 * WordPress die alte Liste nur mit neuer Uhrzeit und ruft check() gar nicht auf. Dann
+	 * meldet das Plugin "neues Release 1.6.1", WordPress zeigt aber kein Update (gesehen am
+	 * 30.11.2026 auf fines-finest.com). Dieser Filter laeuft bei jedem Speichern der Liste
+	 * und nutzt nur das zwischengespeicherte Release, fragt GitHub hier also nie selbst.
+	 *
+	 * @param mixed $transient Update-Liste.
+	 * @return mixed
+	 */
+	public static function inject_update( $transient ) {
+		if ( ! is_object( $transient ) ) {
+			return $transient;
+		}
+
+		$file = self::basename();
+
+		// Ein alter Eintrag fuer die schon installierte Version zeigt sonst ein Update auf sich selbst.
+		if ( isset( $transient->response[ $file ]->new_version ) && ! version_compare( $transient->response[ $file ]->new_version, FFBOOKING_VERSION, '>' ) ) {
+			unset( $transient->response[ $file ] );
+		}
+
+		$release = get_site_transient( self::CACHE );
+		if ( ! is_array( $release ) || empty( $release['version'] ) || empty( $release['package'] ) ) {
+			return $transient;
+		}
+		if ( ! version_compare( $release['version'], FFBOOKING_VERSION, '>' ) ) {
+			return $transient;
+		}
+
+		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
+			$transient->response = array();
+		}
+		if ( isset( $transient->response[ $file ]->new_version ) && version_compare( $transient->response[ $file ]->new_version, $release['version'], '>=' ) ) {
+			return $transient;
+		}
+
+		$transient->response[ $file ] = (object) array(
+			'id'           => self::repo_url(),
+			'slug'         => 'fines-finest-booking',
+			'plugin'       => $file,
+			'new_version'  => $release['version'],
+			'version'      => $release['version'],
+			'url'          => $release['url'],
+			'package'      => $release['package'],
+			'requires_php' => '7.4',
+			'icons'        => array(),
+			'banners'      => array(),
+		);
+		if ( isset( $transient->no_update ) && is_array( $transient->no_update ) ) {
+			unset( $transient->no_update[ $file ] );
+		}
+
+		return $transient;
 	}
 
 	/**
