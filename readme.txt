@@ -5,7 +5,7 @@ Tags: booking, appointments, google calendar, google meet, gdpr
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.1
+Stable tag: 1.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -88,6 +88,10 @@ The plugin answers every link with the cancellation parameter itself. If the boo
 7. Settings with the setup status: every open step links to the next action.
 
 == Changelog ==
+
+= 1.6.2 =
+* Fix: the Reply-To name in emails to the site owner no longer arrives with escaped quotation marks.
+* GitHub version only: a newer release is shown as an update even when the update check at WordPress.org fails.
 
 = 1.6.1 =
 * Emails look less like phishing to spam filters: links no longer show a web address as their text. The video call link in the new booking email reads "Open Google Meet", the footer links the site name instead of the host name. Mail services that rewrite links for click tracking no longer create a mismatch between link text and target.
