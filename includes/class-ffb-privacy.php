@@ -165,6 +165,9 @@ class FFBooking_Privacy {
 		$content .= '<p>' . esc_html__( 'When you book an appointment through this website, I store your name, your email address, optionally your phone number, your answers to the questions in the booking form, and the date and time of the appointment. This data is kept in the database of this website.', 'fines-finest-booking' ) . '</p>';
 		$content .= '<p>' . esc_html__( 'The legal basis is Art. 6 (1) (b) GDPR (steps prior to entering into a contract) and your consent under Art. 6 (1) (a) GDPR.', 'fines-finest-booking' ) . '</p>';
 		$content .= '<p>' . esc_html__( 'The appointment is also added to my Google Calendar. Your name, your email address and your answers from the form are transmitted to Google for this. The provider is Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland. If the appointment takes place via Google Meet, a video call link is created as well.', 'fines-finest-booking' ) . '</p>';
+		if ( FFBooking_Campaign::enabled() ) {
+			$content .= '<p>' . esc_html__( 'If you reach the booking page through a link from an ad or a social media profile, I store the identifier contained in the link (for example the name of the platform and of the ad) together with your booking. This shows me which ad or link led to the appointment. Your browser keeps the identifier only in the open tab until you close it. No cookie is set.', 'fines-finest-booking' ) . '</p>';
+		}
 		$content .= '<p>' . esc_html(
 			sprintf(
 				/* translators: %d: number of days */

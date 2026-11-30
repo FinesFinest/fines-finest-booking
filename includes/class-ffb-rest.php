@@ -270,6 +270,10 @@ class FFBooking_Rest {
 		$email  = sanitize_email( (string) $request->get_param( 'email' ) );
 		$phone  = sanitize_text_field( (string) $request->get_param( 'phone' ) );
 		$source = mb_substr( sanitize_text_field( (string) $request->get_param( 'source' ) ), 0, 150 );
+		if ( FFBooking_Campaign::enabled() ) {
+			// Kennung aus dem Anzeigenlink, bereinigt auf einen Kurztext. Nur mit Haken in den Einstellungen.
+			$source = FFBooking_Campaign::compose( $source, $request->get_param( 'utm_source' ), $request->get_param( 'utm_content' ) );
+		}
 
 		if ( mb_strlen( $name ) < 2 ) {
 			return new WP_Error( 'ffbooking_name', __( 'Please enter your name.', 'fines-finest-booking' ), array( 'status' => 400 ) );

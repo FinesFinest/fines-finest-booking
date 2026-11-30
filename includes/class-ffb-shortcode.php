@@ -322,6 +322,8 @@ class FFBooking_Shortcode {
 			'consentText'   => ffbooking_get_setting( 'consent_text' ),
 			// Ohne eigene Adresse gilt die Datenschutzseite aus Einstellungen, Datenschutz.
 			'privacyUrl'    => ffbooking_get_setting( 'privacy_url' ) ? ffbooking_get_setting( 'privacy_url' ) : get_privacy_policy_url(),
+			'utm'           => FFBooking_Campaign::enabled(),
+			'utmKey'        => FFBooking_Campaign::STORAGE_KEY,
 			'months'        => $months,
 			'monthsShort'   => $months_short,
 			'weekdays'      => $weekdays,

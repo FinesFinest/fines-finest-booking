@@ -141,6 +141,8 @@ Die Farben stellst du unter **Einstellungen → Design** ein. Ab Werk sind sie n
 
 Die Absage-Links in den Mails zeigen auf dieselbe Seite mit dem Parameter `?ffbooking_cancel=…` (Mails bis Version 1.2.6: `?ffb_cancel=…`, diese Links gelten weiter). Das Plugin erkennt das und zeigt statt des Kalenders die Absage-Ansicht. Du brauchst dafür keine zweite Seite. Wird die Buchungsseite später umbenannt oder gelöscht, ist sie passwortgeschützt oder gar nicht eingetragen, zeigt das Plugin eine eigene schlanke Absage-Seite. Alte Links aus bereits verschickten Mails funktionieren also weiter.
 
+**Anzeigen und Links mit Kennung (ab 1.6.0).** Unter **Einstellungen → Datenschutz** gibt es den Haken „Kennung aus dem Link an die Quelle hängen“. Ab Werk ist er aus. Mit Haken liest das Buchungsfeld `utm_source` und `utm_content` aus der Adresse und hängt beides an die Quelle der Buchung. Aus `quelle="Anzeige Meta"` und dem Link `…?utm_source=meta&utm_content=anzeige-03` wird „Anzeige Meta / anzeige-03“. Steht die Plattform schon als Wort in der Quelle, kommt sie nicht doppelt. Gespeichert werden nur Buchstaben, Ziffern und Bindestriche, höchstens 40 Zeichen je Wert. Der Browser merkt sich die Werte im offenen Tab, bis er geschlossen wird. So zählen sie auch, wenn jemand auf einer anderen Seite deiner Website bucht. Ein Cookie entsteht nicht. Die Seite darf im Cache liegen, gelesen wird im Browser. Nimm den Satz aus dem Textbaustein für die Datenschutzerklärung mit (unten).
+
 ---
 
 ## 8. Testen, bevor es live geht

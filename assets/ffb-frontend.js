@@ -78,6 +78,30 @@
 		return format( t( 'longDate', '%1$s, %3$s %2$d' ), [ DAYS_LONG[ date.getDay() ], date.getDate(), MONTHS[ date.getMonth() ] ] );
 	}
 
+	// Kennung aus dem Anzeigenlink: erst die Adresse dieser Seite, sonst der Wert, den sich
+	// der Tab auf einer frueheren Seite gemerkt hat. Bereinigt wird auf dem Server.
+	function campaign() {
+		var result = { source: '', content: '' };
+		if ( ! config.utm ) {
+			return result;
+		}
+		try {
+			var params = new URLSearchParams( window.location.search );
+			result.source = params.get( 'utm_source' ) || '';
+			result.content = params.get( 'utm_content' ) || '';
+			if ( ! result.source && ! result.content && config.utmKey ) {
+				var stored = JSON.parse( window.sessionStorage.getItem( config.utmKey ) || '{}' );
+				result.source = 'string' === typeof stored.source ? stored.source : '';
+				result.content = 'string' === typeof stored.content ? stored.content : '';
+			}
+		} catch ( e ) {
+			// Ohne URLSearchParams oder mit gesperrtem Speicher bleibt die Herkunft wie im Shortcode.
+		}
+		result.source = result.source.slice( 0, 100 );
+		result.content = result.content.slice( 0, 100 );
+		return result;
+	}
+
 	function Widget( root ) {
 		this.root = root;
 		this.slug = root.getAttribute( 'data-event' ) || '';
@@ -330,6 +354,7 @@
 		var self = this;
 
 		var answers = {};
+		var utm = campaign();
 		var payload = {
 			event: this.slug,
 			start: this.selectedSlot.start,
@@ -338,6 +363,8 @@
 			phone: '',
 			consent: form.querySelector( 'input[name="consent"]' ).checked ? 1 : 0,
 			source: this.quelle,
+			utm_source: utm.source,
+			utm_content: utm.content,
 			website_url: form.querySelector( 'input[name="website_url"]' ).value
 		};
 

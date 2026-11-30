@@ -437,7 +437,7 @@ class FFBooking_Admin {
 
 		foreach ( $defaults as $key => $default ) {
 			if ( ! isset( $input[ $key ] ) ) {
-				if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce' ), true ) ) {
+				if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce', 'utm_tracking' ), true ) ) {
 					$clean[ $key ] = 0;
 				}
 				if ( 'google_busy_calendars' === $key && isset( $input['google_busy_calendars_vorhanden'] ) ) {
@@ -448,7 +448,7 @@ class FFBooking_Admin {
 
 			$value = $input[ $key ];
 
-			if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce' ), true ) ) {
+			if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce', 'utm_tracking' ), true ) ) {
 				$clean[ $key ] = $value ? 1 : 0;
 			} elseif ( in_array( $key, array( 'retention_days', 'rate_limit', 'brevo_list_id', 'global_min_notice' ), true ) ) {
 				$clean[ $key ] = (int) $value;
@@ -2022,6 +2022,14 @@ class FFBooking_Admin {
 					<tr>
 						<th scope="row"><label for="ffb-rate"><?php esc_html_e( 'Bookings per hour and IP address', 'fines-finest-booking' ); ?></label></th>
 						<td><input id="ffb-rate" name="ffb[rate_limit]" type="number" min="0" class="small-text" value="<?php echo (int) ffbooking_get_setting( 'rate_limit' ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Ad links', 'fines-finest-booking' ); ?></th>
+						<td>
+							<label><input type="checkbox" name="ffb[utm_tracking]" value="1" <?php checked( (int) ffbooking_get_setting( 'utm_tracking' ), 1 ); ?>> <?php esc_html_e( 'Add the ad identifier from the link to the source', 'fines-finest-booking' ); ?></label>
+							<p class="description"><?php esc_html_e( 'If someone arrives through a link with utm_source or utm_content, the booking source gets these values, for example "Landing page / meta / ad-03". Only letters, digits and hyphens are stored, at most 40 characters each. The browser remembers the values in the open tab until it is closed, so they also count when the booking happens on another page. No cookie is set.', 'fines-finest-booking' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Mention this in your privacy policy. The privacy policy guide under Settings, Privacy contains a suggested sentence.', 'fines-finest-booking' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'On uninstall', 'fines-finest-booking' ); ?></th>

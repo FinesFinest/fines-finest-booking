@@ -224,3 +224,4 @@ require_once ABSPATH . 'includes/class-ffb-brevo.php';
 require_once ABSPATH . 'includes/class-ffb-shortcode.php';
 require_once ABSPATH . 'includes/class-ffb-css.php';
 require_once ABSPATH . 'includes/class-ffb-rest.php';
+require_once ABSPATH . 'includes/class-ffb-campaign.php';

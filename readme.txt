@@ -5,7 +5,7 @@ Tags: booking, appointments, google calendar, google meet, gdpr
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -88,6 +88,11 @@ The plugin answers every link with the cancellation parameter itself. If the boo
 7. Settings with the setup status: every open step links to the next action.
 
 == Changelog ==
+
+= 1.6.0 =
+* New option under Settings, Privacy: add the ad identifier from the link to the booking source. With it switched on, utm_source and utm_content from the address are appended, for example "Ad Meta / ad-03". A platform name that is already part of the source is not repeated. Only letters, digits and hyphens are stored, at most 40 characters per value. Off by default.
+* The values are read in the browser, so booking pages can stay in the page cache. The browser keeps them in the open tab (sessionStorage, no cookie), so they also count when the booking happens on another page of the website.
+* The suggested privacy policy text mentions the stored identifier when the option is on.
 
 = 1.5.0 =
 * New preview when editing an appointment type: the free times of the next 14 days, calculated from the values in the form before saving, with business hours, buffers, minimum notice, blocked days, Google Calendar and existing bookings.
