@@ -84,15 +84,15 @@ msgstr "Termin buchen"
 msgid "%s (copy)"
 msgstr "%s (Kopie)"
 
-#: includes/class-ffb-mailer.php:171
+#: includes/class-ffb-mailer.php:197
 msgid "Test email from Fines Finest Booking"
 msgstr "Test-E-Mail von Fines Finest Booking"
 
-#: includes/class-ffb-mailer.php:160
+#: includes/class-ffb-mailer.php:186
 msgid "This email comes from the booking plugin. If you can read it, sending works."
 msgstr "Diese E-Mail kommt aus dem Buchungs-Plugin. Wenn du sie liest, funktioniert der Versand."
 
-#: includes/class-ffb-mailer.php:161
+#: includes/class-ffb-mailer.php:187
 msgid "Please also check whether it landed in your spam folder."
 msgstr "Prüf bitte auch, ob sie im Spam gelandet ist."
 
@@ -421,10 +421,10 @@ msgstr "Abgesagt"
 
 #: includes/class-ffb-admin.php:1292
 #: includes/class-ffb-admin.php:1936
-#: includes/class-ffb-mailer.php:466
-#: includes/class-ffb-mailer.php:530
-#: includes/class-ffb-mailer.php:591
-#: includes/class-ffb-mailer.php:638
+#: includes/class-ffb-mailer.php:492
+#: includes/class-ffb-mailer.php:556
+#: includes/class-ffb-mailer.php:620
+#: includes/class-ffb-mailer.php:667
 #: includes/class-ffb-privacy.php:75
 #: includes/class-ffb-shortcode.php:605
 msgid "Appointment"
@@ -439,7 +439,7 @@ msgid "Appointment type"
 msgstr "Termintyp"
 
 #: includes/class-ffb-admin.php:1295
-#: includes/class-ffb-mailer.php:535
+#: includes/class-ffb-mailer.php:561
 msgid "Source"
 msgstr "Quelle"
 
@@ -497,7 +497,7 @@ msgstr "Shortcode"
 #. translators: %d: duration in minutes
 #: includes/class-ffb-admin.php:1380
 #: includes/class-ffb-admin.php:1469
-#: includes/class-ffb-mailer.php:469
+#: includes/class-ffb-mailer.php:495
 msgid "Duration"
 msgstr "Dauer"
 
@@ -887,7 +887,7 @@ msgid "Sender name"
 msgstr "Absendername"
 
 #: includes/class-ffb-admin.php:1927
-#: includes/class-ffb-mailer.php:164
+#: includes/class-ffb-mailer.php:190
 msgid "Sender address"
 msgstr "Absenderadresse"
 
@@ -1193,8 +1193,8 @@ msgstr "Gebucht über %s"
 
 #. translators: %s: phone number
 #: includes/class-ffb-google.php:593
-#: includes/class-ffb-mailer.php:386
-#: includes/class-ffb-mailer.php:534
+#: includes/class-ffb-mailer.php:412
+#: includes/class-ffb-mailer.php:560
 #: includes/class-ffb-privacy.php:91
 #: includes/class-ffb-shortcode.php:337
 msgid "Phone"
@@ -1214,35 +1214,35 @@ msgid "Intro call"
 msgstr "Erstgespräch"
 
 #. translators: PHP date format for a full date with weekday and time, e.g. "Tuesday, March 3, 2026, 3:00 pm". See https://www.php.net/manual/datetime.format.php
-#: includes/class-ffb-mailer.php:186
+#: includes/class-ffb-mailer.php:212
 msgid "l, F j, Y, g:i a"
 msgstr "l, j. F Y, H:i \\U\\h\\r"
 
 #. translators: PHP date format for a time of day, e.g. "3:00 pm". See https://www.php.net/manual/datetime.format.php
-#: includes/class-ffb-mailer.php:199
+#: includes/class-ffb-mailer.php:225
 msgid "g:i a"
 msgstr "H:i"
 
 #. translators: %s: video call link
-#: includes/class-ffb-mailer.php:394
+#: includes/class-ffb-mailer.php:420
 #, php-format
 msgid "Video call: %s"
 msgstr "Videocall: %s"
 
 #. translators: 1: appointment type, 2: name of the host
-#: includes/class-ffb-mailer.php:411
+#: includes/class-ffb-mailer.php:437
 #, php-format
 msgid "%1$s with %2$s"
 msgstr "%1$s mit %2$s"
 
-#: includes/class-ffb-mailer.php:467
-#: includes/class-ffb-mailer.php:531
-#: includes/class-ffb-mailer.php:592
+#: includes/class-ffb-mailer.php:493
+#: includes/class-ffb-mailer.php:557
+#: includes/class-ffb-mailer.php:621
 msgid "When"
 msgstr "Wann"
 
 #. translators: %d: duration in minutes
-#: includes/class-ffb-mailer.php:469
+#: includes/class-ffb-mailer.php:495
 #: includes/class-ffb-shortcode.php:335
 #: includes/class-ffb-shortcode.php:503
 #, php-format
@@ -1251,184 +1251,184 @@ msgid_plural "%d minutes"
 msgstr[0] "%d Minute"
 msgstr[1] "%d Minuten"
 
-#: includes/class-ffb-mailer.php:473
-#: includes/class-ffb-mailer.php:475
-#: includes/class-ffb-mailer.php:480
+#: includes/class-ffb-mailer.php:499
+#: includes/class-ffb-mailer.php:501
+#: includes/class-ffb-mailer.php:506
 msgid "Where"
 msgstr "Wo"
 
 #. translators: %s: phone number
-#: includes/class-ffb-mailer.php:477
+#: includes/class-ffb-mailer.php:503
 #, php-format
 msgid "I will call you: %s"
 msgstr "Ich rufe dich an: %s"
 
-#: includes/class-ffb-mailer.php:478
+#: includes/class-ffb-mailer.php:504
 msgid "I will call you"
 msgstr "Ich rufe dich an"
 
 #. translators: %s: first name
-#: includes/class-ffb-mailer.php:484
-#: includes/class-ffb-mailer.php:587
-#: includes/class-ffb-mailer.php:642
+#: includes/class-ffb-mailer.php:510
+#: includes/class-ffb-mailer.php:616
+#: includes/class-ffb-mailer.php:671
 #, php-format
 msgid "Hello %s,"
 msgstr "Hallo %s,"
 
-#: includes/class-ffb-mailer.php:485
+#: includes/class-ffb-mailer.php:511
 msgid "Your appointment is booked. Here are the details:"
 msgstr "dein Termin steht. Hier die Eckdaten:"
 
-#: includes/class-ffb-mailer.php:489
-#: includes/class-ffb-mailer.php:597
+#: includes/class-ffb-mailer.php:515
+#: includes/class-ffb-mailer.php:626
 #: includes/class-ffb-shortcode.php:358
 msgid "Join video call"
 msgstr "Zum Videocall"
 
-#: includes/class-ffb-mailer.php:492
+#: includes/class-ffb-mailer.php:518
 msgid "The appointment is attached as a calendar file so you can add it to your calendar."
 msgstr "Den Termin findest du auch im Anhang zum Eintragen in deinen Kalender."
 
 #. translators: %s: link with the text "Cancel appointment"
-#: includes/class-ffb-mailer.php:495
+#: includes/class-ffb-mailer.php:521
 #, php-format
 msgid "If it no longer fits, please cancel in time: %s"
 msgstr "Wenn es doch nicht passt, sag rechtzeitig ab: %s"
 
-#: includes/class-ffb-mailer.php:496
+#: includes/class-ffb-mailer.php:522
 #: includes/class-ffb-shortcode.php:613
 msgid "Cancel appointment"
 msgstr "Termin absagen"
 
-#: includes/class-ffb-mailer.php:498
+#: includes/class-ffb-mailer.php:524
 msgid "See you then."
 msgstr "Bis dann."
 
 #. translators: 1: appointment type, 2: date and time
-#: includes/class-ffb-mailer.php:505
+#: includes/class-ffb-mailer.php:531
 #, php-format
 msgid "Appointment confirmed: %1$s on %2$s"
 msgstr "Termin bestätigt: %1$s am %2$s"
 
-#: includes/class-ffb-mailer.php:506
+#: includes/class-ffb-mailer.php:532
 msgid "Appointment confirmed"
 msgstr "Termin bestätigt"
 
-#: includes/class-ffb-mailer.php:532
+#: includes/class-ffb-mailer.php:558
 #: includes/class-ffb-privacy.php:83
 #: includes/class-ffb-shortcode.php:346
 msgid "Name"
 msgstr "Name"
 
-#: includes/class-ffb-mailer.php:533
+#: includes/class-ffb-mailer.php:559
 #: includes/class-ffb-privacy.php:87
 #: includes/class-ffb-shortcode.php:347
 msgid "Email"
 msgstr "E-Mail"
 
-#: includes/class-ffb-mailer.php:546
+#: includes/class-ffb-mailer.php:573
 msgid "New booking through the website."
 msgstr "Neue Buchung über die Website."
 
-#: includes/class-ffb-mailer.php:548
+#: includes/class-ffb-mailer.php:575
 msgid "View bookings"
 msgstr "Buchungen ansehen"
 
 #. translators: 1: name of the person who booked, 2: date and time
-#: includes/class-ffb-mailer.php:553
+#: includes/class-ffb-mailer.php:580
 #, php-format
 msgid "New booking: %1$s on %2$s"
 msgstr "Neue Buchung: %1$s am %2$s"
 
-#: includes/class-ffb-mailer.php:554
+#: includes/class-ffb-mailer.php:581
 msgid "New booking"
 msgstr "Neue Buchung"
 
-#: includes/class-ffb-mailer.php:570
+#: includes/class-ffb-mailer.php:599
 msgid "A quick reminder: our appointment is today."
 msgstr "kurze Erinnerung: Unser Termin ist heute."
 
-#: includes/class-ffb-mailer.php:571
+#: includes/class-ffb-mailer.php:600
 msgid "Today is the day"
 msgstr "Heute ist es soweit"
 
 #. translators: 1: appointment type, 2: time of day
-#: includes/class-ffb-mailer.php:573
+#: includes/class-ffb-mailer.php:602
 #, php-format
 msgid "Reminder: %1$s today at %2$s"
 msgstr "Erinnerung: %1$s heute um %2$s Uhr"
 
-#: includes/class-ffb-mailer.php:575
+#: includes/class-ffb-mailer.php:604
 msgid "A quick reminder: our appointment is tomorrow."
 msgstr "kurze Erinnerung: Unser Termin ist morgen."
 
-#: includes/class-ffb-mailer.php:576
+#: includes/class-ffb-mailer.php:605
 msgid "Tomorrow is the day"
 msgstr "Morgen ist es soweit"
 
 #. translators: 1: appointment type, 2: time of day
-#: includes/class-ffb-mailer.php:578
+#: includes/class-ffb-mailer.php:607
 #, php-format
 msgid "Reminder: %1$s tomorrow at %2$s"
 msgstr "Erinnerung: %1$s morgen um %2$s Uhr"
 
-#: includes/class-ffb-mailer.php:580
+#: includes/class-ffb-mailer.php:609
 msgid "A quick reminder of our appointment."
 msgstr "kurze Erinnerung an unseren Termin."
 
-#: includes/class-ffb-mailer.php:581
+#: includes/class-ffb-mailer.php:610
 msgid "Your appointment is coming up"
 msgstr "Bald ist es soweit"
 
 #. translators: 1: appointment type, 2: date and time
-#: includes/class-ffb-mailer.php:583
+#: includes/class-ffb-mailer.php:612
 #, php-format
 msgid "Reminder: %1$s on %2$s"
 msgstr "Erinnerung: %1$s am %2$s"
 
 #. translators: %s: link with the text "Cancel here"
-#: includes/class-ffb-mailer.php:602
+#: includes/class-ffb-mailer.php:631
 #, php-format
 msgid "Does it no longer fit? %s"
 msgstr "Passt es doch nicht? %s"
 
-#: includes/class-ffb-mailer.php:603
+#: includes/class-ffb-mailer.php:632
 msgid "Cancel here"
 msgstr "Hier absagen"
 
 #. translators: %s: date and time
-#: includes/class-ffb-mailer.php:644
+#: includes/class-ffb-mailer.php:673
 #, php-format
 msgid "Your appointment on %s is cancelled. The slot is available again."
 msgstr "dein Termin am %s ist abgesagt. Der Slot ist wieder frei."
 
-#: includes/class-ffb-mailer.php:645
+#: includes/class-ffb-mailer.php:674
 msgid "If you would like a new appointment, just book one."
 msgstr "Wenn du einen neuen Termin willst, buch dir einfach einen."
 
-#: includes/class-ffb-mailer.php:649
+#: includes/class-ffb-mailer.php:678
 msgid "Book a new appointment"
 msgstr "Neuen Termin buchen"
 
 #. translators: %s: appointment type
-#: includes/class-ffb-mailer.php:655
+#: includes/class-ffb-mailer.php:684
 #, php-format
 msgid "Appointment cancelled: %s"
 msgstr "Termin abgesagt: %s"
 
-#: includes/class-ffb-mailer.php:656
-#: includes/class-ffb-mailer.php:666
+#: includes/class-ffb-mailer.php:685
+#: includes/class-ffb-mailer.php:695
 msgid "Appointment cancelled"
 msgstr "Termin abgesagt"
 
 #. translators: 1: name of the person who booked, 2: date and time
-#: includes/class-ffb-mailer.php:664
+#: includes/class-ffb-mailer.php:693
 #, php-format
 msgid "Cancellation: %1$s on %2$s"
 msgstr "Absage: %1$s am %2$s"
 
 #. translators: 1: name, 2: email address, 3: date and time
-#: includes/class-ffb-mailer.php:670
+#: includes/class-ffb-mailer.php:699
 #, php-format
 msgid "%1$s (%2$s) has cancelled the appointment on %3$s."
 msgstr "%1$s (%2$s) hat den Termin am %3$s abgesagt."
@@ -1771,11 +1771,11 @@ msgstr "Die Tabelle %1$s ließ sich weder in %2$s umbenennen (%3$s) noch kopiere
 msgid "Copying %1$s to %2$s was incomplete: %3$d rows instead of %4$d. The copy was removed, the original is untouched."
 msgstr "Das Kopieren von %1$s nach %2$s war unvollständig: %3$d statt %4$d Zeilen. Die Kopie wurde entfernt, das Original ist unverändert."
 
-#: includes/class-ffb-mailer.php:165
+#: includes/class-ffb-mailer.php:191
 msgid "Sent at"
 msgstr "Gesendet am"
 
-#: includes/class-ffb-mailer.php:172
+#: includes/class-ffb-mailer.php:198
 msgid "Test email"
 msgstr "Test-E-Mail"
 
@@ -2262,3 +2262,11 @@ msgstr "Nenn das in deiner Datenschutzerklärung. Die Anleitung unter Einstellun
 #: includes/class-ffb-privacy.php:169
 msgid "If you reach the booking page through a link from an ad or a social media profile, I store the identifier contained in the link (for example the name of the platform and of the ad) together with your booking. This shows me which ad or link led to the appointment. Your browser keeps the identifier only in the open tab until you close it. No cookie is set."
 msgstr "Kommst du über einen Link aus einer Anzeige oder einem Social-Media-Profil auf die Buchungsseite, speichere ich die Kennung aus dem Link zusammen mit deiner Buchung (zum Beispiel den Namen der Plattform und der Anzeige). So sehe ich, welche Anzeige oder welcher Link zum Termin geführt hat. Dein Browser hält die Kennung nur im offenen Tab, bis du ihn schließt. Ein Cookie wird nicht gesetzt."
+
+#: includes/class-ffb-mailer.php:263
+msgid "Website"
+msgstr "Website"
+
+#: includes/class-ffb-mailer.php:570
+msgid "Open Google Meet"
+msgstr "Google Meet öffnen"

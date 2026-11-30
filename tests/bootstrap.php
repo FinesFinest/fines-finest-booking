@@ -32,6 +32,26 @@ function ffbooking_timezone() {
 	return new DateTimeZone( 'Europe/Berlin' );
 }
 
+function ffbooking_get_setting( $key, $default = '' ) {
+	return $default;
+}
+
+function ffbooking_from_email() {
+	return 'termine@example.com';
+}
+
+function get_bloginfo( $show = '' ) {
+	return 'Fines Finest';
+}
+
+function sanitize_email( $email ) {
+	return trim( (string) $email );
+}
+
+function is_email( $email ) {
+	return (bool) filter_var( $email, FILTER_VALIDATE_EMAIL );
+}
+
 function get_locale() {
 	return $GLOBALS['ffbooking_test_locale'];
 }

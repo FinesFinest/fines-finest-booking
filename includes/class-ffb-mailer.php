@@ -36,6 +36,32 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Standard-Header plus Reply-To auf die Person, die gebucht hat.
+	 *
+	 * Fuer Mails an die Betreiberin: Ein Klick auf Antworten geht an die Kundin, nicht an
+	 * die eigene Adresse. Ohne Reply-To sind Absender und Empfaenger oft gleich, das
+	 * kostet bei Spamfiltern Punkte.
+	 *
+	 * @param array $booking Buchung.
+	 * @return array
+	 */
+	public static function headers_reply_to( $booking ) {
+		$headers = self::headers();
+		$email   = isset( $booking['email'] ) ? sanitize_email( $booking['email'] ) : '';
+		if ( ! is_email( $email ) ) {
+			return $headers;
+		}
+
+		// Zeichen, die einen Header brechen oder die Adressangabe stoeren, fliegen raus.
+		$name = isset( $booking['name'] ) ? trim( preg_replace( '/[\r\n"<>,;:\\\\]+/', ' ', (string) $booking['name'] ) ) : '';
+		$name = trim( preg_replace( '/\s+/', ' ', $name ) );
+
+		$headers[] = '' !== $name ? sprintf( 'Reply-To: "%s" <%s>', $name, $email ) : 'Reply-To: ' . $email;
+
+		return $headers;
+	}
+
+	/**
 	 * Haengt an jede eigene HTML-Mail eine Nur-Text-Fassung.
 	 *
 	 * Reines HTML ohne Textteil kostet bei Spamfiltern Punkte. Der Hook fasst nur
@@ -234,7 +260,7 @@ class FFBooking_Mailer {
 <?php echo wp_kses( $content, self::allowed_html(), array( 'http', 'https', 'mailto' ) ); ?>
 </td></tr>
 <tr><td style="padding:16px 32px 24px;border-top:1px solid rgba(255,255,255,0.08);font-family:Helvetica,Arial,sans-serif;font-size:12px;color:<?php echo esc_attr( $muted ); ?>;">
-<?php echo esc_html( $site ); ?> &middot; <a href="<?php echo esc_url( home_url() ); ?>" style="color:<?php echo esc_attr( $accent ); ?>;text-decoration:none;"><?php echo esc_html( wp_parse_url( home_url(), PHP_URL_HOST ) ); ?></a>
+<a href="<?php echo esc_url( home_url() ); ?>" style="color:<?php echo esc_attr( $accent ); ?>;text-decoration:none;"><?php echo esc_html( '' !== trim( (string) $site ) ? $site : __( 'Website', 'fines-finest-booking' ) ); ?></a>
 </td></tr>
 </table>
 </td></tr>
@@ -540,7 +566,8 @@ class FFBooking_Mailer {
 		}
 
 		if ( ! empty( $booking['meet_url'] ) ) {
-			$rows['Google Meet'] = self::link( $booking['meet_url'], $booking['meet_url'] );
+			// Nie die Adresse als Linktext: Leitet ein Versanddienst die Links um, wirkt das auf Spamfilter wie Phishing.
+			$rows['Google Meet'] = self::link( $booking['meet_url'], __( 'Open Google Meet', 'fines-finest-booking' ) );
 		}
 
 		$content  = '<p>' . esc_html__( 'New booking through the website.', 'fines-finest-booking' ) . '</p>';
@@ -551,7 +578,9 @@ class FFBooking_Mailer {
 			$to,
 			/* translators: 1: name of the person who booked, 2: date and time */
 			sprintf( __( 'New booking: %1$s on %2$s', 'fines-finest-booking' ), $booking['name'], $when ),
-			self::wrap( __( 'New booking', 'fines-finest-booking' ), $content )
+			self::wrap( __( 'New booking', 'fines-finest-booking' ), $content ),
+			array(),
+			self::headers_reply_to( $booking )
 		);
 	}
 
@@ -673,7 +702,9 @@ class FFBooking_Mailer {
 							$when
 						)
 					) . '</p>'
-				)
+				),
+				array(),
+				self::headers_reply_to( $booking )
 			);
 		}
 	}

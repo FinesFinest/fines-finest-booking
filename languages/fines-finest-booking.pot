@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-30T10:30:33+00:00\n"
+"POT-Creation-Date: 2026-11-30T13:34:21+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: fines-finest-booking\n"
@@ -468,10 +468,10 @@ msgstr ""
 
 #: includes/class-ffb-admin.php:1292
 #: includes/class-ffb-admin.php:1936
-#: includes/class-ffb-mailer.php:466
-#: includes/class-ffb-mailer.php:530
-#: includes/class-ffb-mailer.php:591
-#: includes/class-ffb-mailer.php:638
+#: includes/class-ffb-mailer.php:492
+#: includes/class-ffb-mailer.php:556
+#: includes/class-ffb-mailer.php:620
+#: includes/class-ffb-mailer.php:667
 #: includes/class-ffb-privacy.php:75
 #: includes/class-ffb-shortcode.php:605
 msgid "Appointment"
@@ -486,7 +486,7 @@ msgid "Appointment type"
 msgstr ""
 
 #: includes/class-ffb-admin.php:1295
-#: includes/class-ffb-mailer.php:535
+#: includes/class-ffb-mailer.php:561
 msgid "Source"
 msgstr ""
 
@@ -544,7 +544,7 @@ msgstr ""
 #. translators: %d: duration in minutes
 #: includes/class-ffb-admin.php:1380
 #: includes/class-ffb-admin.php:1469
-#: includes/class-ffb-mailer.php:469
+#: includes/class-ffb-mailer.php:495
 msgid "Duration"
 msgstr ""
 
@@ -1006,7 +1006,7 @@ msgid "Sender name"
 msgstr ""
 
 #: includes/class-ffb-admin.php:1927
-#: includes/class-ffb-mailer.php:164
+#: includes/class-ffb-mailer.php:190
 msgid "Sender address"
 msgstr ""
 
@@ -1601,8 +1601,8 @@ msgstr ""
 
 #. translators: %s: phone number
 #: includes/class-ffb-google.php:593
-#: includes/class-ffb-mailer.php:386
-#: includes/class-ffb-mailer.php:534
+#: includes/class-ffb-mailer.php:412
+#: includes/class-ffb-mailer.php:560
 #: includes/class-ffb-privacy.php:91
 #: includes/class-ffb-shortcode.php:337
 msgid "Phone"
@@ -1711,56 +1711,60 @@ msgstr ""
 msgid "Intro call"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:160
+#: includes/class-ffb-mailer.php:186
 msgid "This email comes from the booking plugin. If you can read it, sending works."
 msgstr ""
 
-#: includes/class-ffb-mailer.php:161
+#: includes/class-ffb-mailer.php:187
 msgid "Please also check whether it landed in your spam folder."
 msgstr ""
 
-#: includes/class-ffb-mailer.php:165
+#: includes/class-ffb-mailer.php:191
 msgid "Sent at"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:171
+#: includes/class-ffb-mailer.php:197
 msgid "Test email from Fines Finest Booking"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:172
+#: includes/class-ffb-mailer.php:198
 msgid "Test email"
 msgstr ""
 
 #. translators: PHP date format for a full date with weekday and time, e.g. "Tuesday, March 3, 2026, 3:00 pm". See https://www.php.net/manual/datetime.format.php
-#: includes/class-ffb-mailer.php:186
+#: includes/class-ffb-mailer.php:212
 msgid "l, F j, Y, g:i a"
 msgstr ""
 
 #. translators: PHP date format for a time of day, e.g. "3:00 pm". See https://www.php.net/manual/datetime.format.php
-#: includes/class-ffb-mailer.php:199
+#: includes/class-ffb-mailer.php:225
 msgid "g:i a"
 msgstr ""
 
+#: includes/class-ffb-mailer.php:263
+msgid "Website"
+msgstr ""
+
 #. translators: %s: video call link
-#: includes/class-ffb-mailer.php:394
+#: includes/class-ffb-mailer.php:420
 #, php-format
 msgid "Video call: %s"
 msgstr ""
 
 #. translators: 1: appointment type, 2: name of the host
-#: includes/class-ffb-mailer.php:411
+#: includes/class-ffb-mailer.php:437
 #, php-format
 msgid "%1$s with %2$s"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:467
-#: includes/class-ffb-mailer.php:531
-#: includes/class-ffb-mailer.php:592
+#: includes/class-ffb-mailer.php:493
+#: includes/class-ffb-mailer.php:557
+#: includes/class-ffb-mailer.php:621
 msgid "When"
 msgstr ""
 
 #. translators: %d: duration in minutes
-#: includes/class-ffb-mailer.php:469
+#: includes/class-ffb-mailer.php:495
 #: includes/class-ffb-shortcode.php:335
 #: includes/class-ffb-shortcode.php:503
 #, php-format
@@ -1769,184 +1773,188 @@ msgid_plural "%d minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-ffb-mailer.php:473
-#: includes/class-ffb-mailer.php:475
-#: includes/class-ffb-mailer.php:480
+#: includes/class-ffb-mailer.php:499
+#: includes/class-ffb-mailer.php:501
+#: includes/class-ffb-mailer.php:506
 msgid "Where"
 msgstr ""
 
 #. translators: %s: phone number
-#: includes/class-ffb-mailer.php:477
+#: includes/class-ffb-mailer.php:503
 #, php-format
 msgid "I will call you: %s"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:478
+#: includes/class-ffb-mailer.php:504
 msgid "I will call you"
 msgstr ""
 
 #. translators: %s: first name
-#: includes/class-ffb-mailer.php:484
-#: includes/class-ffb-mailer.php:587
-#: includes/class-ffb-mailer.php:642
+#: includes/class-ffb-mailer.php:510
+#: includes/class-ffb-mailer.php:616
+#: includes/class-ffb-mailer.php:671
 #, php-format
 msgid "Hello %s,"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:485
+#: includes/class-ffb-mailer.php:511
 msgid "Your appointment is booked. Here are the details:"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:489
-#: includes/class-ffb-mailer.php:597
+#: includes/class-ffb-mailer.php:515
+#: includes/class-ffb-mailer.php:626
 #: includes/class-ffb-shortcode.php:358
 msgid "Join video call"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:492
+#: includes/class-ffb-mailer.php:518
 msgid "The appointment is attached as a calendar file so you can add it to your calendar."
 msgstr ""
 
 #. translators: %s: link with the text "Cancel appointment"
-#: includes/class-ffb-mailer.php:495
+#: includes/class-ffb-mailer.php:521
 #, php-format
 msgid "If it no longer fits, please cancel in time: %s"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:496
+#: includes/class-ffb-mailer.php:522
 #: includes/class-ffb-shortcode.php:613
 msgid "Cancel appointment"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:498
+#: includes/class-ffb-mailer.php:524
 msgid "See you then."
 msgstr ""
 
 #. translators: 1: appointment type, 2: date and time
-#: includes/class-ffb-mailer.php:505
+#: includes/class-ffb-mailer.php:531
 #, php-format
 msgid "Appointment confirmed: %1$s on %2$s"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:506
+#: includes/class-ffb-mailer.php:532
 msgid "Appointment confirmed"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:532
+#: includes/class-ffb-mailer.php:558
 #: includes/class-ffb-privacy.php:83
 #: includes/class-ffb-shortcode.php:346
 msgid "Name"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:533
+#: includes/class-ffb-mailer.php:559
 #: includes/class-ffb-privacy.php:87
 #: includes/class-ffb-shortcode.php:347
 msgid "Email"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:546
+#: includes/class-ffb-mailer.php:570
+msgid "Open Google Meet"
+msgstr ""
+
+#: includes/class-ffb-mailer.php:573
 msgid "New booking through the website."
 msgstr ""
 
-#: includes/class-ffb-mailer.php:548
+#: includes/class-ffb-mailer.php:575
 msgid "View bookings"
 msgstr ""
 
 #. translators: 1: name of the person who booked, 2: date and time
-#: includes/class-ffb-mailer.php:553
+#: includes/class-ffb-mailer.php:580
 #, php-format
 msgid "New booking: %1$s on %2$s"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:554
+#: includes/class-ffb-mailer.php:581
 msgid "New booking"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:570
+#: includes/class-ffb-mailer.php:599
 msgid "A quick reminder: our appointment is today."
 msgstr ""
 
-#: includes/class-ffb-mailer.php:571
+#: includes/class-ffb-mailer.php:600
 msgid "Today is the day"
 msgstr ""
 
 #. translators: 1: appointment type, 2: time of day
-#: includes/class-ffb-mailer.php:573
+#: includes/class-ffb-mailer.php:602
 #, php-format
 msgid "Reminder: %1$s today at %2$s"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:575
+#: includes/class-ffb-mailer.php:604
 msgid "A quick reminder: our appointment is tomorrow."
 msgstr ""
 
-#: includes/class-ffb-mailer.php:576
+#: includes/class-ffb-mailer.php:605
 msgid "Tomorrow is the day"
 msgstr ""
 
 #. translators: 1: appointment type, 2: time of day
-#: includes/class-ffb-mailer.php:578
+#: includes/class-ffb-mailer.php:607
 #, php-format
 msgid "Reminder: %1$s tomorrow at %2$s"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:580
+#: includes/class-ffb-mailer.php:609
 msgid "A quick reminder of our appointment."
 msgstr ""
 
-#: includes/class-ffb-mailer.php:581
+#: includes/class-ffb-mailer.php:610
 msgid "Your appointment is coming up"
 msgstr ""
 
 #. translators: 1: appointment type, 2: date and time
-#: includes/class-ffb-mailer.php:583
+#: includes/class-ffb-mailer.php:612
 #, php-format
 msgid "Reminder: %1$s on %2$s"
 msgstr ""
 
 #. translators: %s: link with the text "Cancel here"
-#: includes/class-ffb-mailer.php:602
+#: includes/class-ffb-mailer.php:631
 #, php-format
 msgid "Does it no longer fit? %s"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:603
+#: includes/class-ffb-mailer.php:632
 msgid "Cancel here"
 msgstr ""
 
 #. translators: %s: date and time
-#: includes/class-ffb-mailer.php:644
+#: includes/class-ffb-mailer.php:673
 #, php-format
 msgid "Your appointment on %s is cancelled. The slot is available again."
 msgstr ""
 
-#: includes/class-ffb-mailer.php:645
+#: includes/class-ffb-mailer.php:674
 msgid "If you would like a new appointment, just book one."
 msgstr ""
 
-#: includes/class-ffb-mailer.php:649
+#: includes/class-ffb-mailer.php:678
 msgid "Book a new appointment"
 msgstr ""
 
 #. translators: %s: appointment type
-#: includes/class-ffb-mailer.php:655
+#: includes/class-ffb-mailer.php:684
 #, php-format
 msgid "Appointment cancelled: %s"
 msgstr ""
 
-#: includes/class-ffb-mailer.php:656
-#: includes/class-ffb-mailer.php:666
+#: includes/class-ffb-mailer.php:685
+#: includes/class-ffb-mailer.php:695
 msgid "Appointment cancelled"
 msgstr ""
 
 #. translators: 1: name of the person who booked, 2: date and time
-#: includes/class-ffb-mailer.php:664
+#: includes/class-ffb-mailer.php:693
 #, php-format
 msgid "Cancellation: %1$s on %2$s"
 msgstr ""
 
 #. translators: 1: name, 2: email address, 3: date and time
-#: includes/class-ffb-mailer.php:670
+#: includes/class-ffb-mailer.php:699
 #, php-format
 msgid "%1$s (%2$s) has cancelled the appointment on %3$s."
 msgstr ""
