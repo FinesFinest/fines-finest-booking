@@ -5,7 +5,7 @@ Tags: booking, appointments, google calendar, google meet, gdpr
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.2
+Stable tag: 1.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,7 +39,7 @@ All booking data lives in your own WordPress database. No third-party widget in 
 
 The plugin can talk to two external services. Nothing is sent until you connect them in the settings.
 
-* **Google Calendar API** (Google LLC): reads busy times from the calendars you select, creates and deletes calendar events for bookings and creates Google Meet links. Sent per booking: date and time, the client's name and email address, the appointment type and the answers to extra questions as the event description. When you click "Check with Google" or "Check connection" in the setup assistant, the plugin also sends your own client ID and client secret to Google's sign-in service (oauth2.googleapis.com, accounts.google.com) to see whether Google accepts them. Nobody is signed in and no booking data is sent. [Terms](https://developers.google.com/terms), [Privacy](https://policies.google.com/privacy).
+* **Google Calendar API** (Google LLC): reads busy times from the calendars you select, creates and deletes calendar events for bookings and creates Google Meet links. Sent per booking: date and time, the client's name and email address, the appointment type and the answers to extra questions as the event description. When you click "Check with Google" or "Check connection" in the setup assistant, the plugin also sends your own client ID and client secret to Google's sign-in service (oauth2.googleapis.com, accounts.google.com) to see whether Google accepts them. Nobody is signed in and no booking data is sent. While Google Calendar is connected, the plugin asks Google once an hour for the list of your calendars, so that it notices an ended connection even when nobody visits the booking page. No booking data is sent with it. [Terms](https://developers.google.com/terms), [Privacy](https://policies.google.com/privacy).
 * **Brevo API** (Brevo SAS): used only if you enter an API key. After each booking the client's name, email address and, if given, phone number are added to the list you select. [Terms](https://www.brevo.com/legal/termsofuse/), [Privacy](https://www.brevo.com/legal/privacypolicy/).
 
 == Installation ==
@@ -88,6 +88,11 @@ The plugin answers every link with the cancellation parameter itself. If the boo
 7. Settings with the setup status: every open step links to the next action.
 
 == Changelog ==
+
+= 1.7.0 =
+* If Google ends the calendar connection or no longer accepts the client, the plugin now emails the notification address once, shows a red notice on the plugin pages, the dashboard and the plugin list, and marks the connection as interrupted in the setup status and on the Google tab. A short outage at Google only triggers an email if it lasts more than six hours.
+* One reminder email after three days if the connection is still interrupted, and an all-clear email once it works again. The all-clear only goes out if a warning email was sent before. Both can be switched off with the filters ffbooking_google_alert_reminder and ffbooking_google_alert_all_clear.
+* The plugin checks the connection once an hour, so an ended connection is noticed even when nobody visits the booking page.
 
 = 1.6.2 =
 * Fix: the Reply-To name in emails to the site owner no longer arrives with escaped quotation marks.

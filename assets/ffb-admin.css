@@ -13,6 +13,11 @@
 	box-shadow: 0 0 0 3px rgba(0, 163, 42, 0.15);
 }
 
+.ffb-admin .ffb-dot--error {
+	background: #d63638;
+	box-shadow: 0 0 0 3px rgba(214, 54, 56, 0.15);
+}
+
 .ffb-admin .ffb-badge {
 	display: inline-block;
 	padding: 2px 8px;
@@ -79,6 +84,9 @@
 .ffb-admin .ffb-status__text { color: #50575e; }
 
 .ffb-admin .ffb-status .is-offen .ffb-status__text { color: #8a6d00; }
+
+.ffb-admin .ffb-status .is-fehler strong,
+.ffb-admin .ffb-status .is-fehler .ffb-status__text { color: #b32d2e; }
 
 .ffb-admin .ffb-status__tz,
 .ffb-admin .ffb-status__warn {

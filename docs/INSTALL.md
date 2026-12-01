@@ -169,6 +169,8 @@ Arbeite die Liste durch. Jeder Punkt hat schon mal jemandem den Launch versaut.
 
 **Google-Verbindung bricht nach sieben Tagen ab.** Die App steht im Testmodus. In der Cloud-Konsole auf **App veröffentlichen**, dann neu verbinden. Seit Version 1.4.0 zeigt die Einstellungsseite dafür einen Hinweis mit Link.
 
+**Wie du von einer unterbrochenen Verbindung erfährst (ab 1.7.0).** Beendet Google die Verbindung oder kennt den Client nicht mehr, schickt das Plugin sofort eine E-Mail an die Benachrichtigungsadresse und zeigt im Dashboard, in der Pluginliste und auf den Seiten des Plugins einen roten Hinweis. Antwortet Google nur vorübergehend nicht, kommt die E-Mail erst, wenn das länger als sechs Stunden anhält. Ist die Verbindung nach drei Tagen noch kaputt, kommt eine Erinnerung, steht sie wieder, eine Entwarnung. Das Plugin prüft die Verbindung dafür stündlich, auch wenn niemand die Buchungsseite besucht. Landen diese E-Mails im Spam, die Absenderadresse des Plugins im Postfach als sicher eintragen.
+
 **Fehler beim Verbinden.** Weiterleitungs-URI vergleichen, Zeichen für Zeichen. Ein fehlendes `www` reicht.
 
 **Meldung „Die Google Calendar API ist abgeschaltet“.** In Schritt 2.2 wurde die Schnittstelle nicht aktiviert, oder in einem anderen Projekt. **Verbindung prüfen** zeigt den Link zum richtigen Projekt. Aktivieren, eine Minute warten, noch einmal prüfen.

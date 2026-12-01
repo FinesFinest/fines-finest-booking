@@ -56,8 +56,56 @@ function get_locale() {
 	return $GLOBALS['ffbooking_test_locale'];
 }
 
+/**
+ * Filter der Tests: Ein Wert unter $GLOBALS['ffbooking_test_filters'][ Hook ] ersetzt den Standard.
+ */
 function apply_filters( $hook, $value ) {
+	if ( isset( $GLOBALS['ffbooking_test_filters'] ) && array_key_exists( $hook, $GLOBALS['ffbooking_test_filters'] ) ) {
+		return $GLOBALS['ffbooking_test_filters'][ $hook ];
+	}
 	return $value;
+}
+
+function add_filter( $hook, $callback, $priority = 10, $args = 1 ) {
+	return true;
+}
+
+function remove_filter( $hook, $callback, $priority = 10 ) {
+	return true;
+}
+
+function home_url( $path = '' ) {
+	return 'https://example.com' . ( '' !== $path ? '/' . ltrim( $path, '/' ) : '' );
+}
+
+function admin_url( $path = '' ) {
+	return 'https://example.com/wp-admin/' . ltrim( $path, '/' );
+}
+
+function esc_url( $url ) {
+	return (string) $url;
+}
+
+function esc_attr( $text ) {
+	return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' );
+}
+
+function wp_kses( $content, $allowed_html, $allowed_protocols = array() ) {
+	return (string) $content;
+}
+
+function ffbooking_get_color( $key ) {
+	return '#123456';
+}
+
+function wp_date( $format, $timestamp = null ) {
+	$date = new DateTime( '@' . (int) $timestamp );
+	$date->setTimezone( ffbooking_timezone() );
+	return $date->format( $format );
+}
+
+function current_time( $type ) {
+	return gmdate( 'Y-m-d H:i:s' );
 }
 
 function __( $text, $domain = 'default' ) {
@@ -132,6 +180,9 @@ function update_option( $name, $value, $autoload = null ) {
 }
 
 function delete_option( $name ) {
+	if ( ! array_key_exists( $name, $GLOBALS['ffbooking_test_options'] ) ) {
+		return false;
+	}
 	unset( $GLOBALS['ffbooking_test_options'][ $name ] );
 	return true;
 }
@@ -169,9 +220,20 @@ function sanitize_hex_color( $color ) {
 
 /**
  * wp_mail() der Tests: nimmt die Mail an, laesst den Hook phpmailer_init laufen (hier nur die Textfassung)
- * und legt das Ergebnis in $GLOBALS['ffbooking_test_mail'] ab.
+ * und legt das Ergebnis in $GLOBALS['ffbooking_test_mail'] ab. Jede Mail landet ausserdem mit Empfaenger
+ * und Betreff in $GLOBALS['ffbooking_test_mails']. Mit $GLOBALS['ffbooking_test_mail_fail'] scheitert der Versand.
  */
 function wp_mail( $to, $subject, $message, $headers = '', $attachments = array() ) {
+	if ( ! empty( $GLOBALS['ffbooking_test_mail_fail'] ) ) {
+		return false;
+	}
+
+	$GLOBALS['ffbooking_test_mails'][] = array(
+		'to'      => $to,
+		'subject' => $subject,
+		'body'    => $message,
+	);
+
 	$mailer              = new stdClass();
 	$mailer->Body        = $message;
 	$mailer->AltBody     = '';
@@ -238,6 +300,7 @@ require_once ABSPATH . 'includes/class-ffb-event-types.php';
 require_once ABSPATH . 'includes/class-ffb-availability.php';
 require_once ABSPATH . 'includes/class-ffb-google.php';
 require_once ABSPATH . 'includes/class-ffb-google-check.php';
+require_once ABSPATH . 'includes/class-ffb-google-alert.php';
 require_once ABSPATH . 'includes/class-ffb-cron.php';
 require_once ABSPATH . 'includes/class-ffb-mailer.php';
 require_once ABSPATH . 'includes/class-ffb-brevo.php';

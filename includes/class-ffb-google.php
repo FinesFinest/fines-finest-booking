@@ -141,6 +141,7 @@ class FFBooking_Google {
 
 		update_option( self::OPTION, $tokens, false );
 		FFBooking_Google_Check::forget();
+		FFBooking_Google_Alert::record_success();
 
 		$profile = self::request( 'GET', '/calendars/primary' );
 		if ( ! is_wp_error( $profile ) && ! empty( $profile['id'] ) ) {
@@ -209,6 +210,7 @@ class FFBooking_Google {
 			if ( is_array( $info ) ) {
 				FFBooking_Google_Check::remember_problem( $info );
 			}
+			FFBooking_Google_Alert::record_error( $body );
 
 			return $body;
 		}
@@ -221,6 +223,7 @@ class FFBooking_Google {
 		$tokens['expires_at']   = time() + (int) ( $body['expires_in'] ?? 3500 ) - 60;
 		update_option( self::OPTION, $tokens, false );
 		delete_option( FFBooking_Google_Check::PROBLEM_OPTION );
+		FFBooking_Google_Alert::record_success();
 
 		return $tokens['access_token'];
 	}
@@ -258,7 +261,16 @@ class FFBooking_Google {
 			$args['body'] = wp_json_encode( $body );
 		}
 
-		return self::parse( wp_remote_request( $url, $args ) );
+		$result = self::parse( wp_remote_request( $url, $args ) );
+
+		// Jede Antwort zaehlt fuer die Meldung einer Stoerung: Fehler merken, Erfolg beendet den Vorfall.
+		if ( is_wp_error( $result ) ) {
+			FFBooking_Google_Alert::record_error( $result );
+		} else {
+			FFBooking_Google_Alert::record_success();
+		}
+
+		return $result;
 	}
 
 	/**

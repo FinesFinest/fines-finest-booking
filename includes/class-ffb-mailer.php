@@ -202,6 +202,94 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Mail an die Benachrichtigungsadresse, wenn die Google-Verbindung gestoert ist oder wieder steht.
+	 *
+	 * @param string $art   first, reminder oder all_clear.
+	 * @param array  $state Stand des Vorfalls aus FFBooking_Google_Alert.
+	 * @return bool Ob wp_mail() den Versand angenommen hat.
+	 */
+	public static function send_google_alert( $art, $state ) {
+		$to = ffbooking_get_setting( 'notify_email', get_option( 'admin_email' ) );
+		if ( ! is_email( $to ) ) {
+			return false;
+		}
+
+		$site      = wp_parse_url( home_url(), PHP_URL_HOST );
+		$seit      = FFBooking_Google_Alert::format_time( $state['since'] );
+		$link      = admin_url( 'admin.php?page=ffbooking-settings#ffb-google' );
+		$dauerhaft = FFBooking_Google_Alert::is_permanent( $state['kind'] );
+		$konto     = FFBooking_Google::connected_account();
+
+		if ( 'all_clear' === $art ) {
+			/* translators: %s: host name of the website */
+			$subject = sprintf( __( '[%s] Google Calendar works again', 'fines-finest-booking' ), $site );
+			$title   = __( 'Google Calendar works again', 'fines-finest-booking' );
+			$content = '<p>' . esc_html(
+				sprintf(
+					/* translators: 1: host name of the website, 2: date and time when the problem began */
+					__( 'The booking plugin on %1$s reaches your Google Calendar again. The booking page offers appointments again. The interruption began on %2$s.', 'fines-finest-booking' ),
+					$site,
+					$seit
+				)
+			) . '</p>';
+			$content .= '<p>' . esc_html__( 'Please check whether someone wanted to book in the meantime. Contact them if needed.', 'fines-finest-booking' ) . '</p>';
+
+			return self::dispatch( $to, $subject, self::wrap( $title, $content ) );
+		}
+
+		$erklaer = FFBooking_Google_Alert::explain( $state );
+
+		if ( $dauerhaft ) {
+			/* translators: %s: host name of the website */
+			$subject = sprintf( __( '[%s] Google Calendar disconnected: nobody can book', 'fines-finest-booking' ), $site );
+			$title   = __( 'Google Calendar disconnected', 'fines-finest-booking' );
+			$satz    = sprintf(
+				/* translators: 1: date and time when the problem began, 2: host name of the website */
+				__( 'Since %1$s the booking plugin on %2$s cannot reach your Google Calendar. Until you fix this, the booking page offers no appointments.', 'fines-finest-booking' ),
+				$seit,
+				$site
+			);
+		} else {
+			/* translators: %s: host name of the website */
+			$subject = sprintf( __( '[%s] Google Calendar has not been answering for hours', 'fines-finest-booking' ), $site );
+			$title   = __( 'Google Calendar is not answering', 'fines-finest-booking' );
+			$satz    = sprintf(
+				/* translators: 1: date and time when the problem began, 2: host name of the website */
+				__( 'Since %1$s Google has not been answering the booking plugin on %2$s reliably. While this lasts, the booking page offers no appointments.', 'fines-finest-booking' ),
+				$seit,
+				$site
+			);
+		}
+
+		if ( 'reminder' === $art ) {
+			/* translators: %s: subject of the email */
+			$subject = sprintf( __( 'Reminder: %s', 'fines-finest-booking' ), $subject );
+		}
+
+		$content  = '<p>' . esc_html( $satz ) . '</p>';
+		$content .= '<p>' . esc_html( $erklaer['text'] ) . '</p>';
+
+		if ( $dauerhaft ) {
+			$schritt = '' !== $konto
+				/* translators: %s: email address of the connected Google account */
+				? sprintf( __( 'How to fix it: open the Google settings of the plugin, click Disconnect, then Connect with Google, and choose the account %s.', 'fines-finest-booking' ), $konto )
+				: __( 'How to fix it: open the Google settings of the plugin, click Disconnect, then Connect with Google.', 'fines-finest-booking' );
+			$content .= '<p>' . esc_html( $schritt ) . '</p>';
+		}
+
+		$content .= self::detail_block(
+			array(
+				__( 'Interrupted since', 'fines-finest-booking' ) => $seit,
+				__( 'Google reports', 'fines-finest-booking' )    => esc_html( (string) $state['detail'] ),
+			)
+		);
+		$content .= self::button( $link, __( 'Open Google settings', 'fines-finest-booking' ) );
+		$content .= '<p>' . esc_html__( 'Until the connection works again, the plugin shows a red notice in the dashboard. You do not get an email for every single error.', 'fines-finest-booking' ) . '</p>';
+
+		return self::dispatch( $to, $subject, self::wrap( $title, $content ) );
+	}
+
+	/**
 	 * Formatiert einen UTC-Zeitpunkt lesbar in der Sprache und Zeitzone der Website.
 	 *
 	 * @param string $utc UTC-Zeit.

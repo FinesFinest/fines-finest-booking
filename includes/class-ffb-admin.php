@@ -1060,13 +1060,30 @@ class FFBooking_Admin {
 			$cron_schlecht .= ' ' . $cron_hinweis;
 		}
 
+		// Eine gestoerte Verbindung ist nicht "verbunden", auch wenn das Token noch gespeichert ist.
+		$google_stoerung = FFBooking_Google_Alert::visible();
+		$google_problem  = FFBooking_Google_Check::problem();
+		if ( $google_stoerung ) {
+			$google_schlecht = sprintf(
+				/* translators: 1: date and time when the problem began, 2: explanation */
+				__( 'Interrupted since %1$s. %2$s', 'fines-finest-booking' ),
+				FFBooking_Google_Alert::format_time( $google_stoerung['since'] ),
+				FFBooking_Google_Alert::explain( $google_stoerung )['text']
+			);
+		} elseif ( $google_problem ) {
+			$google_schlecht = $google_problem['text'];
+		} else {
+			$google_schlecht = __( 'Without the connection, appointments are not added to your calendar and busy times are not checked.', 'fines-finest-booking' );
+		}
+
 		return array(
 			array(
-				'ok'       => FFBooking_Google::is_connected() && ! FFBooking_Google_Check::problem(),
+				'ok'       => FFBooking_Google::is_connected() && ! $google_problem && ! $google_stoerung,
+				'fehler'   => (bool) ( $google_problem || ( $google_stoerung && FFBooking_Google_Alert::is_permanent( $google_stoerung['kind'] ) ) ),
 				'titel'    => __( 'Google Calendar connected', 'fines-finest-booking' ),
 				/* translators: %s: email address of the connected Google account */
 				'gut'      => sprintf( __( 'Connected as %s', 'fines-finest-booking' ), FFBooking_Google::connected_account() ),
-				'schlecht' => FFBooking_Google_Check::problem() ? FFBooking_Google_Check::problem()['text'] : __( 'Without the connection, appointments are not added to your calendar and busy times are not checked.', 'fines-finest-booking' ),
+				'schlecht' => $google_schlecht,
 				'link'     => '#ffb-google',
 				'aktion'   => __( 'Go to Google setup', 'fines-finest-booking' ),
 			),
@@ -1138,7 +1155,7 @@ class FFBooking_Admin {
 			</h2>
 			<ul>
 				<?php foreach ( $punkte as $punkt ) : ?>
-					<li class="<?php echo $punkt['ok'] ? 'is-ok' : 'is-offen'; ?>">
+					<li class="<?php echo $punkt['ok'] ? 'is-ok' : ( empty( $punkt['fehler'] ) ? 'is-offen' : 'is-offen is-fehler' ); ?>">
 						<span class="ffb-status__dot"></span>
 						<strong><?php echo esc_html( $punkt['titel'] ); ?></strong>
 						<span class="ffb-status__text"><?php echo wp_kses_post( $punkt['ok'] ? $punkt['gut'] : $punkt['schlecht'] ); ?></span>
@@ -1669,7 +1686,38 @@ class FFBooking_Admin {
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Status', 'fines-finest-booking' ); ?></th>
 					<td>
-						<?php if ( $connected ) : ?>
+						<?php
+						$ffbooking_stoerung = $connected ? FFBooking_Google_Alert::visible() : null;
+						if ( ! $ffbooking_stoerung && $connected && FFBooking_Google_Check::problem() ) {
+							// Gemerktes Problem aus 1.4.0 ohne Vorfall, etwa direkt nach dem Update.
+							$ffbooking_stoerung = array(
+								'kind'  => (string) get_option( FFBooking_Google_Check::PROBLEM_OPTION, '' ),
+								'since' => 0,
+							);
+						}
+						?>
+						<?php if ( $connected && $ffbooking_stoerung ) : ?>
+							<p><span class="ffb-dot ffb-dot--error"></span>
+							<strong>
+							<?php
+							if ( $ffbooking_stoerung['since'] ) {
+								/* translators: %s: date and time when the problem began */
+								echo esc_html( sprintf( __( 'Interrupted since %s', 'fines-finest-booking' ), FFBooking_Google_Alert::format_time( $ffbooking_stoerung['since'] ) ) );
+							} else {
+								esc_html_e( 'Interrupted', 'fines-finest-booking' );
+							}
+							?>
+							</strong>
+							<?php
+							if ( FFBooking_Google::connected_account() ) {
+								/* translators: %s: email address of the connected Google account */
+								echo esc_html( sprintf( __( '(account %s)', 'fines-finest-booking' ), FFBooking_Google::connected_account() ) );
+							}
+							?>
+							</p>
+							<p class="description"><?php esc_html_e( 'Disconnect, then connect with Google again. Bookings that already exist stay.', 'fines-finest-booking' ); ?></p>
+							<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_do=disconnect' ), 'ffbooking_disconnect' ) ); ?>"><?php esc_html_e( 'Disconnect', 'fines-finest-booking' ); ?></a>
+						<?php elseif ( $connected ) : ?>
 							<p><span class="ffb-dot ffb-dot--on"></span>
 							<?php
 							if ( FFBooking_Google::connected_account() ) {
