@@ -197,6 +197,10 @@
 	gap: 0.6rem;
 }
 
+.ffb-slots__grid--range {
+	grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+}
+
 .ffb-slot {
 	padding: 0.75rem 0.5rem;
 	background: transparent;
@@ -417,6 +421,18 @@ textarea.ffb-field__input {
 }
 
 /* ---------- Auswahl mehrerer Termintypen ---------- */
+.ffb-chooser__heading {
+	margin: 0 0 1rem;
+	font-family: var(--ffb-font-display);
+	font-size: 1.4rem;
+	color: var(--ffb-text);
+}
+
+/* Nach der Wahl springt die Seite zum Kalender. Etwas Luft fuer feste Kopfzeilen. */
+.ffb-chooser .ffb-widget {
+	scroll-margin-top: 5rem;
+}
+
 .ffb-chooser__grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -498,6 +514,10 @@ textarea.ffb-field__input {
 
 	.ffb-slots__grid {
 		grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+	}
+
+	.ffb-slots__grid--range {
+		grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
 	}
 
 	.ffb-btn {

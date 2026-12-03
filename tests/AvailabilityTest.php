@@ -597,4 +597,69 @@ class AvailabilityTest extends TestCase {
 
 		$this->assertSame( array( '22:00', '22:30', '23:00' ), $this->labels( $result, '2026-11-02' ), '23:30 bis 0:00 passt nicht mehr in ein Fenster bis 23:59.' );
 	}
+
+	/**
+	 * 45 Minuten mit Startzeiten alle 15 Minuten: 11:00 und 11:15 sind beide frei,
+	 * und jeder Slot bringt sein Ende fuer die Anzeige "11:00–11:45" mit.
+	 */
+	public function test_45_minuten_im_15er_schritt_mit_ende() {
+		$event  = $this->event(
+			array(
+				'duration'     => 45,
+				'slot_step'    => 15,
+				'availability' => FFBooking_Event_Types::normalize_availability( array( '1' => array( array( '09:00', '12:00' ) ) ) ),
+			)
+		);
+		$result = $this->slots( $event, $this->berlin( '2026-11-01 12:00' ) );
+
+		$this->assertSame(
+			array( '09:00', '09:15', '09:30', '09:45', '10:00', '10:15', '10:30', '10:45', '11:00', '11:15' ),
+			$this->labels( $result, '2026-11-02' )
+		);
+
+		$slots = $result['days'][0]['slots'];
+		$this->assertSame( '09:45', $slots[0]['end_label'] );
+		$this->assertSame( '12:00', $slots[9]['end_label'], '11:15 endet genau am Fensterende.' );
+	}
+
+	/**
+	 * Eine Buchung 10:00 bis 10:45 sperrt im 15er-Schritt alles, was sich ueberschneidet.
+	 */
+	public function test_45_minuten_um_eine_buchung_herum() {
+		$event  = $this->event(
+			array(
+				'duration'     => 45,
+				'slot_step'    => 15,
+				'availability' => FFBooking_Event_Types::normalize_availability( array( '1' => array( array( '09:00', '12:00' ) ) ) ),
+			)
+		);
+		$busy   = array( $this->busy( '2026-11-02 10:00', '2026-11-02 10:45' ) );
+		$result = $this->slots( $event, $this->berlin( '2026-11-01 12:00' ), $busy );
+
+		$this->assertSame( array( '09:00', '09:15', '10:45', '11:00', '11:15' ), $this->labels( $result, '2026-11-02' ) );
+	}
+
+	/**
+	 * Das Ende stimmt auch, wenn der Termin ueber die Zeitumstellung im Maerz laeuft.
+	 * Am 28. Maerz 2027 springt die Uhr um 2 Uhr auf 3 Uhr.
+	 */
+	public function test_ende_ueber_die_zeitumstellung() {
+		$event  = $this->event(
+			array(
+				'duration'     => 60,
+				'slot_step'    => 60,
+				'availability' => FFBooking_Event_Types::normalize_availability( array( '7' => array( array( '01:30', '04:00' ) ) ) ),
+			)
+		);
+		$result = $this->slots( $event, $this->berlin( '2027-03-27 12:00' ) );
+
+		foreach ( $result['days'] as $day ) {
+			if ( '2027-03-28' === $day['date'] ) {
+				$this->assertSame( '01:30', $day['slots'][0]['label'] );
+				$this->assertSame( '03:30', $day['slots'][0]['end_label'], 'Eine echte Stunde nach 1:30 ist 3:30 Sommerzeit.' );
+				return;
+			}
+		}
+		$this->fail( 'Kein Slot am 28. Maerz 2027.' );
+	}
 }

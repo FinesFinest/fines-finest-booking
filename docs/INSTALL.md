@@ -135,6 +135,20 @@ Der Shortcode steht in der Termintypen-Liste, für den Standardtyp:
 [ffbooking event="erstanalyse"]
 ```
 
+Sind mehrere Termintypen aktiv, zeigt `[ffbooking]` ohne `event` Karten zur Auswahl, Überschrift „Wähle deine Terminart“. Nach dem Antippen springt die Seite zum Kalender. Die Reihenfolge der Karten bestimmt das Feld „Reihenfolge“ am Termintyp.
+
+**Nur bestimmte Terminarten auf einer Seite (ab 1.8.0):**
+
+```
+[ffbooking events="impfung,nachsorge"]
+```
+
+Die Karten erscheinen in der Reihenfolge aus dem Shortcode. Unbekannte oder inaktive Slugs fallen still weg. Bleibt nur einer übrig, kommt gleich der Kalender. Eine andere Überschrift setzt `ueberschrift="Was darf es sein?"`, keine Überschrift `ueberschrift=""`.
+
+**Startzeiten (ab 1.8.0):** Am Termintyp stehen „Dauer“ und „Startzeiten alle … Min.“. Für 45-Minuten-Termine, bei denen 11:00 und 11:15 frei sein sollen, trägst du Dauer 45 und Startzeiten alle 15 ein. Darunter zeigt das Formular beim Tippen die Startzeiten für 9 bis 12 Uhr. Neue Termintypen starten mit 30, wer nur die Dauer ändert, bekommt weiter halbstündliche Startzeiten.
+
+**Uhrzeit mit Ende (ab 1.8.0):** Unter **Einstellungen → Design** zeigt der Haken „Uhrzeiten mit Ende zeigen“ auf den Zeitknöpfen „11:00–11:45“ statt „11:00“.
+
 Bis Version 1.2.6 hieß der Shortcode `[ff_booking]`. Seiten mit dem alten Namen funktionieren weiter.
 
 **In Oxygen**: Seite anlegen, zum Beispiel `/termin`. Ein **Code Block** oder ein **Shortcode**-Element in die Section, Shortcode einfügen. Fertig.

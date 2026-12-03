@@ -152,6 +152,10 @@ class FFBooking_Admin {
 				'logoTitle'      => __( 'Choose logo', 'fines-finest-booking' ),
 				'logoButton'     => __( 'Use as logo', 'fines-finest-booking' ),
 				'colorsDone'     => __( 'Colours calculated. Check the preview and save.', 'fines-finest-booking' ),
+				/* translators: 1: number of start times, 2: list of times like "09:00, 09:15, 09:30" */
+				'stepPreview'    => __( 'Example for 9:00 to 12:00: %1$d start times, %2$s', 'fines-finest-booking' ),
+				'stepNone'       => __( 'Example for 9:00 to 12:00: the appointment is longer than three hours, so this window has no start time.', 'fines-finest-booking' ),
+				'stepGap'        => __( 'Start times are further apart than the appointment lasts. Free gaps stay between the appointments.', 'fines-finest-booking' ),
 			)
 		);
 	}
@@ -465,7 +469,7 @@ class FFBooking_Admin {
 
 		foreach ( $defaults as $key => $default ) {
 			if ( ! isset( $input[ $key ] ) ) {
-				if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce', 'utm_tracking', 'logo_widget' ), true ) ) {
+				if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce', 'utm_tracking', 'logo_widget', 'show_end_time' ), true ) ) {
 					$clean[ $key ] = 0;
 				}
 				if ( 'google_busy_calendars' === $key && isset( $input['google_busy_calendars_vorhanden'] ) ) {
@@ -476,7 +480,7 @@ class FFBooking_Admin {
 
 			$value = $input[ $key ];
 
-			if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce', 'utm_tracking', 'logo_widget' ), true ) ) {
+			if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce', 'utm_tracking', 'logo_widget', 'show_end_time' ), true ) ) {
 				$clean[ $key ] = $value ? 1 : 0;
 			} elseif ( in_array( $key, array( 'retention_days', 'rate_limit', 'brevo_list_id', 'global_min_notice' ), true ) ) {
 				$clean[ $key ] = (int) $value;
@@ -1592,12 +1596,13 @@ class FFBooking_Admin {
 						<td><textarea id="ffb-desc" name="ffb[description]" rows="4" class="large-text"><?php echo esc_textarea( $event['description'] ); ?></textarea></td>
 					</tr>
 					<tr>
-						<th scope="row"><?php esc_html_e( 'Duration and interval', 'fines-finest-booking' ); ?></th>
+						<th scope="row"><?php esc_html_e( 'Duration and start times', 'fines-finest-booking' ); ?></th>
 						<td>
-							<label><?php esc_html_e( 'Duration', 'fines-finest-booking' ); ?> <input name="ffb[duration]" type="number" min="5" step="5" value="<?php echo (int) $event['duration']; ?>" class="small-text"> <?php esc_html_e( 'min', 'fines-finest-booking' ); ?></label>
+							<label><?php esc_html_e( 'Duration', 'fines-finest-booking' ); ?> <input name="ffb[duration]" type="number" min="5" step="5" value="<?php echo (int) $event['duration']; ?>" class="small-text" data-ffb-duration> <?php esc_html_e( 'min', 'fines-finest-booking' ); ?></label>
 							&nbsp;&nbsp;
-							<label><?php esc_html_e( 'Interval', 'fines-finest-booking' ); ?> <input name="ffb[slot_step]" type="number" min="5" step="5" value="<?php echo (int) $event['slot_step']; ?>" class="small-text"> <?php esc_html_e( 'min', 'fines-finest-booking' ); ?></label>
-							<p class="description"><?php esc_html_e( 'The interval determines how far apart slots are offered, for example every 30 minutes.', 'fines-finest-booking' ); ?></p>
+							<label><?php esc_html_e( 'Start times every', 'fines-finest-booking' ); ?> <input name="ffb[slot_step]" type="number" min="5" step="5" value="<?php echo (int) $event['slot_step']; ?>" class="small-text" data-ffb-step> <?php esc_html_e( 'min', 'fines-finest-booking' ); ?></label>
+							<p class="description"><?php esc_html_e( 'Customers can start an appointment at these times. Shorter steps give more choice: 45 minutes with start times every 15 minutes offers both 11:00 and 11:15.', 'fines-finest-booking' ); ?></p>
+							<p class="description ffb-step-preview" data-ffb-step-preview aria-live="polite"></p>
 						</td>
 					</tr>
 					<tr>
@@ -2272,6 +2277,13 @@ class FFBooking_Admin {
 							</td>
 						</tr>
 					<?php endforeach; ?>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Times', 'fines-finest-booking' ); ?></th>
+						<td>
+							<label><input type="checkbox" name="ffb[show_end_time]" value="1" <?php checked( (int) ffbooking_get_setting( 'show_end_time' ), 1 ); ?>> <?php esc_html_e( 'Show times with their end, for example 11:00–11:45', 'fines-finest-booking' ); ?></label>
+							<p class="description"><?php esc_html_e( 'Without this, the time buttons only show the start, for example 11:00.', 'fines-finest-booking' ); ?></p>
+						</td>
+					</tr>
 					<tr>
 						<th scope="row"><label for="ffb-fd"><?php esc_html_e( 'Display font', 'fines-finest-booking' ); ?></label></th>
 						<td><input id="ffb-fd" name="ffb[font_display]" type="text" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'font_display' ) ); ?>" data-ffb-font="display">

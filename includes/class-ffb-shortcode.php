@@ -324,6 +324,7 @@ class FFBooking_Shortcode {
 			'privacyUrl'    => ffbooking_get_setting( 'privacy_url' ) ? ffbooking_get_setting( 'privacy_url' ) : get_privacy_policy_url(),
 			'utm'           => FFBooking_Campaign::enabled(),
 			'utmKey'        => FFBooking_Campaign::STORAGE_KEY,
+			'showEnd'       => (bool) ffbooking_get_setting( 'show_end_time' ),
 			'months'        => $months,
 			'monthsShort'   => $months_short,
 			'weekdays'      => $weekdays,
@@ -343,6 +344,8 @@ class FFBooking_Shortcode {
 				'yourAppointment' => __( 'Your appointment', 'fines-finest-booking' ),
 				/* translators: 1: date like "Tuesday, March 3", 2: time like "15:00" */
 				'summary'         => __( '%1$s, %2$s', 'fines-finest-booking' ),
+				/* translators: 1: start time like "11:00", 2: end time like "11:45" */
+				'timeRange'       => __( '%1$s–%2$s', 'fines-finest-booking' ),
 				'name'            => __( 'Name', 'fines-finest-booking' ),
 				'email'           => __( 'Email', 'fines-finest-booking' ),
 				'phoneOptional'   => __( 'Phone (optional)', 'fines-finest-booking' ),
@@ -432,9 +435,11 @@ class FFBooking_Shortcode {
 	public static function render( $atts ) {
 		$atts = shortcode_atts(
 			array(
-				'event'  => '',
-				'days'   => 45,
-				'quelle' => '',
+				'event'        => '',
+				'events'       => '',
+				'days'         => 45,
+				'quelle'       => '',
+				'ueberschrift' => null,
 			),
 			$atts,
 			'ffbooking'
@@ -459,16 +464,19 @@ class FFBooking_Shortcode {
 			return self::render_widget( $preview, (int) $atts['days'], '', true );
 		}
 
-		$slug = sanitize_title( $atts['event'] );
+		// events="a,b" zeigt nur diese Terminarten zur Auswahl. Ein Komma in event wirkt genauso.
+		$list = self::parse_slugs( '' !== trim( (string) $atts['events'] ) ? $atts['events'] : ( false !== strpos( (string) $atts['event'], ',' ) ? $atts['event'] : '' ) );
+		$slug = $list ? '' : sanitize_title( $atts['event'] );
+
 		if ( ! $slug ) {
-			$active = FFBooking_Event_Types::all( true );
+			$active = self::filter_events( FFBooking_Event_Types::all( true ), $list );
 			if ( empty( $active ) ) {
 				return '<div class="ffb ffb-note">' . esc_html__( 'No appointment type can be booked right now.', 'fines-finest-booking' ) . '</div>';
 			}
 			if ( count( $active ) === 1 ) {
 				$slug = $active[0]['slug'];
 			} else {
-				return self::render_chooser( $active, (int) $atts['days'], $atts['quelle'] );
+				return self::render_chooser( $active, (int) $atts['days'], $atts['quelle'], $atts['ueberschrift'] );
 			}
 		}
 
@@ -478,6 +486,54 @@ class FFBooking_Shortcode {
 		}
 
 		return self::render_widget( $event, (int) $atts['days'], $atts['quelle'] );
+	}
+
+	/**
+	 * Zerlegt eine Liste von Slugs aus dem Shortcode, etwa "impfung, nachsorge".
+	 *
+	 * @param string $value Wert aus dem Shortcode.
+	 * @return string[] Slugs in der angegebenen Reihenfolge, ohne Doppelte.
+	 */
+	public static function parse_slugs( $value ) {
+		$out = array();
+		foreach ( preg_split( '/[\s,;]+/', (string) $value ) as $part ) {
+			$slug = sanitize_title( $part );
+			if ( '' !== $slug && ! in_array( $slug, $out, true ) ) {
+				$out[] = $slug;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Beschraenkt die aktiven Termintypen auf die Slugs aus dem Shortcode.
+	 *
+	 * Ohne Liste bleiben alle in ihrer Reihenfolge. Mit Liste gilt die
+	 * Reihenfolge aus dem Shortcode. Unbekannte oder inaktive Slugs fallen weg.
+	 *
+	 * @param array    $active Aktive Termintypen.
+	 * @param string[] $slugs  Slugs aus dem Shortcode.
+	 * @return array
+	 */
+	public static function filter_events( array $active, array $slugs ) {
+		if ( empty( $slugs ) ) {
+			return array_values( $active );
+		}
+
+		$by_slug = array();
+		foreach ( $active as $event ) {
+			$by_slug[ $event['slug'] ] = $event;
+		}
+
+		$out = array();
+		foreach ( $slugs as $slug ) {
+			if ( isset( $by_slug[ $slug ] ) ) {
+				$out[] = $by_slug[ $slug ];
+			}
+		}
+
+		return $out;
 	}
 
 	/**
@@ -505,19 +561,32 @@ class FFBooking_Shortcode {
 	/**
 	 * Auswahl mehrerer Termintypen.
 	 *
-	 * @param array  $events Termintypen.
-	 * @param int    $days   Vorschau-Tage.
-	 * @param string $quelle Herkunft aus dem Shortcode.
+	 * @param array       $events  Termintypen.
+	 * @param int         $days    Vorschau-Tage.
+	 * @param string      $quelle  Herkunft aus dem Shortcode.
+	 * @param string|null $heading Ueberschrift aus dem Shortcode. null: Standardtext, leer: keine.
 	 * @return string
 	 */
-	protected static function render_chooser( $events, $days, $quelle = '' ) {
+	protected static function render_chooser( $events, $days, $quelle = '', $heading = null ) {
+		static $count = 0;
+		$count++;
+		$heading_id = 'ffb-chooser-heading-' . $count;
+
+		if ( null === $heading ) {
+			$heading = __( 'Choose your appointment type', 'fines-finest-booking' );
+		}
+		$heading = trim( sanitize_text_field( (string) $heading ) );
+
 		ob_start();
 		?>
 		<div class="ffb ffb-chooser">
 			<?php echo self::logo_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logo_html() escapt selbst. ?>
-			<div class="ffb-chooser__grid">
+			<?php if ( '' !== $heading ) : ?>
+				<h3 class="ffb-chooser__heading" id="<?php echo esc_attr( $heading_id ); ?>"><?php echo esc_html( $heading ); ?></h3>
+			<?php endif; ?>
+			<div class="ffb-chooser__grid" role="group"<?php echo '' !== $heading ? ' aria-labelledby="' . esc_attr( $heading_id ) . '"' : ''; ?>>
 				<?php foreach ( $events as $event ) : ?>
-					<button type="button" class="ffb-chooser__card" data-ffb-pick="<?php echo esc_attr( $event['slug'] ); ?>">
+					<button type="button" class="ffb-chooser__card" aria-pressed="false" data-ffb-pick="<?php echo esc_attr( $event['slug'] ); ?>">
 						<span class="ffb-chooser__title"><?php echo esc_html( $event['title'] ); ?></span>
 						<span class="ffb-chooser__meta">
 						<?php

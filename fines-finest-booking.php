@@ -188,6 +188,7 @@ function ffbooking_default_settings() {
 		'logo_id'               => 0,
 		'logo_widget'           => 0,
 		'load_css'              => 1,
+		'show_end_time'         => 0,
 		'delete_on_uninstall'   => 0,
 	);
 }

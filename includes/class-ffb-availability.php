@@ -274,7 +274,9 @@ class FFBooking_Availability {
 				if ( ! self::collides( $slot_start_ts - $before, $slot_end_ts + $after, $busy ) ) {
 					$slots[] = array(
 						'start' => gmdate( 'Y-m-d\TH:i:s\Z', $slot_start_ts ),
-						'label' => $cursor->format( 'H:i' ),
+						'label'     => $cursor->format( 'H:i' ),
+						// Ende in Ortszeit, fuer die Anzeige "11:00–11:45". Ueber den Zeitstempel, damit ein Sommerzeitwechsel stimmt.
+						'end_label' => $cursor->setTimestamp( $slot_end_ts )->format( 'H:i' ),
 					);
 				}
 			}

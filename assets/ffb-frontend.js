@@ -31,6 +31,17 @@
 		} );
 	}
 
+	/**
+	 * Uhrzeit eines Slots fuer Knopf und Zusammenfassung.
+	 * Mit der Einstellung "Uhrzeit mit Ende" steht dort etwa 11:00–11:45.
+	 */
+	function slotText( slot ) {
+		if ( config.showEnd && slot.end_label ) {
+			return format( t( 'timeRange', '%1$s–%2$s' ), [ slot.label, slot.end_label ] );
+		}
+		return slot.label;
+	}
+
 	function api( path, options ) {
 		return fetch( config.root + path, options ).then( function ( response ) {
 			return response.json().then( function ( body ) {
@@ -217,9 +228,9 @@
 			var slotBox = el( 'div', 'ffb-slots' );
 			slotBox.appendChild( el( 'p', 'ffb-slots__label', longDate( current.date ) ) );
 
-			var grid = el( 'div', 'ffb-slots__grid' );
+			var grid = el( 'div', config.showEnd ? 'ffb-slots__grid ffb-slots__grid--range' : 'ffb-slots__grid' );
 			current.slots.forEach( function ( slot ) {
-				var button = el( 'button', 'ffb-slot', slot.label );
+				var button = el( 'button', 'ffb-slot', slotText( slot ) );
 				button.type = 'button';
 				if ( self.selectedSlot && self.selectedSlot.start === slot.start ) {
 					button.classList.add( 'is-active' );
@@ -259,7 +270,7 @@
 
 		var summary = el( 'div', 'ffb-summary' );
 		summary.appendChild( el( 'span', 'ffb-summary__label', t( 'yourAppointment', 'Your appointment' ) ) );
-		summary.appendChild( el( 'strong', 'ffb-summary__value', format( t( 'summary', '%1$s, %2$s' ), [ longDate( this.selectedDate ), this.selectedSlot.label ] ) ) );
+		summary.appendChild( el( 'strong', 'ffb-summary__value', format( t( 'summary', '%1$s, %2$s' ), [ longDate( this.selectedDate ), slotText( this.selectedSlot ) ] ) ) );
 		form.appendChild( summary );
 
 		form.appendChild( field( 'text', 'name', t( 'name', 'Name' ), true ) );
@@ -503,6 +514,21 @@
 		} );
 	}
 
+	/**
+	 * Holt den Kalender nach der Wahl einer Terminart ins Bild.
+	 *
+	 * Am Handy liegt er unter den Karten und oft ausserhalb des Bildschirms.
+	 * Steht sein oberer Rand schon gut sichtbar im Fenster, bleibt die Seite stehen.
+	 */
+	function revealWidget( target ) {
+		var top = target.getBoundingClientRect().top;
+		if ( top >= 0 && top < window.innerHeight * 0.5 ) {
+			return;
+		}
+		var reduce = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+		target.scrollIntoView( { behavior: reduce ? 'auto' : 'smooth', block: 'start' } );
+	}
+
 	function boot() {
 		Array.prototype.forEach.call( document.querySelectorAll( '[data-ffb-widget]' ), function ( node ) {
 			var widget = new Widget( node );
@@ -521,8 +547,10 @@
 				}
 				Array.prototype.forEach.call( wrapper.querySelectorAll( '[data-ffb-pick]' ), function ( other ) {
 					other.classList.toggle( 'is-active', other === button );
+					other.setAttribute( 'aria-pressed', other === button ? 'true' : 'false' );
 				} );
 				target.ffbWidget.load( button.getAttribute( 'data-ffb-pick' ) );
+				revealWidget( target );
 			} );
 		} );
 

@@ -1,53 +1,58 @@
-#
 msgid ""
 msgstr ""
 "Project-Id-Version: Fines Finest Booking\n"
 "Report-Msgid-Bugs-To: https://fines-finest.com\n"
-"POT-Creation-Date: 2026-11-02T09:04:53+00:00\n"
-"PO-Revision-Date: 2026-12-04T17:03:29+00:00\n"
 "Last-Translator: Fines Finest\n"
 "Language-Team: Deutsch\n"
-"Language: de_DE\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-11-02T09:04:53+00:00\n"
+"PO-Revision-Date: 2026-12-04T17:03:29+00:00\n"
+"Language: de_DE\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Domain: fines-finest-booking\n"
 
 #. Plugin Name of the plugin
-#: fines-finest-booking.php:3
+#: fines-finest-booking.php
 msgid "Fines Finest Booking"
 msgstr "Fines Finest Booking"
 
 #. Plugin URI of the plugin
-#: fines-finest-booking.php:4
+#: fines-finest-booking.php
 msgid "https://github.com/FinesFinest/fines-finest-booking"
 msgstr "https://github.com/FinesFinest/fines-finest-booking"
 
 #. Description of the plugin
-#: fines-finest-booking.php:5
+#: fines-finest-booking.php
 msgid "Appointment booking in your own design, with Google Calendar sync, Google Meet, confirmation emails and Brevo. All data stays in your own WordPress database."
 msgstr "Terminbuchung im eigenen Corporate Design, mit Google-Kalender-Sync, Google Meet, Bestätigungs-E-Mails und Brevo-Anbindung. Alle Daten bleiben in der eigenen WordPress-Datenbank."
 
 #. Author of the plugin
-#: fines-finest-booking.php:9
+#: fines-finest-booking.php
 msgid "Fines Finest"
 msgstr "Fines Finest"
 
 #. Author URI of the plugin
-#: fines-finest-booking.php:10
+#: fines-finest-booking.php
 msgid "https://fines-finest.com"
 msgstr "https://fines-finest.com"
 
-#: fines-finest-booking.php:119 fines-finest-booking.php:173
+#: fines-finest-booking.php:119
+#: fines-finest-booking.php:173
 msgid "I have read the privacy policy and agree to the processing of my data to arrange the appointment."
 msgstr "Ich habe die Datenschutzerklärung gelesen und bin mit der Verarbeitung meiner Daten zur Terminabwicklung einverstanden."
 
-#: includes/class-ffb-admin.php:56 includes/class-ffb-admin.php:157 includes/class-ffb-admin.php:1657
+#: includes/class-ffb-admin.php:56
+#: includes/class-ffb-admin.php:170
+#: includes/class-ffb-admin.php:1773
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: includes/class-ffb-admin.php:57 includes/class-ffb-admin.php:156 includes/class-ffb-admin.php:1381 includes/class-ffb-admin.php:1393
+#: includes/class-ffb-admin.php:57
+#: includes/class-ffb-admin.php:169
+#: includes/class-ffb-admin.php:1496
+#: includes/class-ffb-admin.php:1508
 msgid "Appointment types"
 msgstr "Termintypen"
 
@@ -63,1100 +68,1128 @@ msgstr "Anleitung"
 msgid "Support"
 msgstr "Support"
 
-#: includes/class-ffb-admin.php:135
+#: includes/class-ffb-admin.php:141
 msgid "Copied"
 msgstr "Kopiert"
 
 #. translators: %s: the ending of every Google client ID
-#: includes/class-ffb-admin.php:137
+#: includes/class-ffb-admin.php:143
 #, php-format
 msgid "The client ID ends with %s. Copy it again in full."
 msgstr "Die Client-ID endet auf %s. Kopier sie noch einmal vollständig."
 
-#: includes/class-ffb-admin.php:138
+#: includes/class-ffb-admin.php:144
 msgid "This looks like the client secret. Enter the client ID here and the secret in the field below."
 msgstr "Das sieht nach dem Client-Secret aus. Trag hier die Client-ID ein und das Secret im Feld darunter."
 
-#: includes/class-ffb-admin.php:139
+#: includes/class-ffb-admin.php:145
 msgid "This looks like the client ID. Enter the client secret here, it usually starts with GOCSPX-."
 msgstr "Das sieht nach der Client-ID aus. Trag hier das Client-Secret ein. Es beginnt meist mit GOCSPX-."
 
-#: includes/class-ffb-admin.php:140
+#: includes/class-ffb-admin.php:146
 msgid "There is a space or line break in it. Copy the value again."
 msgstr "Darin steckt ein Leerzeichen oder ein Zeilenumbruch. Kopier den Wert noch einmal."
 
-#: includes/class-ffb-admin.php:143
+#: includes/class-ffb-admin.php:149
 msgid "Calculating free times …"
 msgstr "Freie Zeiten werden berechnet …"
 
-#: includes/class-ffb-admin.php:144
+#: includes/class-ffb-admin.php:150
 msgid "The preview could not be loaded."
 msgstr "Die Vorschau ließ sich nicht laden."
 
-#: includes/class-ffb-admin.php:145
+#: includes/class-ffb-admin.php:151
 msgid "Business hours copied. Save to keep them."
 msgstr "Geschäftszeiten übernommen. Speichere, damit sie bleiben."
 
-#: includes/class-ffb-admin.php:154 includes/class-ffb-admin.php:155 includes/class-ffb-admin.php:1278 includes/class-ffb-admin.php:1286
+#: includes/class-ffb-admin.php:167
+#: includes/class-ffb-admin.php:168
+#: includes/class-ffb-admin.php:1393
+#: includes/class-ffb-admin.php:1401
 msgid "Bookings"
 msgstr "Buchungen"
 
 #. translators: %d: number of upcoming appointments
-#: includes/class-ffb-admin.php:233
+#: includes/class-ffb-admin.php:246
 #, php-format
 msgid "This appointment type still has %d upcoming appointment."
 msgid_plural "This appointment type still has %d upcoming appointments."
 msgstr[0] "Dieser Termintyp hat noch %d künftigen Termin."
 msgstr[1] "Dieser Termintyp hat noch %d künftige Termine."
 
-#: includes/class-ffb-admin.php:236
+#: includes/class-ffb-admin.php:249
 msgid "Cancel those appointments first, or untick \"Bookable\" on the appointment type until they are over."
 msgstr "Sag die Termine erst ab oder nimm dem Termintyp den Haken „Buchbar“, bis sie vorbei sind."
 
-#: includes/class-ffb-admin.php:248
+#: includes/class-ffb-admin.php:261
 msgid "Book an appointment"
 msgstr "Termin buchen"
 
 #. translators: %s: title of the copied appointment type
-#: includes/class-ffb-admin.php:310
+#: includes/class-ffb-admin.php:323
 #, php-format
 msgid "%s (copy)"
 msgstr "%s (Kopie)"
 
-#: includes/class-ffb-admin.php:335
+#: includes/class-ffb-admin.php:348
 msgid "wp_mail() returned false. Check your SMTP setup."
 msgstr "wp_mail() hat false zurückgegeben. Prüf dein SMTP-Setup."
 
 #. translators: %s: error code reported by Google
-#: includes/class-ffb-admin.php:380
+#: includes/class-ffb-admin.php:412
 #, php-format
 msgid "Google cancelled the sign-in (%s). Nothing was changed. Click \"Connect with Google\" again and allow access to the calendar."
 msgstr "Google hat die Anmeldung abgebrochen (%s). Es wurde nichts geändert. Klick noch einmal auf „Mit Google verbinden“ und erlaube den Zugriff auf den Kalender."
 
-#: includes/class-ffb-admin.php:390
+#: includes/class-ffb-admin.php:422
 msgid "The Google sign-in has expired or did not come from this page. Click \"Connect with Google\" again."
 msgstr "Die Anmeldung bei Google ist abgelaufen oder kam nicht von dieser Seite. Klick noch einmal auf „Mit Google verbinden“."
 
-#: includes/class-ffb-admin.php:555
+#: includes/class-ffb-admin.php:591
 msgid "You are not allowed to do this."
 msgstr "Dafür fehlen dir die Rechte."
 
-#: includes/class-ffb-admin.php:558
+#: includes/class-ffb-admin.php:594
 msgid "The database tables of the plugin are missing."
 msgstr "Die Datenbanktabellen des Plugins fehlen."
 
-#: includes/class-ffb-admin.php:569
+#: includes/class-ffb-admin.php:605
 msgid "The busy times from Google Calendar could not be loaded, so no preview is possible right now. The reason is in the error log in the settings."
 msgstr "Die belegten Zeiten aus dem Google Kalender ließen sich nicht laden. Deshalb ist gerade keine Vorschau möglich. Den Grund findest du im Fehlerprotokoll in den Einstellungen."
 
 #. translators: date format for the slot preview, see https://www.php.net/manual/datetime.format.php
-#: includes/class-ffb-admin.php:581
+#: includes/class-ffb-admin.php:617
 msgid "D, M j"
 msgstr "D, j. M"
 
-#: includes/class-ffb-admin.php:588
+#: includes/class-ffb-admin.php:624
 msgid "Google Calendar is not connected. Busy times from your calendar are not taken into account."
 msgstr "Der Google Kalender ist nicht verbunden. Belegte Zeiten aus deinem Kalender sind nicht eingerechnet."
 
-#: includes/class-ffb-admin.php:591
+#: includes/class-ffb-admin.php:627
 msgid "This appointment type is not bookable at the moment. On the booking page nobody sees these times yet."
 msgstr "Dieser Termintyp ist gerade nicht buchbar. Auf der Buchungsseite sieht diese Zeiten noch niemand."
 
-#: includes/class-ffb-admin.php:648
+#: includes/class-ffb-admin.php:684
 msgid "No free times in the next 14 days: no time windows are set for any weekday."
 msgstr "In den nächsten 14 Tagen gibt es keine freien Zeiten: Für keinen Wochentag ist ein Zeitfenster eingetragen."
 
-#: includes/class-ffb-admin.php:662
+#: includes/class-ffb-admin.php:698
 msgid "No free times in the next 14 days: the time windows lie completely outside the business hours from the settings."
 msgstr "In den nächsten 14 Tagen gibt es keine freien Zeiten: Die Zeitfenster liegen ganz außerhalb der Geschäftszeiten aus den Einstellungen."
 
-#: includes/class-ffb-admin.php:666
+#: includes/class-ffb-admin.php:702
 msgid "No free times in the next 14 days. Check the minimum notice, the blocked days and your Google Calendar."
 msgstr "In den nächsten 14 Tagen gibt es keine freien Zeiten. Prüfe die Vorlaufzeit, die Sperrtage und deinen Google Kalender."
 
-#: includes/class-ffb-admin.php:724 includes/class-ffb-admin.php:1486 includes/class-ffb-admin.php:1488
+#: includes/class-ffb-admin.php:760
+#: includes/class-ffb-admin.php:1601
+#: includes/class-ffb-admin.php:1603
 msgid "min"
 msgstr "Min."
 
-#: includes/class-ffb-admin.php:764
+#: includes/class-ffb-admin.php:800
 msgctxt "between two times of day, e.g. 09:00 to 12:00"
 msgid "to"
 msgstr "bis"
 
-#: includes/class-ffb-admin.php:776
+#: includes/class-ffb-admin.php:812
 msgid "This day had more than two time windows. On the next save only the first two are kept."
 msgstr "Dieser Tag hatte mehr als zwei Zeitfenster. Beim nächsten Speichern bleiben nur die ersten beiden."
 
-#: includes/class-ffb-admin.php:841
+#: includes/class-ffb-admin.php:877
 msgid "minutes"
 msgstr "Minuten"
 
-#: includes/class-ffb-admin.php:842
+#: includes/class-ffb-admin.php:878
 msgid "hours"
 msgstr "Stunden"
 
-#: includes/class-ffb-admin.php:843 includes/class-ffb-admin.php:2066
+#: includes/class-ffb-admin.php:879
+#: includes/class-ffb-admin.php:2187
 msgid "days"
 msgstr "Tage"
 
-#: includes/class-ffb-admin.php:904
+#: includes/class-ffb-admin.php:940
 msgctxt "marker word in the questions field, lowercase"
 msgid "required"
 msgstr "pflicht"
 
-#: includes/class-ffb-admin.php:963
+#: includes/class-ffb-admin.php:999
 msgid "Fines Finest Booking is active."
 msgstr "Fines Finest Booking ist aktiv."
 
-#: includes/class-ffb-admin.php:964
+#: includes/class-ffb-admin.php:1000
 msgid "Next step: connect your Google Calendar and work through the setup status."
 msgstr "Nächster Schritt: Google-Kalender verbinden und den Einrichtungsstand abarbeiten."
 
-#: includes/class-ffb-admin.php:965
+#: includes/class-ffb-admin.php:1001
 msgid "Set up now"
 msgstr "Jetzt einrichten"
 
-#: includes/class-ffb-admin.php:985
+#: includes/class-ffb-admin.php:1021
 msgid "Show explanation"
 msgstr "Erklärung einblenden"
 
 #. translators: %s: human readable duration, e.g. "23 minutes"
-#: includes/class-ffb-admin.php:1034
+#: includes/class-ffb-admin.php:1070
 #, php-format
 msgid "in %s"
 msgstr "in %s"
 
-#: includes/class-ffb-admin.php:1035
+#: includes/class-ffb-admin.php:1071
 msgid "at the next visit to the site"
 msgstr "beim nächsten Seitenaufruf"
 
 #. translators: 1: date and time of the last run, 2: when the next run is due
-#: includes/class-ffb-admin.php:1039
+#: includes/class-ffb-admin.php:1075
 #, php-format
 msgid "Runs hourly via WP-Cron. Last run %1$s, next run %2$s."
 msgstr "Läuft stündlich über WP-Cron. Zuletzt %1$s, nächster Lauf %2$s."
 
 #. translators: %s: when the next run is due
-#: includes/class-ffb-admin.php:1042
+#: includes/class-ffb-admin.php:1078
 #, php-format
 msgid "Runs hourly via WP-Cron. Not run yet, next run %s."
 msgstr "Läuft stündlich über WP-Cron. Noch nicht gelaufen, nächster Lauf %s."
 
-#: includes/class-ffb-admin.php:1046
+#: includes/class-ffb-admin.php:1082
 msgid "The reminder task is not scheduled. Click the button to schedule it again and run it once."
 msgstr "Die Erinnerungsaufgabe ist nicht eingeplant. Klick auf den Button, dann wird sie neu eingeplant und einmal ausgeführt."
 
 #. translators: 1: human readable duration, e.g. "3 hours", 2: URL of wp-cron.php in code formatting
-#: includes/class-ffb-admin.php:1050
+#: includes/class-ffb-admin.php:1086
 #, php-format
 msgid "The reminder task was due %1$s ago but has not run. WP-Cron only runs when the site gets visitors. On a quiet site, set up a real cron job at your host that calls %2$s every hour."
 msgstr "Die Erinnerungsaufgabe war vor %1$s fällig, ist aber nicht gelaufen. WP-Cron läuft nur, wenn die Seite Besuch bekommt. Bei wenig Traffic richtest du beim Hoster einen echten Cronjob ein, der stündlich %2$s aufruft."
 
 #. translators: %s: URL of wp-cron.php in code formatting
-#: includes/class-ffb-admin.php:1058
+#: includes/class-ffb-admin.php:1094
 #, php-format
 msgid "WP-Cron is switched off in wp-config.php (DISABLE_WP_CRON). A real cron job at your host must call %s regularly, for example every 15 minutes."
 msgstr "WP-Cron ist in der wp-config.php abgeschaltet (DISABLE_WP_CRON). Dann muss beim Hoster ein echter Cronjob regelmäßig %s aufrufen, zum Beispiel alle 15 Minuten."
 
 #. translators: 1: date and time when the problem began, 2: explanation
-#: includes/class-ffb-admin.php:1069
+#: includes/class-ffb-admin.php:1105
 #, php-format
 msgid "Interrupted since %1$s. %2$s"
 msgstr "Unterbrochen seit %1$s. %2$s"
 
-#: includes/class-ffb-admin.php:1076
+#: includes/class-ffb-admin.php:1112
 msgid "Without the connection, appointments are not added to your calendar and busy times are not checked."
 msgstr "Ohne Verbindung werden keine Termine eingetragen und freie Zeiten nicht geprüft."
 
-#: includes/class-ffb-admin.php:1083
+#: includes/class-ffb-admin.php:1119
 msgid "Google Calendar connected"
 msgstr "Google-Kalender verbunden"
 
 #. translators: %s: email address of the connected Google account
-#: includes/class-ffb-admin.php:1085 includes/class-ffb-admin.php:1727
+#: includes/class-ffb-admin.php:1121
+#: includes/class-ffb-admin.php:1843
 #, php-format
 msgid "Connected as %s"
 msgstr "Verbunden als %s"
 
-#: includes/class-ffb-admin.php:1088
+#: includes/class-ffb-admin.php:1124
 msgid "Go to Google setup"
 msgstr "Zur Google-Einrichtung"
 
-#: includes/class-ffb-admin.php:1092
+#: includes/class-ffb-admin.php:1128
 msgid "At least one appointment type active"
 msgstr "Mindestens ein Termintyp aktiv"
 
 #. translators: 1: number of active appointment types, 2: their titles, comma separated
-#: includes/class-ffb-admin.php:1095
+#: includes/class-ffb-admin.php:1131
 #, php-format
 msgid "%1$d active: %2$s"
 msgid_plural "%1$d active: %2$s"
 msgstr[0] "%1$d aktiv: %2$s"
 msgstr[1] "%1$d aktiv: %2$s"
 
-#: includes/class-ffb-admin.php:1099
+#: includes/class-ffb-admin.php:1135
 msgid "Without an active appointment type the booking widget shows nothing."
 msgstr "Ohne aktiven Termintyp zeigt das Buchungsfeld nichts an."
 
-#: includes/class-ffb-admin.php:1101
+#: includes/class-ffb-admin.php:1137
 msgid "Open appointment types"
 msgstr "Termintypen öffnen"
 
-#: includes/class-ffb-admin.php:1105
+#: includes/class-ffb-admin.php:1141
 msgid "Booking page set up"
 msgstr "Buchungsseite eingerichtet"
 
-#: includes/class-ffb-admin.php:1106
+#: includes/class-ffb-admin.php:1142
 msgid "Shortcode found or booking page saved."
 msgstr "Shortcode gefunden oder Buchungsseite hinterlegt."
 
-#: includes/class-ffb-admin.php:1107
+#: includes/class-ffb-admin.php:1143
 msgid "One click creates a page with the booking widget and saves its address. Or put the shortcode on a page of your own and enter its address below."
 msgstr "Ein Klick legt eine Seite mit dem Buchungsfenster an und speichert ihre Adresse. Oder du setzt den Shortcode auf eine eigene Seite und trägst ihre Adresse unten ein."
 
-#: includes/class-ffb-admin.php:1109
+#: includes/class-ffb-admin.php:1145
 msgid "Create booking page"
 msgstr "Buchungsseite anlegen"
 
-#: includes/class-ffb-admin.php:1113
+#: includes/class-ffb-admin.php:1149
 msgid "Email sending tested"
 msgstr "E-Mail-Versand getestet"
 
 #. translators: %s: date and time of the last test email
-#: includes/class-ffb-admin.php:1115
+#: includes/class-ffb-admin.php:1151
 #, php-format
 msgid "Last tested on %s"
 msgstr "Zuletzt getestet am %s"
 
-#: includes/class-ffb-admin.php:1116
+#: includes/class-ffb-admin.php:1152
 msgid "Untested. Many hosts send emails unreliably, and you would only notice when someone does not show up."
 msgstr "Ungetestet. Viele Hostings verschicken E-Mails unzuverlässig, das fällt sonst erst auf, wenn jemand nicht zum Termin erscheint."
 
-#: includes/class-ffb-admin.php:1118 includes/class-ffb-admin.php:1966
+#: includes/class-ffb-admin.php:1154
+#: includes/class-ffb-admin.php:2082
 msgid "Send test email"
 msgstr "Test-E-Mail senden"
 
-#: includes/class-ffb-admin.php:1122
+#: includes/class-ffb-admin.php:1158
 msgid "Reminder task running"
 msgstr "Erinnerungsaufgabe läuft"
 
-#: includes/class-ffb-admin.php:1126
+#: includes/class-ffb-admin.php:1162
 msgid "Run now"
 msgstr "Jetzt ausführen"
 
 #. translators: %d: number of open setup steps
-#: includes/class-ffb-admin.php:1150
+#: includes/class-ffb-admin.php:1186
 #, php-format
 msgid "Setup: %d step open"
 msgid_plural "Setup: %d steps open"
 msgstr[0] "Einrichtung: noch %d offen"
 msgstr[1] "Einrichtung: noch %d offen"
 
-#: includes/class-ffb-admin.php:1152
+#: includes/class-ffb-admin.php:1188
 msgid "Setup complete"
 msgstr "Einrichtung vollständig"
 
-#: includes/class-ffb-admin.php:1174
+#: includes/class-ffb-admin.php:1210
 msgid "Time zone of this website:"
 msgstr "Zeitzone dieser Website:"
 
-#: includes/class-ffb-admin.php:1176
+#: includes/class-ffb-admin.php:1212
 msgid "This is a fixed offset. When daylight saving time changes, all appointments shift by one hour. Choose a city under Settings, General, for example Berlin."
 msgstr "Das ist ein fester Zeitversatz. Bei Sommerzeit verschieben sich dann alle Termine um eine Stunde. Stell unter Einstellungen, Allgemein eine Stadt ein, zum Beispiel Berlin."
 
 #. translators: %s: calendar IDs, comma separated
-#: includes/class-ffb-admin.php:1192
+#: includes/class-ffb-admin.php:1228
 #, php-format
 msgid "These calendars are configured but not visible to the connected account, so they do not block anything: %s"
 msgstr "Diese Kalender sind eingetragen, aber für das verbundene Konto nicht sichtbar und blocken nichts: %s"
 
-#: includes/class-ffb-admin.php:1202
+#: includes/class-ffb-admin.php:1238
 msgid "Brevo has an API key but no list. No contacts are created this way."
 msgstr "Brevo hat einen API-Key, aber keine Liste. So werden keine Kontakte angelegt."
 
-#: includes/class-ffb-admin.php:1218
+#: includes/class-ffb-admin.php:1330
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: includes/class-ffb-admin.php:1219
+#: includes/class-ffb-admin.php:1331
 msgid "Appointment type deleted."
 msgstr "Termintyp gelöscht."
 
-#: includes/class-ffb-admin.php:1220
+#: includes/class-ffb-admin.php:1332
 msgid "Appointment type not deleted."
 msgstr "Termintyp nicht gelöscht."
 
-#: includes/class-ffb-admin.php:1221
+#: includes/class-ffb-admin.php:1333
 msgid "Appointment cancelled."
 msgstr "Termin abgesagt."
 
-#: includes/class-ffb-admin.php:1222
+#: includes/class-ffb-admin.php:1334
 msgid "Google Calendar is connected."
 msgstr "Google-Kalender ist verbunden."
 
-#: includes/class-ffb-admin.php:1223
+#: includes/class-ffb-admin.php:1335
 msgid "Google connection removed."
 msgstr "Google-Verbindung getrennt."
 
-#: includes/class-ffb-admin.php:1224
+#: includes/class-ffb-admin.php:1336
 msgid "Brevo responds. The API key is valid."
 msgstr "Brevo antwortet. Der API-Key stimmt."
 
-#: includes/class-ffb-admin.php:1225
+#: includes/class-ffb-admin.php:1340
 msgid "Test email sent. Check your inbox, including the spam folder."
 msgstr "Test-E-Mail ist raus. Schau in dein Postfach, auch in den Spam."
 
-#: includes/class-ffb-admin.php:1226
+#: includes/class-ffb-admin.php:1341
 msgid "The test email could not be sent."
 msgstr "Die Test-E-Mail konnte nicht verschickt werden."
 
-#: includes/class-ffb-admin.php:1227
+#: includes/class-ffb-admin.php:1342
 msgid "Reminder task has run."
 msgstr "Erinnerungslauf ist durch."
 
-#: includes/class-ffb-admin.php:1228
+#: includes/class-ffb-admin.php:1343
 msgid "Booking page created and saved. Open it from the Pages menu to adjust text and design."
 msgstr "Buchungsseite angelegt und gespeichert. Unter „Seiten“ kannst du Text und Gestaltung anpassen."
 
-#: includes/class-ffb-admin.php:1229
+#: includes/class-ffb-admin.php:1344
 msgid "Confirmation email sent again."
 msgstr "Bestätigungs-E-Mail erneut gesendet."
 
-#: includes/class-ffb-admin.php:1230
+#: includes/class-ffb-admin.php:1345
 msgid "The confirmation email could not be sent again."
 msgstr "Die Bestätigungs-E-Mail ließ sich nicht erneut senden."
 
-#: includes/class-ffb-admin.php:1231
+#: includes/class-ffb-admin.php:1346
 msgid "Appointment type duplicated. It stays inactive until you tick \"Bookable\" and save."
 msgstr "Termintyp dupliziert. Er bleibt inaktiv, bis du „Buchbar“ anhakst und speicherst."
 
-#: includes/class-ffb-admin.php:1232
+#: includes/class-ffb-admin.php:1347
 msgid "The Google connection did not work."
 msgstr "Die Google-Verbindung hat nicht geklappt."
 
-#: includes/class-ffb-admin.php:1233
+#: includes/class-ffb-admin.php:1348
 msgid "The check is finished. The result is in the Google setup assistant below."
 msgstr "Die Prüfung ist fertig. Das Ergebnis steht unten im Google-Einrichtungsassistenten."
 
-#: includes/class-ffb-admin.php:1234
+#: includes/class-ffb-admin.php:1349
 msgid "Brevo rejected the request."
 msgstr "Brevo hat die Anfrage abgelehnt."
 
-#: includes/class-ffb-admin.php:1235
+#: includes/class-ffb-admin.php:1350
 msgid "That did not work."
 msgstr "Das hat nicht geklappt."
 
-#: includes/class-ffb-admin.php:1292
+#: includes/class-ffb-admin.php:1407
 msgid "Upcoming"
 msgstr "Kommend"
 
-#: includes/class-ffb-admin.php:1293
+#: includes/class-ffb-admin.php:1408
 msgid "Past"
 msgstr "Vergangen"
 
-#: includes/class-ffb-admin.php:1294
+#: includes/class-ffb-admin.php:1409
 msgid "Cancelled"
 msgstr "Abgesagt"
 
-#: includes/class-ffb-admin.php:1309 includes/class-ffb-admin.php:1984 includes/class-ffb-mailer.php:582 includes/class-ffb-mailer.php:646 includes/class-ffb-mailer.php:710 includes/class-ffb-mailer.php:757 includes/class-ffb-privacy.php:75 includes/class-ffb-shortcode.php:605
+#: includes/class-ffb-admin.php:1424
+#: includes/class-ffb-admin.php:2100
+#: includes/class-ffb-mailer.php:587
+#: includes/class-ffb-mailer.php:651
+#: includes/class-ffb-mailer.php:715
+#: includes/class-ffb-mailer.php:762
+#: includes/class-ffb-privacy.php:75
+#: includes/class-ffb-shortcode.php:697
 msgid "Appointment"
 msgstr "Termin"
 
-#: includes/class-ffb-admin.php:1310
+#: includes/class-ffb-admin.php:1425
 msgid "Who"
 msgstr "Wer"
 
-#: includes/class-ffb-admin.php:1311
+#: includes/class-ffb-admin.php:1426
 msgid "Appointment type"
 msgstr "Termintyp"
 
-#: includes/class-ffb-admin.php:1312 includes/class-ffb-mailer.php:651
+#: includes/class-ffb-admin.php:1427
+#: includes/class-ffb-mailer.php:656
 msgid "Source"
 msgstr "Quelle"
 
-#: includes/class-ffb-admin.php:1313
+#: includes/class-ffb-admin.php:1428
 msgid "Details"
 msgstr "Angaben"
 
-#: includes/class-ffb-admin.php:1314 includes/class-ffb-admin.php:1397
+#: includes/class-ffb-admin.php:1429
+#: includes/class-ffb-admin.php:1512
 msgid "Action"
 msgstr "Aktion"
 
-#: includes/class-ffb-admin.php:1319
+#: includes/class-ffb-admin.php:1434
 msgid "No entries."
 msgstr "Keine Einträge."
 
-#: includes/class-ffb-admin.php:1333
+#: includes/class-ffb-admin.php:1448
 msgid "Meet link"
 msgstr "Meet-Link"
 
-#: includes/class-ffb-admin.php:1344
+#: includes/class-ffb-admin.php:1459
 msgid "Really cancel this appointment? The person will get an email."
 msgstr "Termin wirklich absagen? Die Person bekommt eine E-Mail."
 
-#: includes/class-ffb-admin.php:1344
+#: includes/class-ffb-admin.php:1459
 msgctxt "cancel an appointment"
 msgid "Cancel"
 msgstr "Absagen"
 
-#: includes/class-ffb-admin.php:1346
+#: includes/class-ffb-admin.php:1461
 msgid "Sends the confirmation email with the calendar file again."
 msgstr "Schickt die Bestätigungs-E-Mail mit der Kalenderdatei noch einmal."
 
-#: includes/class-ffb-admin.php:1346
+#: includes/class-ffb-admin.php:1461
 msgid "Resend email"
 msgstr "E-Mail erneut senden"
 
-#: includes/class-ffb-admin.php:1349
+#: includes/class-ffb-admin.php:1464
 msgid "cancelled"
 msgstr "abgesagt"
 
-#: includes/class-ffb-admin.php:1393
+#: includes/class-ffb-admin.php:1508
 msgid "Add new"
 msgstr "Neu"
 
-#: includes/class-ffb-admin.php:1397 includes/class-ffb-admin.php:1469
+#: includes/class-ffb-admin.php:1512
+#: includes/class-ffb-admin.php:1584
 msgid "Title"
 msgstr "Titel"
 
-#: includes/class-ffb-admin.php:1397
+#: includes/class-ffb-admin.php:1512
 msgid "Shortcode"
 msgstr "Shortcode"
 
 #. translators: %d: duration in minutes
-#: includes/class-ffb-admin.php:1397 includes/class-ffb-admin.php:1486 includes/class-ffb-mailer.php:585
+#: includes/class-ffb-admin.php:1512
+#: includes/class-ffb-admin.php:1601
+#: includes/class-ffb-mailer.php:590
 msgid "Duration"
 msgstr "Dauer"
 
-#: includes/class-ffb-admin.php:1397 includes/class-ffb-admin.php:1613 includes/class-ffb-admin.php:1687 includes/class-ffb-privacy.php:95
+#: includes/class-ffb-admin.php:1512
+#: includes/class-ffb-admin.php:1729
+#: includes/class-ffb-admin.php:1803
+#: includes/class-ffb-privacy.php:95
 msgid "Status"
 msgstr "Status"
 
-#: includes/class-ffb-admin.php:1402 includes/class-ffb-admin.php:1750 includes/class-ffb-google-wizard.php:61
+#: includes/class-ffb-admin.php:1517
+#: includes/class-ffb-admin.php:1866
+#: includes/class-ffb-google-wizard.php:61
 msgid "Copy"
 msgstr "Kopieren"
 
 #. translators: %d: duration in minutes, abbreviated
-#: includes/class-ffb-admin.php:1406
+#: includes/class-ffb-admin.php:1521
 #, php-format
 msgid "%d min"
 msgstr "%d Min."
 
-#: includes/class-ffb-admin.php:1409
+#: includes/class-ffb-admin.php:1524
 msgid "active"
 msgstr "aktiv"
 
-#: includes/class-ffb-admin.php:1409
+#: includes/class-ffb-admin.php:1524
 msgid "inactive"
 msgstr "inaktiv"
 
-#: includes/class-ffb-admin.php:1411
+#: includes/class-ffb-admin.php:1526
 msgid "Edit"
 msgstr "Bearbeiten"
 
-#: includes/class-ffb-admin.php:1412
+#: includes/class-ffb-admin.php:1527
 msgid "Duplicate"
 msgstr "Duplizieren"
 
-#: includes/class-ffb-admin.php:1413
+#: includes/class-ffb-admin.php:1528
 msgid "Delete this appointment type? Past bookings are kept. If it still has upcoming appointments, it will not be deleted."
 msgstr "Termintyp löschen? Vergangene Buchungen bleiben erhalten. Hat er noch künftige Termine, wird er nicht gelöscht."
 
-#: includes/class-ffb-admin.php:1413
+#: includes/class-ffb-admin.php:1528
 msgid "Delete"
 msgstr "Löschen"
 
 #. translators: default calendar title; keep the placeholders {termintyp} and {name} as they are
-#: includes/class-ffb-admin.php:1456 includes/class-ffb-google.php:754
+#: includes/class-ffb-admin.php:1571
+#: includes/class-ffb-google.php:754
 msgid "{termintyp} with {name}"
 msgstr "{termintyp} mit {name}"
 
-#: includes/class-ffb-admin.php:1459
+#: includes/class-ffb-admin.php:1574
 msgid "Edit appointment type"
 msgstr "Termintyp bearbeiten"
 
-#: includes/class-ffb-admin.php:1459
+#: includes/class-ffb-admin.php:1574
 msgid "New appointment type"
 msgstr "Neuer Termintyp"
 
-#: includes/class-ffb-admin.php:1473
+#: includes/class-ffb-admin.php:1588
 msgid "Slug"
 msgstr "Titelform"
 
-#: includes/class-ffb-admin.php:1476
+#: includes/class-ffb-admin.php:1591
 msgid "Used in the shortcode. Leave empty to generate it from the title."
 msgstr "Wird im Shortcode benutzt. Leer lassen erzeugt ihn aus dem Titel."
 
-#: includes/class-ffb-admin.php:1480
+#: includes/class-ffb-admin.php:1595
 msgid "Description"
 msgstr "Beschreibung"
 
-#: includes/class-ffb-admin.php:1484
-msgid "Duration and interval"
-msgstr "Dauer und Raster"
-
-#: includes/class-ffb-admin.php:1488
-msgid "Interval"
-msgstr "Raster"
-
-#: includes/class-ffb-admin.php:1489
-msgid "The interval determines how far apart slots are offered, for example every 30 minutes."
-msgstr "Das Raster bestimmt, in welchem Abstand Slots angeboten werden, etwa alle 30 Minuten."
-
-#: includes/class-ffb-admin.php:1493
+#: includes/class-ffb-admin.php:1609
 msgid "Buffer"
 msgstr "Puffer"
 
-#: includes/class-ffb-admin.php:1495
+#: includes/class-ffb-admin.php:1611
 msgid "before"
 msgstr "davor"
 
-#: includes/class-ffb-admin.php:1497
+#: includes/class-ffb-admin.php:1613
 msgid "after"
 msgstr "danach"
 
-#: includes/class-ffb-admin.php:1498
+#: includes/class-ffb-admin.php:1614
 msgid "The buffer before keeps preparation time free, the buffer after keeps follow-up time free. Between two bookings both add up."
 msgstr "Der Puffer davor hält Vorbereitungszeit frei, der Puffer danach Nachbereitungszeit. Zwischen zwei Buchungen zählen beide zusammen."
 
-#: includes/class-ffb-admin.php:1499
+#: includes/class-ffb-admin.php:1615
 msgid "Enter the buffers in Google Calendar as blocked time"
 msgstr "Puffer als Sperrzeiten in den Google Kalender eintragen"
 
-#: includes/class-ffb-admin.php:1500
+#: includes/class-ffb-admin.php:1616
 msgid "Creates two extra entries per booking, \"Preparation\" before and \"Follow-up\" after the appointment, marked as busy. They are deleted together with the appointment."
 msgstr "Legt je Buchung zwei weitere Einträge an, „Vorbereitung“ vor und „Nachbereitung“ nach dem Termin, als belegt. Sie werden mit dem Termin gelöscht."
 
-#: includes/class-ffb-admin.php:1504
+#: includes/class-ffb-admin.php:1620
 msgid "Time windows"
 msgstr "Zeitfenster"
 
-#: includes/class-ffb-admin.php:1506
+#: includes/class-ffb-admin.php:1622
 msgid "When this appointment type can be booked. The business hours in the settings apply to all appointment types on top of this."
 msgstr "Wann dieser Termintyp buchbar ist. Die Geschäftszeiten in den Einstellungen gelten zusätzlich für alle Termintypen."
 
-#: includes/class-ffb-admin.php:1509
+#: includes/class-ffb-admin.php:1625
 msgid "Copy business hours"
 msgstr "Geschäftszeiten übernehmen"
 
 #. translators: %s: link "Times and limits" to the settings tab
-#: includes/class-ffb-admin.php:1516
+#: includes/class-ffb-admin.php:1632
 #, php-format
 msgid "No business hours are set yet. You can enter them under %s."
 msgstr "Es sind noch keine Geschäftszeiten eingetragen. Das geht unter %s."
 
-#: includes/class-ffb-admin.php:1517 includes/class-ffb-admin.php:1665
+#: includes/class-ffb-admin.php:1633
+#: includes/class-ffb-admin.php:1781
 msgid "Times and limits"
 msgstr "Zeiten und Grenzen"
 
-#: includes/class-ffb-admin.php:1522
+#: includes/class-ffb-admin.php:1638
 msgid "Fills in the time windows below with the business hours from the settings. You can adjust them afterwards."
 msgstr "Trägt die Geschäftszeiten aus den Einstellungen unten als Zeitfenster ein. Danach kannst du sie anpassen."
 
-#: includes/class-ffb-admin.php:1533
+#: includes/class-ffb-admin.php:1649
 msgid "Two windows per day are possible. Both fields set to \"—\" means: not bookable on this day."
 msgstr "Zwei Fenster pro Tag möglich. Beide Felder auf „—“ heißt: an diesem Tag nicht buchbar."
 
-#: includes/class-ffb-admin.php:1535
+#: includes/class-ffb-admin.php:1651
 msgid "Note: business hours are enforced in the settings. Anything outside of them is saved here but not offered."
 msgstr "Achtung: In den Einstellungen sind Geschäftszeiten erzwungen. Was außerhalb davon liegt, wird hier zwar gespeichert, aber nicht angeboten."
 
-#: includes/class-ffb-admin.php:1540
+#: includes/class-ffb-admin.php:1656
 msgid "Limits"
 msgstr "Grenzen"
 
-#: includes/class-ffb-admin.php:1543 includes/class-ffb-admin.php:1927
+#: includes/class-ffb-admin.php:1659
+#: includes/class-ffb-admin.php:2043
 msgid "Minimum notice"
 msgstr "Vorlaufzeit"
 
-#: includes/class-ffb-admin.php:1545
+#: includes/class-ffb-admin.php:1661
 msgid "Bookable up to"
 msgstr "Buchbar bis"
 
-#: includes/class-ffb-admin.php:1545
+#: includes/class-ffb-admin.php:1661
 msgid "days ahead"
 msgstr "Tage im Voraus"
 
-#: includes/class-ffb-admin.php:1546
+#: includes/class-ffb-admin.php:1662
 msgid "At most"
 msgstr "Maximal"
 
-#: includes/class-ffb-admin.php:1546
+#: includes/class-ffb-admin.php:1662
 msgid "appointments of this type per day (0 = no limit)"
 msgstr "Termine dieses Typs pro Tag (0 = kein Limit)"
 
-#: includes/class-ffb-admin.php:1550
+#: includes/class-ffb-admin.php:1666
 msgid "Title in calendar"
 msgstr "Titel im Kalender"
 
 #. translators: 1: list of placeholders, 2: default title
-#: includes/class-ffb-admin.php:1558
+#: includes/class-ffb-admin.php:1674
 #, php-format
 msgid "This is the title of the entry in your Google Calendar. Placeholders: %1$s. Leave empty for %2$s."
 msgstr "So heißt der Eintrag in deinem Google-Kalender. Platzhalter: %1$s. Leer lassen ergibt %2$s."
 
-#: includes/class-ffb-admin.php:1569 includes/class-ffb-admin.php:1936
+#: includes/class-ffb-admin.php:1685
+#: includes/class-ffb-admin.php:2052
 msgid "Blocked days"
 msgstr "Sperrtage"
 
-#: includes/class-ffb-admin.php:1572
+#: includes/class-ffb-admin.php:1688
 msgid "Single days in the format YYYY-MM-DD, separated by commas. For holidays, add an all-day event in your Google Calendar instead, it is taken into account automatically."
 msgstr "Einzelne Tage im Format JJJJ-MM-TT, mit Komma getrennt. Urlaub trägst du besser direkt im Google-Kalender ein, das wird automatisch berücksichtigt."
 
-#: includes/class-ffb-admin.php:1576
+#: includes/class-ffb-admin.php:1692
 msgid "Location"
 msgstr "Ort"
 
-#: includes/class-ffb-admin.php:1581
+#: includes/class-ffb-admin.php:1697
 msgid "Google Meet (link is created automatically)"
 msgstr "Google Meet (Link wird automatisch erzeugt)"
 
-#: includes/class-ffb-admin.php:1582
+#: includes/class-ffb-admin.php:1698
 msgid "Phone (I will call)"
 msgstr "Telefon (ich rufe an)"
 
-#: includes/class-ffb-admin.php:1583
+#: includes/class-ffb-admin.php:1699
 msgid "In person"
 msgstr "Vor Ort"
 
-#: includes/class-ffb-admin.php:1584
+#: includes/class-ffb-admin.php:1700
 msgid "Custom note"
 msgstr "Eigener Hinweis"
 
-#: includes/class-ffb-admin.php:1591
+#: includes/class-ffb-admin.php:1707
 msgid "Address or note"
 msgstr "Adresse oder Hinweis"
 
-#: includes/class-ffb-admin.php:1595
+#: includes/class-ffb-admin.php:1711
 msgid "Additional questions"
 msgstr "Zusatzfragen"
 
-#: includes/class-ffb-admin.php:1597
+#: includes/class-ffb-admin.php:1713
 msgid "Your website | text"
 msgstr "Deine Website | text"
 
-#: includes/class-ffb-admin.php:1597
+#: includes/class-ffb-admin.php:1713
 msgid "What would you like to talk about? | textarea | required"
 msgstr "Worum geht es? | textarea | pflicht"
 
 #. translators: %s: example of the line format
-#: includes/class-ffb-admin.php:1603
+#: includes/class-ffb-admin.php:1719
 #, php-format
 msgid "One question per line: %s. Types: text, textarea, tel, url. Name and email are always asked."
 msgstr "Eine Frage pro Zeile: %s. Typen: text, textarea, tel, url. Name und E-Mail werden immer abgefragt."
 
-#: includes/class-ffb-admin.php:1604
+#: includes/class-ffb-admin.php:1720
 msgid "Label | type | required"
 msgstr "Label | typ | pflicht"
 
-#: includes/class-ffb-admin.php:1615
+#: includes/class-ffb-admin.php:1731
 msgid "Bookable"
 msgstr "Buchbar"
 
-#: includes/class-ffb-admin.php:1617
+#: includes/class-ffb-admin.php:1733
 msgid "Order"
 msgstr "Reihenfolge"
 
-#: includes/class-ffb-admin.php:1621
+#: includes/class-ffb-admin.php:1737
+#: includes/class-ffb-admin.php:2299
 msgid "Preview"
 msgstr "Vorschau"
 
-#: includes/class-ffb-admin.php:1624
+#: includes/class-ffb-admin.php:1740
 msgid "Free times of the next 14 days with the values in this form, even before saving. Business hours, buffers, minimum notice, blocked days, your Google Calendar and existing bookings are taken into account."
 msgstr "Freie Zeiten der nächsten 14 Tage mit den Werten aus diesem Formular, schon vor dem Speichern. Eingerechnet sind Geschäftszeiten, Puffer, Vorlaufzeit, Sperrtage, dein Google Kalender und bestehende Buchungen."
 
-#: includes/class-ffb-admin.php:1628
+#: includes/class-ffb-admin.php:1744
 msgid "View booking calendar"
 msgstr "Buchungskalender ansehen"
 
-#: includes/class-ffb-admin.php:1629
+#: includes/class-ffb-admin.php:1745
 msgid "Opens a new tab with the booking calendar as visitors see it, in the saved state. Nothing can be booked there."
 msgstr "Öffnet einen neuen Tab mit dem Buchungskalender, wie Besucher*innen ihn sehen, im gespeicherten Stand. Dort lässt sich nichts buchen."
 
-#: includes/class-ffb-admin.php:1631
+#: includes/class-ffb-admin.php:1747
 msgid "After the first save you can view the booking calendar here as visitors see it."
 msgstr "Nach dem ersten Speichern kannst du dir hier den Buchungskalender ansehen, wie Besucher*innen ihn sehen."
 
-#: includes/class-ffb-admin.php:1640 includes/class-ffb-admin.php:2122
+#: includes/class-ffb-admin.php:1756
+#: includes/class-ffb-admin.php:2304
 msgid "Save"
 msgstr "Speichern"
 
-#: includes/class-ffb-admin.php:1641
+#: includes/class-ffb-admin.php:1757
 msgctxt "abort editing"
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: includes/class-ffb-admin.php:1664 includes/class-ffb-admin.php:1682
+#: includes/class-ffb-admin.php:1780
+#: includes/class-ffb-admin.php:1798
 msgid "Google Calendar"
 msgstr "Google-Kalender"
 
-#: includes/class-ffb-admin.php:1666 includes/class-ffb-admin.php:1946
+#: includes/class-ffb-admin.php:1782
+#: includes/class-ffb-admin.php:2062
 msgid "Emails"
 msgstr "E-Mails"
 
-#: includes/class-ffb-admin.php:1668 includes/class-ffb-admin.php:2050
+#: includes/class-ffb-admin.php:1784
+#: includes/class-ffb-admin.php:2171
 msgid "Privacy"
 msgstr "Datenschutz"
 
-#: includes/class-ffb-admin.php:1669 includes/class-ffb-admin.php:2090
+#: includes/class-ffb-admin.php:1785
+#: includes/class-ffb-admin.php:2211
 msgid "Design"
 msgstr "Design"
 
-#: includes/class-ffb-admin.php:1672 includes/class-ffb-admin.php:2127
+#: includes/class-ffb-admin.php:1788
+#: includes/class-ffb-admin.php:2309
 msgid "Recent errors"
 msgstr "Letzte Fehler"
 
-#: includes/class-ffb-admin.php:1675
+#: includes/class-ffb-admin.php:1791
 msgid "Settings sections"
 msgstr "Bereiche der Einstellungen"
 
 #. translators: %s: date and time when the problem began
-#: includes/class-ffb-admin.php:1705
+#: includes/class-ffb-admin.php:1821
 #, php-format
 msgid "Interrupted since %s"
 msgstr "Unterbrochen seit %s"
 
-#: includes/class-ffb-admin.php:1707
+#: includes/class-ffb-admin.php:1823
 msgid "Interrupted"
 msgstr "Unterbrochen"
 
 #. translators: %s: email address of the connected Google account
-#: includes/class-ffb-admin.php:1714
+#: includes/class-ffb-admin.php:1830
 #, php-format
 msgid "(account %s)"
 msgstr "(Konto %s)"
 
-#: includes/class-ffb-admin.php:1718
+#: includes/class-ffb-admin.php:1834
 msgid "Disconnect, then connect with Google again. Bookings that already exist stay."
 msgstr "Trenne die Verbindung und verbinde dich danach neu mit Google. Bestehende Buchungen bleiben erhalten."
 
-#: includes/class-ffb-admin.php:1719 includes/class-ffb-admin.php:1737
+#: includes/class-ffb-admin.php:1835
+#: includes/class-ffb-admin.php:1853
 msgid "Disconnect"
 msgstr "Verbindung trennen"
 
-#: includes/class-ffb-admin.php:1733
+#: includes/class-ffb-admin.php:1849
 msgid "Connected"
 msgstr "Verbunden"
 
-#: includes/class-ffb-admin.php:1739
+#: includes/class-ffb-admin.php:1855
 msgid "Not connected"
 msgstr "Nicht verbunden"
 
-#: includes/class-ffb-admin.php:1740 includes/class-ffb-google-wizard.php:267
+#: includes/class-ffb-admin.php:1856
+#: includes/class-ffb-google-wizard.php:268
 msgid "Connect with Google"
 msgstr "Mit Google verbinden"
 
-#: includes/class-ffb-admin.php:1742
+#: includes/class-ffb-admin.php:1858
 msgid "Enter the client ID and client secret first and save."
 msgstr "Trag zuerst Client-ID und Client-Secret ein und speichere."
 
-#: includes/class-ffb-admin.php:1747 includes/class-ffb-google-wizard.php:222
+#: includes/class-ffb-admin.php:1863
+#: includes/class-ffb-google-wizard.php:223
 msgid "Redirect URI"
 msgstr "Weiterleitungs-URI"
 
 #. translators: %s: "www" in code formatting
-#: includes/class-ffb-admin.php:1756
+#: includes/class-ffb-admin.php:1872
 #, php-format
 msgid "Exactly this address must be entered in the Google Cloud Console as an authorised redirect URI. A missing %s is enough to break it."
 msgstr "Genau diese Adresse muss in der Google-Cloud-Konsole als autorisierter Redirect-URI eingetragen sein. Ein fehlendes %s reicht, damit es nicht funktioniert."
 
-#: includes/class-ffb-admin.php:1776
+#: includes/class-ffb-admin.php:1892
 msgid "Client ID"
 msgstr "Client-ID"
 
-#: includes/class-ffb-admin.php:1780
+#: includes/class-ffb-admin.php:1896
 msgid "Client secret"
 msgstr "Client-Secret"
 
-#: includes/class-ffb-admin.php:1789
+#: includes/class-ffb-admin.php:1905
 msgid "Target calendar"
 msgstr "Zielkalender"
 
-#: includes/class-ffb-admin.php:1793
+#: includes/class-ffb-admin.php:1909
 msgid "Primary calendar"
 msgstr "Hauptkalender"
 
-#: includes/class-ffb-admin.php:1803
+#: includes/class-ffb-admin.php:1919
 msgid "Booked appointments go here. Only calendars you can write to are offered."
 msgstr "Hier landen die gebuchten Termine. Es werden nur Kalender angeboten, in die du schreiben darfst."
 
 #. translators: %s: the word "primary" in code formatting
-#: includes/class-ffb-admin.php:1811
+#: includes/class-ffb-admin.php:1927
 #, php-format
 msgid "%s is your primary calendar. After connecting you can choose here."
 msgstr "%s ist dein Hauptkalender. Nach dem Verbinden kannst du hier auswählen."
 
-#: includes/class-ffb-admin.php:1822
+#: includes/class-ffb-admin.php:1938
 msgid "Also check these calendars"
 msgstr "Weitere Kalender prüfen"
 
-#: includes/class-ffb-admin.php:1840
+#: includes/class-ffb-admin.php:1956
 msgid "These calendars additionally block slots, nothing is written to them. The target calendar is always checked."
 msgstr "Diese Kalender blocken zusätzlich Slots, es wird aber nichts hineingeschrieben. Der Zielkalender wird immer geprüft."
 
 #. translators: %s: calendar IDs, comma separated
-#: includes/class-ffb-admin.php:1850
+#: includes/class-ffb-admin.php:1966
 #, php-format
 msgid "Configured but not visible to this Google account: %s"
 msgstr "Eingetragen, aber für dieses Google-Konto nicht sichtbar: %s"
 
 #. translators: 1: the word "nothing" in bold, 2: email address of the connected Google account
-#: includes/class-ffb-admin.php:1859
+#: includes/class-ffb-admin.php:1975
 #, php-format
 msgid "These calendars block %1$s. To make them count, share them in the other Google account with %2$s, at least with \"See only free/busy\". They then appear in this list."
 msgstr "Diese Kalender blocken %1$s. Damit sie greifen, musst du sie im anderen Google-Konto für %2$s freigeben, mindestens mit „Nur Verfügbarkeit“. Danach erscheinen sie hier in der Liste."
 
-#: includes/class-ffb-admin.php:1860
+#: includes/class-ffb-admin.php:1976
 msgid "nothing"
 msgstr "nichts"
 
 #. translators: %s: error message
-#: includes/class-ffb-admin.php:1878
+#: includes/class-ffb-admin.php:1994
 #, php-format
 msgid "The calendar list could not be loaded: %s"
 msgstr "Die Kalenderliste ließ sich nicht laden: %s"
 
-#: includes/class-ffb-admin.php:1887
+#: includes/class-ffb-admin.php:2003
 msgid "After connecting you can tick the calendars here."
 msgstr "Nach dem Verbinden kannst du die Kalender hier ankreuzen."
 
-#: includes/class-ffb-admin.php:1895
+#: includes/class-ffb-admin.php:2011
 msgid "Limits for all appointment types"
 msgstr "Grenzen für alle Termintypen"
 
-#: includes/class-ffb-admin.php:1896
+#: includes/class-ffb-admin.php:2012
 msgid "These values apply in addition to the settings of the individual appointment types and can only restrict further, never extend. No appointment type can override them."
 msgstr "Diese Werte gelten zusätzlich zu den Einstellungen der einzelnen Termintypen und können nur weiter einschränken, nie erweitern. Ein Termintyp kann sie also nicht aushebeln."
 
-#: includes/class-ffb-admin.php:1897
+#: includes/class-ffb-admin.php:2013
 msgid "In each appointment type, the button \"Copy business hours\" takes over these times as its time windows with one click."
 msgstr "Bei jedem Termintyp übernimmt der Button „Geschäftszeiten übernehmen“ diese Zeiten mit einem Klick als Zeitfenster."
 
-#: includes/class-ffb-admin.php:1900
+#: includes/class-ffb-admin.php:2016
 msgid "Business hours"
 msgstr "Geschäftszeiten"
 
-#: includes/class-ffb-admin.php:1902
+#: includes/class-ffb-admin.php:2018
 msgid "Enforce business hours"
 msgstr "Geschäftszeiten erzwingen"
 
-#: includes/class-ffb-admin.php:1903
+#: includes/class-ffb-admin.php:2019
 msgid "If unticked, only the time windows of the individual appointment types apply."
 msgstr "Ist der Haken aus, gelten nur die Zeiten der einzelnen Termintypen."
 
 #. translators: %s: the sentence "Both fields set to — blocks the whole weekday" in bold
-#: includes/class-ffb-admin.php:1917
+#: includes/class-ffb-admin.php:2033
 #, php-format
 msgid "Two windows per day are possible, for example morning and afternoon. %s as soon as the box above is ticked. Incomplete or reversed pairs are discarded."
 msgstr "Zwei Fenster pro Tag möglich, zum Beispiel vormittags und nachmittags. %s, sobald der Haken oben gesetzt ist. Unvollständige oder verdrehte Paare werden verworfen."
 
-#: includes/class-ffb-admin.php:1918
+#: includes/class-ffb-admin.php:2034
 msgid "Both fields set to \"—\" block the whole weekday"
 msgstr "Beide Felder auf „—“ sperren den Wochentag komplett"
 
-#: includes/class-ffb-admin.php:1932
+#: includes/class-ffb-admin.php:2048
 msgid "Lower limit for all appointment types. If an appointment type has a longer notice period, the longer one applies. 0 means no additional limit. Example: 2 days prevents bookings for the next 48 hours."
 msgstr "Untergrenze für alle Termintypen. Hat ein Termintyp eine längere Vorlaufzeit, gilt die längere. 0 heißt: keine zusätzliche Grenze. Beispiel: 2 Tage verhindert Buchungen für die nächsten 48 Stunden."
 
-#: includes/class-ffb-admin.php:1939
+#: includes/class-ffb-admin.php:2055
 msgid "Applies to all appointment types, format YYYY-MM-DD. For holidays an all-day event in your Google Calendar is enough, it blocks automatically."
 msgstr "Gilt für alle Termintypen, Format JJJJ-MM-TT. Für Urlaub reicht auch ein ganztägiger Eintrag im Google-Kalender, der blockt automatisch."
 
 #. translators: %s: the function name wp_mail() in code formatting
-#: includes/class-ffb-admin.php:1952
+#: includes/class-ffb-admin.php:2068
 #, php-format
 msgid "WordPress sends emails through the %s function. Many hosts deliver them unreliably because the web server is not authorised as a sender for your domain. The result: confirmations land in spam or not at all."
 msgstr "WordPress verschickt E-Mails über die Funktion %s. Viele Hostings liefern die unzuverlässig aus, weil der Webserver nicht als Absender deiner Domain beglaubigt ist. Die Folge: Bestätigungen landen im Spam oder gar nicht."
 
-#: includes/class-ffb-admin.php:1956
+#: includes/class-ffb-admin.php:2072
 msgid "The solution is an SMTP plugin that routes sending through an email service, for example Brevo. Use the test button below before you make the booking widget public."
 msgstr "Die Lösung ist ein SMTP-Plugin, das den Versand über einen E-Mail-Dienst leitet, zum Beispiel Brevo. Nutz den Test-Button unten, bevor du das Buchungsfeld öffentlich machst."
 
-#: includes/class-ffb-admin.php:1957
+#: includes/class-ffb-admin.php:2073
 msgid "Why emails often do not arrive"
 msgstr "Warum E-Mails oft nicht ankommen"
 
-#: includes/class-ffb-admin.php:1963
+#: includes/class-ffb-admin.php:2079
 msgid "Notification to"
 msgstr "Benachrichtigung an"
 
-#: includes/class-ffb-admin.php:1967
+#: includes/class-ffb-admin.php:2083
 msgid "Save first if you have just changed the address. The test email goes to the saved address."
 msgstr "Speichere erst, falls du die Adresse gerade geändert hast. Die Test-E-Mail geht an die gespeicherte Adresse."
 
-#: includes/class-ffb-admin.php:1971
+#: includes/class-ffb-admin.php:2087
 msgid "Sender name"
 msgstr "Absendername"
 
-#: includes/class-ffb-admin.php:1975 includes/class-ffb-mailer.php:192
+#: includes/class-ffb-admin.php:2091
+#: includes/class-ffb-mailer.php:192
 msgid "Sender address"
 msgstr "Absenderadresse"
 
-#: includes/class-ffb-admin.php:1978
+#: includes/class-ffb-admin.php:2094
 msgid "Must match your domain, otherwise emails land in spam. With Brevo as SMTP relay you are on the safe side."
 msgstr "Muss zur Domain passen, sonst landen die E-Mails im Spam. Mit Brevo als SMTP-Relay bist du auf der sicheren Seite."
 
-#: includes/class-ffb-admin.php:1982
+#: includes/class-ffb-admin.php:2098
 msgid "Booking page"
 msgstr "Buchungsseite"
 
-#: includes/class-ffb-admin.php:1985
+#: includes/class-ffb-admin.php:2101
 msgid "The page with the shortcode. Cancellation links in the emails open it. Without it, or if the page disappears, they open a plain cancellation page instead."
 msgstr "Die Seite mit dem Shortcode. Absage-Links in den E-Mails öffnen sie. Fehlt sie oder verschwindet sie, öffnen die Links stattdessen eine schlichte Absage-Seite."
 
-#: includes/class-ffb-admin.php:1995
+#: includes/class-ffb-admin.php:2116
 msgid "API key"
 msgstr "API-Key"
 
-#: includes/class-ffb-admin.php:1998
+#: includes/class-ffb-admin.php:2119
 msgid "In Brevo: Settings, then SMTP & API, then API keys. Leave empty to switch the integration off."
 msgstr "In Brevo: Einstellungen, dann SMTP & API, dann API-Keys. Leer lassen schaltet die Anbindung ab."
 
-#: includes/class-ffb-admin.php:2002
+#: includes/class-ffb-admin.php:2123
 msgid "List"
 msgstr "Liste"
 
-#: includes/class-ffb-admin.php:2011
+#: includes/class-ffb-admin.php:2132
 msgid "— please choose —"
 msgstr "— bitte wählen —"
 
 #. translators: 1: list name, 2: list ID
-#: includes/class-ffb-admin.php:2016
+#: includes/class-ffb-admin.php:2137
 #, php-format
 msgid "%1$s (ID %2$d)"
 msgstr "%1$s (ID %2$d)"
 
-#: includes/class-ffb-admin.php:2021
+#: includes/class-ffb-admin.php:2142
 msgid "Test connection"
 msgstr "Verbindung testen"
 
-#: includes/class-ffb-admin.php:2023
+#: includes/class-ffb-admin.php:2144
 msgid "Without a selected list the plugin does not create contacts in Brevo."
 msgstr "Ohne gewählte Liste legt das Plugin keine Kontakte in Brevo an."
 
 #. translators: %s: error message
-#: includes/class-ffb-admin.php:2032
+#: includes/class-ffb-admin.php:2153
 #, php-format
 msgid "The lists could not be loaded: %s Check whether the API key has the \"Contacts\" permission. Until then you can enter the ID by hand."
 msgstr "Die Listen ließen sich nicht laden: %s Prüfe, ob der API-Key das Recht „Kontakte“ hat. So lange kannst du die ID von Hand eintragen."
 
-#: includes/class-ffb-admin.php:2041
+#: includes/class-ffb-admin.php:2162
 msgid "Enter the API key above and save. Then you can pick the list here."
 msgstr "Trag oben den API-Key ein und speichere. Danach kannst du die Liste hier direkt auswählen."
 
-#: includes/class-ffb-admin.php:2043
+#: includes/class-ffb-admin.php:2164
 msgid "Contacts go into this list. Note: booking an appointment is not consent to a newsletter. Use a separate list for this."
 msgstr "Kontakte landen in dieser Liste. Achtung: Eine Terminbuchung ist keine Newsletter-Einwilligung. Nutz eine eigene Liste dafür."
 
-#: includes/class-ffb-admin.php:2053
+#: includes/class-ffb-admin.php:2174
 msgid "Consent text"
 msgstr "Einwilligungstext"
 
-#: includes/class-ffb-admin.php:2057
+#: includes/class-ffb-admin.php:2178
 msgid "Link to privacy policy"
 msgstr "Link zur Datenschutzerklärung"
 
-#: includes/class-ffb-admin.php:2060
+#: includes/class-ffb-admin.php:2181
 msgid "Leave empty to use the privacy policy page from Settings, Privacy."
 msgstr "Leer lassen, dann gilt die Datenschutzseite aus Einstellungen, Datenschutz."
 
-#: includes/class-ffb-admin.php:2064
+#: includes/class-ffb-admin.php:2185
 msgid "Retention"
 msgstr "Aufbewahrung"
 
-#: includes/class-ffb-admin.php:2067
+#: includes/class-ffb-admin.php:2188
 msgid "Older bookings are deleted automatically. 0 switches deletion off."
 msgstr "Buchungen, die älter sind, werden automatisch gelöscht. 0 schaltet das Löschen ab."
 
-#: includes/class-ffb-admin.php:2071
+#: includes/class-ffb-admin.php:2192
 msgid "Bookings per hour and IP address"
 msgstr "Buchungen pro Stunde und IP-Adresse"
 
-#: includes/class-ffb-admin.php:2075
+#: includes/class-ffb-admin.php:2196
 msgid "Ad links"
 msgstr "Anzeigenlinks"
 
-#: includes/class-ffb-admin.php:2077
+#: includes/class-ffb-admin.php:2198
 msgid "Add the ad identifier from the link to the source"
 msgstr "Kennung aus dem Link an die Quelle hängen"
 
-#: includes/class-ffb-admin.php:2078
+#: includes/class-ffb-admin.php:2199
 msgid "If someone arrives through a link with utm_source or utm_content, the booking source gets these values, for example \"Landing page / meta / ad-03\". Only letters, digits and hyphens are stored, at most 40 characters each. The browser remembers the values in the open tab until it is closed, so they also count when the booking happens on another page. No cookie is set."
 msgstr "Kommt jemand über einen Link mit utm_source oder utm_content, bekommt die Quelle der Buchung diese Werte dazu, zum Beispiel „Landingpage / meta / anzeige-03“. Gespeichert werden nur Buchstaben, Ziffern und Bindestriche, höchstens 40 Zeichen je Wert. Der Browser merkt sich die Werte im offenen Tab, bis er geschlossen wird. So zählen sie auch, wenn auf einer anderen Seite gebucht wird. Ein Cookie entsteht nicht."
 
-#: includes/class-ffb-admin.php:2079
+#: includes/class-ffb-admin.php:2200
 msgid "Mention this in your privacy policy. The privacy policy guide under Settings, Privacy contains a suggested sentence."
 msgstr "Nenn das in deiner Datenschutzerklärung. Die Anleitung unter Einstellungen, Datenschutz enthält einen Textvorschlag."
 
-#: includes/class-ffb-admin.php:2083
+#: includes/class-ffb-admin.php:2204
 msgid "On uninstall"
 msgstr "Beim Deinstallieren"
 
-#: includes/class-ffb-admin.php:2084
+#: includes/class-ffb-admin.php:2205
 msgid "Also delete tables and settings"
 msgstr "Tabellen und Einstellungen mitlöschen"
 
-#: includes/class-ffb-admin.php:2094
+#: includes/class-ffb-admin.php:2260
 msgid "Accent"
 msgstr "Akzent"
 
-#: includes/class-ffb-admin.php:2095
+#: includes/class-ffb-admin.php:2261
 msgid "Accent light"
 msgstr "Akzent hell"
 
-#: includes/class-ffb-admin.php:2096
+#: includes/class-ffb-admin.php:2262
 msgid "Secondary"
 msgstr "Zweitfarbe"
 
-#: includes/class-ffb-admin.php:2097
+#: includes/class-ffb-admin.php:2263
 msgid "Success"
 msgstr "Erfolg"
 
-#: includes/class-ffb-admin.php:2098
+#: includes/class-ffb-admin.php:2264
 msgid "Background"
 msgstr "Hintergrund"
 
-#: includes/class-ffb-admin.php:2099
+#: includes/class-ffb-admin.php:2265
 msgid "Background dark"
 msgstr "Hintergrund dunkel"
 
-#: includes/class-ffb-admin.php:2100
+#: includes/class-ffb-admin.php:2266
 msgid "Surface"
 msgstr "Fläche"
 
-#: includes/class-ffb-admin.php:2101
+#: includes/class-ffb-admin.php:2267
 msgid "Text"
 msgstr "Text"
 
-#: includes/class-ffb-admin.php:2102
+#: includes/class-ffb-admin.php:2268
 msgid "Text muted"
 msgstr "Text gedämpft"
 
-#: includes/class-ffb-admin.php:2112
+#: includes/class-ffb-admin.php:2288
 msgid "Display font"
 msgstr "Schrift Überschriften"
 
-#: includes/class-ffb-admin.php:2116
+#: includes/class-ffb-admin.php:2293
 msgid "Body font"
 msgstr "Schrift Fließtext"
 
-#: includes/class-ffb-admin.php:2129
+#: includes/class-ffb-admin.php:2311
 msgid "Time"
 msgstr "Zeit"
 
-#: includes/class-ffb-admin.php:2129
+#: includes/class-ffb-admin.php:2311
 msgid "Message"
 msgstr "Meldung"
 
-#: includes/class-ffb-admin.php:2141
+#: includes/class-ffb-admin.php:2323
 msgid "Fines Finest Booking is free. It is built and maintained by Fine, a one-woman business. If the plugin saves you time, you can say thank you with a coffee."
 msgstr "Fines Finest Booking ist kostenlos. Gebaut und gepflegt wird es von Fine, einem Ein-Frau-Betrieb. Wenn dir das Plugin Zeit spart, freut sie sich über einen Kaffee."
 
-#: includes/class-ffb-admin.php:2142
+#: includes/class-ffb-admin.php:2324
 msgid "Coffee fund via PayPal"
 msgstr "Kaffeekasse über PayPal"
 
-#: includes/class-ffb-availability.php:458
+#: includes/class-ffb-availability.php:460
 msgid "This slot is no longer available. Please pick another one."
 msgstr "Dieser Termin ist nicht mehr verfügbar. Bitte wähle einen anderen."
 
@@ -1178,32 +1211,36 @@ msgstr "Buchungssperre nicht verfügbar%s. Die Buchung wurde ohne Sperre angeleg
 msgid "Someone else is booking this slot right now. Please try again in a moment."
 msgstr "Der Termin wird gerade von jemand anderem gebucht. Bitte versuch es gleich noch einmal."
 
-#: includes/class-ffb-brevo.php:37
+#: includes/class-ffb-brevo.php:48
 msgid "Brevo is not set up."
 msgstr "Brevo ist nicht eingerichtet."
 
-#: includes/class-ffb-brevo.php:50
+#: includes/class-ffb-brevo.php:63
 msgid "Website booking"
 msgstr "Website-Buchung"
 
 #. translators: %d: booking ID
-#: includes/class-ffb-brevo.php:61
+#: includes/class-ffb-brevo.php:74
 #, php-format
 msgid "Brevo, booking #%d: the phone number could not be converted to international format and was not passed on."
 msgstr "Brevo, Buchung #%d: Die Telefonnummer ließ sich nicht ins internationale Format bringen und wurde nicht übergeben."
 
 #. translators: 1: booking ID, 2: error message from Brevo
-#: includes/class-ffb-brevo.php:77
+#: includes/class-ffb-brevo.php:90
 #, php-format
 msgid "Brevo, booking #%1$d: phone number rejected (%2$s). Second attempt without the number."
 msgstr "Brevo, Buchung #%1$d: Telefonnummer abgelehnt (%2$s). Zweiter Versuch ohne Nummer."
 
-#: includes/class-ffb-brevo.php:222 includes/class-ffb-brevo.php:277
+#: includes/class-ffb-brevo.php:235
+#: includes/class-ffb-brevo.php:290
+#: includes/class-ffb-brevo.php:372
 msgid "No API key saved."
 msgstr "Kein API-Key hinterlegt."
 
 #. translators: %d: HTTP status code
-#: includes/class-ffb-brevo.php:254 includes/class-ffb-brevo.php:301
+#: includes/class-ffb-brevo.php:267
+#: includes/class-ffb-brevo.php:314
+#: includes/class-ffb-brevo.php:396
 #, php-format
 msgid "Brevo responded with status %d."
 msgstr "Brevo antwortet mit Status %d."
@@ -1382,7 +1419,8 @@ msgstr "Der Google-Kalender braucht deine Aufmerksamkeit."
 msgid "OK"
 msgstr "OK"
 
-#: includes/class-ffb-google-wizard.php:91 includes/class-ffb-google-wizard.php:231
+#: includes/class-ffb-google-wizard.php:91
+#: includes/class-ffb-google-wizard.php:232
 msgid "Problem"
 msgstr "Problem"
 
@@ -1456,83 +1494,84 @@ msgstr "App-Name"
 msgid "Support and contact email"
 msgstr "E-Mail für Support und Kontakt"
 
-#: includes/class-ffb-google-wizard.php:217
+#: includes/class-ffb-google-wizard.php:218
 msgid "Open Google Auth Platform"
 msgstr "Google Auth Platform öffnen"
 
-#: includes/class-ffb-google-wizard.php:220
+#: includes/class-ffb-google-wizard.php:221
 msgid "Create the client"
 msgstr "Client erstellen"
 
-#: includes/class-ffb-google-wizard.php:221
+#: includes/class-ffb-google-wizard.php:222
 msgid "Create a client of the type Web application. Leave the authorised JavaScript origins empty. Under authorised redirect URIs, add this address exactly as shown:"
 msgstr "Erstelle einen Client vom Typ Webanwendung. Lass die autorisierten JavaScript-Quellen leer. Trag unter autorisierte Weiterleitungs-URIs genau diese Adresse ein:"
 
-#: includes/class-ffb-google-wizard.php:223
+#: includes/class-ffb-google-wizard.php:224
 msgid "After you click Create, Google shows the client ID and the client secret. Copy both."
 msgstr "Nach dem Klick auf Erstellen zeigt Google die Client-ID und das Client-Secret. Kopier beide."
 
-#: includes/class-ffb-google-wizard.php:224
+#: includes/class-ffb-google-wizard.php:225
 msgid "Create client"
 msgstr "Client erstellen"
 
-#: includes/class-ffb-google-wizard.php:227
+#: includes/class-ffb-google-wizard.php:228
 msgid "Enter client ID and client secret"
 msgstr "Client-ID und Client-Secret eintragen"
 
-#: includes/class-ffb-google-wizard.php:235
+#: includes/class-ffb-google-wizard.php:236
 msgid "Both values are entered and have the right shape."
 msgstr "Beide Werte sind eingetragen und haben die richtige Form."
 
-#: includes/class-ffb-google-wizard.php:237
+#: includes/class-ffb-google-wizard.php:238
 msgid "Enter the client ID and the client secret in the two fields below and click Save."
 msgstr "Trag Client-ID und Client-Secret in die beiden Felder unten ein und klick auf Speichern."
 
-#: includes/class-ffb-google-wizard.php:239
+#: includes/class-ffb-google-wizard.php:240
 msgid "Go to the fields"
 msgstr "Zu den Feldern"
 
-#: includes/class-ffb-google-wizard.php:242
+#: includes/class-ffb-google-wizard.php:243
 msgid "Let the plugin check your entries"
 msgstr "Das Plugin deine Eingaben prüfen lassen"
 
-#: includes/class-ffb-google-wizard.php:243
+#: includes/class-ffb-google-wizard.php:244
 msgid "The plugin asks Google whether it accepts your entries and the redirect URI. Nobody has to sign in for that."
 msgstr "Das Plugin fragt bei Google nach, ob es deine Eingaben und die Weiterleitungs-URI akzeptiert. Dafür muss sich niemand anmelden."
 
-#: includes/class-ffb-google-wizard.php:245
+#: includes/class-ffb-google-wizard.php:246
 msgid "Check with Google"
 msgstr "Bei Google prüfen"
 
-#: includes/class-ffb-google-wizard.php:247 includes/class-ffb-google-wizard.php:269
+#: includes/class-ffb-google-wizard.php:248
+#: includes/class-ffb-google-wizard.php:270
 msgid "Available as soon as step 5 is done."
 msgstr "Verfügbar, sobald Schritt 5 erledigt ist."
 
-#: includes/class-ffb-google-wizard.php:256
+#: includes/class-ffb-google-wizard.php:257
 msgid "Publish the app"
 msgstr "App veröffentlichen"
 
-#: includes/class-ffb-google-wizard.php:257
+#: includes/class-ffb-google-wizard.php:258
 msgid "Under Audience, click Publish app and confirm. Otherwise Google ends the connection after seven days. Google needs no review as long as only your own account uses the app."
 msgstr "Klick unter Zielgruppe auf App veröffentlichen und bestätige. Sonst beendet Google die Verbindung nach sieben Tagen. Eine Prüfung durch Google ist nicht nötig, solange nur dein eigenes Konto die App nutzt."
 
-#: includes/class-ffb-google-wizard.php:258
+#: includes/class-ffb-google-wizard.php:259
 msgid "Open Audience"
 msgstr "Zielgruppe öffnen"
 
-#: includes/class-ffb-google-wizard.php:259
+#: includes/class-ffb-google-wizard.php:260
 msgid "The plugin cannot see this step. If Google ends the connection later, it tells you here."
 msgstr "Das Plugin kann diesen Schritt nicht sehen. Beendet Google die Verbindung später, sagt es dir hier Bescheid."
 
-#: includes/class-ffb-google-wizard.php:262
+#: includes/class-ffb-google-wizard.php:263
 msgid "Connect"
 msgstr "Verbinden"
 
-#: includes/class-ffb-google-wizard.php:263
+#: includes/class-ffb-google-wizard.php:264
 msgid "Google shows a warning that the app is not verified. Click Advanced, then continue. On the next screen, leave every checkbox for the calendar ticked."
 msgstr "Google zeigt eine Warnung, dass die App nicht überprüft ist. Klick auf Erweitert und dann auf Weiter. Lass auf der nächsten Seite alle Haken für den Kalender gesetzt."
 
-#: includes/class-ffb-google-wizard.php:265
+#: includes/class-ffb-google-wizard.php:266
 msgid "Connected."
 msgstr "Verbunden."
 
@@ -1544,7 +1583,9 @@ msgstr "Google hat dem Plugin keinen Zugriff auf den Kalender gegeben. Lass auf 
 msgid "Google did not send a refresh token. Remove the app at myaccount.google.com/permissions and connect it again."
 msgstr "Google hat kein Refresh-Token geschickt. Trenne die App unter myaccount.google.com/permissions und verbinde sie neu."
 
-#: includes/class-ffb-google.php:187 includes/class-ffb-google.php:354 includes/class-ffb-google.php:539
+#: includes/class-ffb-google.php:187
+#: includes/class-ffb-google.php:354
+#: includes/class-ffb-google.php:539
 msgid "Google Calendar is not connected."
 msgstr "Google-Kalender ist nicht verbunden."
 
@@ -1593,7 +1634,8 @@ msgid "Email: %s"
 msgstr "E-Mail: %s"
 
 #. translators: %s: phone number
-#: includes/class-ffb-google.php:552 includes/class-ffb-google.php:605
+#: includes/class-ffb-google.php:552
+#: includes/class-ffb-google.php:605
 #, php-format
 msgid "Phone: %s"
 msgstr "Telefon: %s"
@@ -1611,7 +1653,11 @@ msgid "Booked via %s"
 msgstr "Gebucht über %s"
 
 #. translators: %s: phone number
-#: includes/class-ffb-google.php:605 includes/class-ffb-mailer.php:502 includes/class-ffb-mailer.php:650 includes/class-ffb-privacy.php:91 includes/class-ffb-shortcode.php:337
+#: includes/class-ffb-google.php:605
+#: includes/class-ffb-mailer.php:507
+#: includes/class-ffb-mailer.php:655
+#: includes/class-ffb-privacy.php:91
+#: includes/class-ffb-shortcode.php:338
 msgid "Phone"
 msgstr "Telefon"
 
@@ -1832,209 +1878,229 @@ msgstr "l, j. F Y, H:i \\U\\h\\r"
 msgid "g:i a"
 msgstr "H:i"
 
-#: includes/class-ffb-mailer.php:353
+#: includes/class-ffb-mailer.php:357
 msgid "Website"
 msgstr "Website"
 
 #. translators: %s: video call link
-#: includes/class-ffb-mailer.php:510
+#: includes/class-ffb-mailer.php:515
 #, php-format
 msgid "Video call: %s"
 msgstr "Videocall: %s"
 
 #. translators: 1: appointment type, 2: name of the host
-#: includes/class-ffb-mailer.php:527
+#: includes/class-ffb-mailer.php:532
 #, php-format
 msgid "%1$s with %2$s"
 msgstr "%1$s mit %2$s"
 
-#: includes/class-ffb-mailer.php:583 includes/class-ffb-mailer.php:647 includes/class-ffb-mailer.php:711
+#: includes/class-ffb-mailer.php:588
+#: includes/class-ffb-mailer.php:652
+#: includes/class-ffb-mailer.php:716
 msgid "When"
 msgstr "Wann"
 
 #. translators: %d: duration in minutes
-#: includes/class-ffb-mailer.php:585 includes/class-ffb-shortcode.php:335 includes/class-ffb-shortcode.php:503
+#: includes/class-ffb-mailer.php:590
+#: includes/class-ffb-shortcode.php:336
+#: includes/class-ffb-shortcode.php:594
 #, php-format
 msgid "%d minute"
 msgid_plural "%d minutes"
 msgstr[0] "%d Minute"
 msgstr[1] "%d Minuten"
 
-#: includes/class-ffb-mailer.php:589 includes/class-ffb-mailer.php:591 includes/class-ffb-mailer.php:596
+#: includes/class-ffb-mailer.php:594
+#: includes/class-ffb-mailer.php:596
+#: includes/class-ffb-mailer.php:601
 msgid "Where"
 msgstr "Wo"
 
 #. translators: %s: phone number
-#: includes/class-ffb-mailer.php:593
+#: includes/class-ffb-mailer.php:598
 #, php-format
 msgid "I will call you: %s"
 msgstr "Ich rufe dich an: %s"
 
-#: includes/class-ffb-mailer.php:594
+#: includes/class-ffb-mailer.php:599
 msgid "I will call you"
 msgstr "Ich rufe dich an"
 
 #. translators: %s: first name
-#: includes/class-ffb-mailer.php:600 includes/class-ffb-mailer.php:706 includes/class-ffb-mailer.php:761
+#: includes/class-ffb-mailer.php:605
+#: includes/class-ffb-mailer.php:711
+#: includes/class-ffb-mailer.php:766
 #, php-format
 msgid "Hello %s,"
 msgstr "Hallo %s,"
 
-#: includes/class-ffb-mailer.php:601
+#: includes/class-ffb-mailer.php:606
 msgid "Your appointment is booked. Here are the details:"
 msgstr "dein Termin steht. Hier die Eckdaten:"
 
-#: includes/class-ffb-mailer.php:605 includes/class-ffb-mailer.php:716 includes/class-ffb-shortcode.php:358
+#: includes/class-ffb-mailer.php:610
+#: includes/class-ffb-mailer.php:721
+#: includes/class-ffb-shortcode.php:361
 msgid "Join video call"
 msgstr "Zum Videocall"
 
-#: includes/class-ffb-mailer.php:608
+#: includes/class-ffb-mailer.php:613
 msgid "The appointment is attached as a calendar file so you can add it to your calendar."
 msgstr "Den Termin findest du auch im Anhang zum Eintragen in deinen Kalender."
 
 #. translators: %s: link with the text "Cancel appointment"
-#: includes/class-ffb-mailer.php:611
+#: includes/class-ffb-mailer.php:616
 #, php-format
 msgid "If it no longer fits, please cancel in time: %s"
 msgstr "Wenn es doch nicht passt, sag rechtzeitig ab: %s"
 
-#: includes/class-ffb-mailer.php:612 includes/class-ffb-shortcode.php:613
+#: includes/class-ffb-mailer.php:617
+#: includes/class-ffb-shortcode.php:705
 msgid "Cancel appointment"
 msgstr "Termin absagen"
 
-#: includes/class-ffb-mailer.php:614
+#: includes/class-ffb-mailer.php:619
 msgid "See you then."
 msgstr "Bis dann."
 
 #. translators: 1: appointment type, 2: date and time
-#: includes/class-ffb-mailer.php:621
+#: includes/class-ffb-mailer.php:626
 #, php-format
 msgid "Appointment confirmed: %1$s on %2$s"
 msgstr "Termin bestätigt: %1$s am %2$s"
 
-#: includes/class-ffb-mailer.php:622
+#: includes/class-ffb-mailer.php:627
 msgid "Appointment confirmed"
 msgstr "Termin bestätigt"
 
-#: includes/class-ffb-mailer.php:648 includes/class-ffb-privacy.php:83 includes/class-ffb-shortcode.php:346
+#: includes/class-ffb-admin.php:1300
+#: includes/class-ffb-mailer.php:653
+#: includes/class-ffb-privacy.php:83
+#: includes/class-ffb-shortcode.php:349
 msgid "Name"
 msgstr "Name"
 
-#: includes/class-ffb-mailer.php:649 includes/class-ffb-privacy.php:87 includes/class-ffb-shortcode.php:347
+#: includes/class-ffb-admin.php:1304
+#: includes/class-ffb-mailer.php:654
+#: includes/class-ffb-privacy.php:87
+#: includes/class-ffb-shortcode.php:350
 msgid "Email"
 msgstr "E-Mail"
 
-#: includes/class-ffb-mailer.php:660
+#: includes/class-ffb-mailer.php:665
 msgid "Open Google Meet"
 msgstr "Google Meet öffnen"
 
-#: includes/class-ffb-mailer.php:663
+#: includes/class-ffb-mailer.php:668
 msgid "New booking through the website."
 msgstr "Neue Buchung über die Website."
 
-#: includes/class-ffb-mailer.php:665
+#: includes/class-ffb-mailer.php:670
 msgid "View bookings"
 msgstr "Buchungen ansehen"
 
 #. translators: 1: name of the person who booked, 2: date and time
-#: includes/class-ffb-mailer.php:670
+#: includes/class-ffb-mailer.php:675
 #, php-format
 msgid "New booking: %1$s on %2$s"
 msgstr "Neue Buchung: %1$s am %2$s"
 
-#: includes/class-ffb-mailer.php:671
+#: includes/class-ffb-mailer.php:676
 msgid "New booking"
 msgstr "Neue Buchung"
 
-#: includes/class-ffb-mailer.php:689
+#: includes/class-ffb-mailer.php:694
 msgid "A quick reminder: our appointment is today."
 msgstr "kurze Erinnerung: Unser Termin ist heute."
 
-#: includes/class-ffb-mailer.php:690
+#: includes/class-ffb-mailer.php:695
 msgid "Today is the day"
 msgstr "Heute ist es soweit"
 
 #. translators: 1: appointment type, 2: time of day
-#: includes/class-ffb-mailer.php:692
+#: includes/class-ffb-mailer.php:697
 #, php-format
 msgid "Reminder: %1$s today at %2$s"
 msgstr "Erinnerung: %1$s heute um %2$s Uhr"
 
-#: includes/class-ffb-mailer.php:694
+#: includes/class-ffb-mailer.php:699
 msgid "A quick reminder: our appointment is tomorrow."
 msgstr "kurze Erinnerung: Unser Termin ist morgen."
 
-#: includes/class-ffb-mailer.php:695
+#: includes/class-ffb-mailer.php:700
 msgid "Tomorrow is the day"
 msgstr "Morgen ist es soweit"
 
 #. translators: 1: appointment type, 2: time of day
-#: includes/class-ffb-mailer.php:697
+#: includes/class-ffb-mailer.php:702
 #, php-format
 msgid "Reminder: %1$s tomorrow at %2$s"
 msgstr "Erinnerung: %1$s morgen um %2$s Uhr"
 
-#: includes/class-ffb-mailer.php:699
+#: includes/class-ffb-mailer.php:704
 msgid "A quick reminder of our appointment."
 msgstr "kurze Erinnerung an unseren Termin."
 
-#: includes/class-ffb-mailer.php:700
+#: includes/class-ffb-mailer.php:705
 msgid "Your appointment is coming up"
 msgstr "Bald ist es soweit"
 
 #. translators: 1: appointment type, 2: date and time
-#: includes/class-ffb-mailer.php:702
+#: includes/class-ffb-mailer.php:707
 #, php-format
 msgid "Reminder: %1$s on %2$s"
 msgstr "Erinnerung: %1$s am %2$s"
 
 #. translators: %s: link with the text "Cancel here"
-#: includes/class-ffb-mailer.php:721
+#: includes/class-ffb-mailer.php:726
 #, php-format
 msgid "Does it no longer fit? %s"
 msgstr "Passt es doch nicht? %s"
 
-#: includes/class-ffb-mailer.php:722
+#: includes/class-ffb-mailer.php:727
 msgid "Cancel here"
 msgstr "Hier absagen"
 
 #. translators: %s: date and time
-#: includes/class-ffb-mailer.php:763
+#: includes/class-ffb-mailer.php:768
 #, php-format
 msgid "Your appointment on %s is cancelled. The slot is available again."
 msgstr "dein Termin am %s ist abgesagt. Der Slot ist wieder frei."
 
-#: includes/class-ffb-mailer.php:764
+#: includes/class-ffb-mailer.php:769
 msgid "If you would like a new appointment, just book one."
 msgstr "Wenn du einen neuen Termin willst, buch dir einfach einen."
 
-#: includes/class-ffb-mailer.php:768
+#: includes/class-ffb-mailer.php:773
 msgid "Book a new appointment"
 msgstr "Neuen Termin buchen"
 
 #. translators: %s: appointment type
-#: includes/class-ffb-mailer.php:774
+#: includes/class-ffb-mailer.php:779
 #, php-format
 msgid "Appointment cancelled: %s"
 msgstr "Termin abgesagt: %s"
 
-#: includes/class-ffb-mailer.php:775 includes/class-ffb-mailer.php:785
+#: includes/class-ffb-mailer.php:780
+#: includes/class-ffb-mailer.php:790
 msgid "Appointment cancelled"
 msgstr "Termin abgesagt"
 
 #. translators: 1: name of the person who booked, 2: date and time
-#: includes/class-ffb-mailer.php:783
+#: includes/class-ffb-mailer.php:788
 #, php-format
 msgid "Cancellation: %1$s on %2$s"
 msgstr "Absage: %1$s am %2$s"
 
 #. translators: 1: name, 2: email address, 3: date and time
-#: includes/class-ffb-mailer.php:789
+#: includes/class-ffb-mailer.php:794
 #, php-format
 msgid "%1$s (%2$s) has cancelled the appointment on %3$s."
 msgstr "%1$s (%2$s) hat den Termin am %3$s abgesagt."
 
-#: includes/class-ffb-privacy.php:34 includes/class-ffb-privacy.php:49 includes/class-ffb-privacy.php:113
+#: includes/class-ffb-privacy.php:34
+#: includes/class-ffb-privacy.php:49
+#: includes/class-ffb-privacy.php:113
 msgid "Appointment bookings"
 msgstr "Terminbuchungen"
 
@@ -2078,7 +2144,8 @@ msgstr[1] "Buchungsdaten werden nach %d Tagen automatisch gelöscht. Du kannst j
 msgid "Invalid request."
 msgstr "Ungültige Anfrage."
 
-#: includes/class-ffb-rest.php:156 includes/class-ffb-rest.php:164
+#: includes/class-ffb-rest.php:156
+#: includes/class-ffb-rest.php:164
 msgid "Your session has expired. Please reload the page."
 msgstr "Die Sitzung ist abgelaufen. Bitte lade die Seite neu."
 
@@ -2094,7 +2161,8 @@ msgstr "Zu viele Buchungsversuche. Bitte versuch es in einer Stunde noch einmal 
 msgid "Available times cannot be loaded right now. Please try again in a few minutes."
 msgstr "Die freien Zeiten können gerade nicht geladen werden. Bitte versuch es in ein paar Minuten noch einmal."
 
-#: includes/class-ffb-rest.php:217 includes/class-ffb-rest.php:266
+#: includes/class-ffb-rest.php:217
+#: includes/class-ffb-rest.php:266
 msgid "This appointment type does not exist."
 msgstr "Diesen Termintyp gibt es nicht."
 
@@ -2106,7 +2174,8 @@ msgstr "Bitte trag deinen Namen ein."
 msgid "This email address does not look right."
 msgstr "Diese E-Mail-Adresse sieht nicht richtig aus."
 
-#: includes/class-ffb-rest.php:285 includes/class-ffb-shortcode.php:353
+#: includes/class-ffb-rest.php:285
+#: includes/class-ffb-shortcode.php:356
 msgid "Without your consent to data processing I cannot set up the appointment."
 msgstr "Ohne dein Einverständnis zur Datenverarbeitung kann ich den Termin nicht anlegen."
 
@@ -2150,131 +2219,138 @@ msgstr "Vorschau: %s"
 msgid "Cancel appointment - %s"
 msgstr "Termin absagen - %s"
 
-#: includes/class-ffb-shortcode.php:332 includes/class-ffb-shortcode.php:546
+#: includes/class-ffb-shortcode.php:333
+#: includes/class-ffb-shortcode.php:638
 msgid "Loading appointments …"
 msgstr "Termine werden geladen …"
 
-#: includes/class-ffb-shortcode.php:333
+#: includes/class-ffb-shortcode.php:334
 msgid "Something went wrong."
 msgstr "Da ist etwas schiefgelaufen."
 
-#: includes/class-ffb-shortcode.php:336
+#: includes/class-ffb-shortcode.php:337
 msgid "Google Meet"
 msgstr "Google Meet"
 
-#: includes/class-ffb-shortcode.php:338
+#: includes/class-ffb-shortcode.php:339
 msgid "No appointments are available right now. Send me an email and we will find one."
 msgstr "Aktuell ist kein Termin frei. Schreib mir eine E-Mail, dann finden wir einen."
 
 #. translators: %d: number of free slots on a day
-#: includes/class-ffb-shortcode.php:340 includes/class-ffb-shortcode.php:342
+#: includes/class-ffb-shortcode.php:341
+#: includes/class-ffb-shortcode.php:343
 #, php-format
 msgid "%d slot"
 msgid_plural "%d slots"
 msgstr[0] "%d Termin"
 msgstr[1] "%d Termine"
 
-#: includes/class-ffb-shortcode.php:343
+#: includes/class-ffb-admin.php:1296
+#: includes/class-ffb-shortcode.php:344
 msgid "Your appointment"
 msgstr "Dein Termin"
 
 #. translators: 1: date like "Tuesday, March 3", 2: time like "15:00"
-#: includes/class-ffb-shortcode.php:345
+#: includes/class-ffb-shortcode.php:346
 #, php-format
 msgid "%1$s, %2$s"
 msgstr "%1$s, %2$s Uhr"
 
-#: includes/class-ffb-shortcode.php:348
+#: includes/class-ffb-shortcode.php:351
 msgid "Phone (optional)"
 msgstr "Telefon (optional)"
 
-#: includes/class-ffb-shortcode.php:349
+#: includes/class-ffb-shortcode.php:352
 msgid "I agree to the processing of my data."
 msgstr "Ich bin mit der Verarbeitung meiner Daten einverstanden."
 
-#: includes/class-ffb-shortcode.php:350
+#: includes/class-ffb-admin.php:1307
+#: includes/class-ffb-shortcode.php:353
 msgid "Privacy policy"
 msgstr "Datenschutzerklärung"
 
-#: includes/class-ffb-shortcode.php:351
+#: includes/class-ffb-admin.php:1308
+#: includes/class-ffb-shortcode.php:354
 msgid "Book appointment"
 msgstr "Termin verbindlich buchen"
 
-#: includes/class-ffb-shortcode.php:352
+#: includes/class-ffb-shortcode.php:355
 msgid "Please fill in the required fields."
 msgstr "Bitte fülle die Pflichtfelder aus."
 
-#: includes/class-ffb-shortcode.php:354
+#: includes/class-ffb-shortcode.php:357
 msgid "Booking …"
 msgstr "Wird gebucht …"
 
-#: includes/class-ffb-shortcode.php:355
+#: includes/class-ffb-shortcode.php:358
 msgid "Your appointment is booked."
 msgstr "Termin steht."
 
 #. translators: %s: email address
-#: includes/class-ffb-shortcode.php:357
+#: includes/class-ffb-shortcode.php:360
 #, php-format
 msgid "I have sent a confirmation to %s, with a calendar file to add the appointment."
 msgstr "Ich habe dir eine Bestätigung an %s geschickt, mit Kalendereintrag zum Anklicken."
 
-#: includes/class-ffb-shortcode.php:359
+#: includes/class-ffb-shortcode.php:362
 msgid "I will call you at the agreed time."
 msgstr "Ich rufe dich zur vereinbarten Zeit an."
 
-#: includes/class-ffb-shortcode.php:360
+#: includes/class-ffb-shortcode.php:363
 msgid "Cancelling …"
 msgstr "Wird abgesagt …"
 
-#: includes/class-ffb-shortcode.php:361 includes/class-ffb-shortcode.php:622
+#: includes/class-ffb-shortcode.php:364
+#: includes/class-ffb-shortcode.php:714
 msgid "Yes, cancel appointment"
 msgstr "Ja, Termin absagen"
 
 #. translators: 1: weekday name, 2: day of month, 3: month name
-#: includes/class-ffb-shortcode.php:363
+#: includes/class-ffb-shortcode.php:366
 #, php-format
 msgid "%1$s, %3$s %2$d"
 msgstr "%1$s, %2$d. %3$s"
 
-#: includes/class-ffb-shortcode.php:364
+#: includes/class-ffb-shortcode.php:367
 msgid "Preview: booking is switched off"
 msgstr "Vorschau: Buchen ist abgeschaltet"
 
-#: includes/class-ffb-shortcode.php:424 includes/class-ffb-shortcode.php:445
+#: includes/class-ffb-shortcode.php:450
+#: includes/class-ffb-shortcode.php:474
 msgid "No appointment type can be booked right now."
 msgstr "Es ist gerade kein Termintyp buchbar."
 
-#: includes/class-ffb-shortcode.php:456
+#: includes/class-ffb-shortcode.php:485
 msgid "This appointment type cannot be booked right now."
 msgstr "Dieser Termintyp ist gerade nicht buchbar."
 
-#: includes/class-ffb-shortcode.php:539
+#: includes/class-ffb-shortcode.php:631
 msgid "Preview for you as admin. Visitors see the same calendar. Nothing can be booked here."
 msgstr "Vorschau für dich als Admin. Besucher*innen sehen denselben Kalender. Hier lässt sich nichts buchen."
 
-#: includes/class-ffb-shortcode.php:540
+#: includes/class-ffb-shortcode.php:632
 msgid "Preview for you as admin. This appointment type is not bookable yet, visitors do not see it. Nothing can be booked here."
 msgstr "Vorschau für dich als Admin. Dieser Termintyp ist noch nicht buchbar, Besucher*innen sehen ihn nicht. Hier lässt sich nichts buchen."
 
 #. translators: %s: email address as link
-#: includes/class-ffb-shortcode.php:554
+#: includes/class-ffb-shortcode.php:646
 #, php-format
 msgid "Booking an appointment needs JavaScript. Otherwise just send me an email at %s."
 msgstr "Für die Terminbuchung brauchst du JavaScript. Schreib mir sonst einfach eine E-Mail an %s."
 
-#: includes/class-ffb-shortcode.php:601
+#: includes/class-ffb-shortcode.php:693
 msgid "There is no appointment for this link. Maybe it has already been deleted."
 msgstr "Zu diesem Link gibt es keinen Termin. Vielleicht wurde er schon gelöscht."
 
-#: includes/class-ffb-shortcode.php:617
+#: includes/class-ffb-shortcode.php:709
 msgid "This appointment has already been cancelled."
 msgstr "Dieser Termin ist bereits abgesagt."
 
-#: includes/class-ffb-shortcode.php:619
+#: includes/class-ffb-shortcode.php:711
 msgid "This appointment is in the past."
 msgstr "Dieser Termin liegt in der Vergangenheit."
 
-#: includes/class-ffb-shortcode.php:621
+#: includes/class-ffb-shortcode.php:713
 msgid "Do you want to cancel the appointment? The slot becomes available again."
 msgstr "Soll ich den Termin absagen? Der Slot wird danach wieder frei."
 
@@ -2338,7 +2414,8 @@ msgstr "Eine neuere Version ist verfügbar:"
 msgid "GitHub could not be checked:"
 msgstr "GitHub ließ sich nicht abfragen:"
 
-#: includes/class-ffb-admin.php:152 includes/class-ffb-admin.php:2222
+#: includes/class-ffb-admin.php:152
+#: includes/class-ffb-admin.php:2227
 msgid "Choose logo"
 msgstr "Logo wählen"
 
@@ -2350,165 +2427,215 @@ msgstr "Als Logo verwenden"
 msgid "Colours calculated. Check the preview and save."
 msgstr "Farben berechnet. Prüf die Vorschau und speichere."
 
-#: includes/class-ffb-admin.php:1261
+#: includes/class-ffb-admin.php:1265
 msgid "Initial consultation"
 msgstr "Erstgespräch"
 
-#: includes/class-ffb-admin.php:1262
+#: includes/class-ffb-admin.php:1266
 msgid "30 minutes"
 msgstr "30 Minuten"
 
-#: includes/class-ffb-admin.php:1275
+#. translators: %d: number of free times on a day
+#: includes/class-ffb-admin.php:1279
 #, php-format
 msgid "%d free"
 msgid_plural "%d free"
 msgstr[0] "%d frei"
 msgstr[1] "%d frei"
 
-#: includes/class-ffb-admin.php:1282
+#: includes/class-ffb-admin.php:1286
 msgid "Free times"
 msgstr "Freie Zeiten"
 
-#: includes/class-ffb-admin.php:1303
+#: includes/class-ffb-admin.php:1307
 msgid "I have read the privacy policy."
 msgstr "Ich habe die Datenschutzerklärung gelesen."
 
-#: includes/class-ffb-admin.php:1308
+#: includes/class-ffb-admin.php:1312
 msgid "Booked!"
 msgstr "Gebucht!"
 
-#: includes/class-ffb-admin.php:1309
+#: includes/class-ffb-admin.php:1313
 msgid "This is how the confirmation after booking looks."
 msgstr "So sieht die Bestätigung nach dem Buchen aus."
 
-#: includes/class-ffb-admin.php:1333
+#: includes/class-ffb-admin.php:1337
 msgid "Brevo responds. The API key is valid and all contact fields the plugin fills are there."
 msgstr "Brevo antwortet. Der API-Key gilt und alle Kontaktfelder, die das Plugin füllt, sind da."
 
-#: includes/class-ffb-admin.php:1334
+#: includes/class-ffb-admin.php:1338
 msgid "Brevo responds. The API key is valid. These missing contact fields were created as text:"
 msgstr "Brevo antwortet. Der API-Key gilt. Diese fehlenden Kontaktfelder hat das Plugin als Text angelegt:"
 
-#: includes/class-ffb-admin.php:1335
+#: includes/class-ffb-admin.php:1339
 msgid "Brevo responds, but the contact fields could not be checked or created. Create them in Brevo under Contacts, Settings, Contact attributes, type Text:"
 msgstr "Brevo antwortet, die Kontaktfelder ließen sich aber nicht prüfen oder anlegen. Leg sie in Brevo unter Kontakte, Einstellungen, Kontakt-Attribute an, Typ Text:"
 
-#: includes/class-ffb-admin.php:2105
+#: includes/class-ffb-admin.php:2110
 msgid "Brevo is optional. The plugin sends the confirmation with calendar file, the reminder and the cancellation email itself, with or without Brevo."
 msgstr "Brevo ist freiwillig. Die Bestätigung mit Kalenderdatei, die Erinnerung und die Absage-Mail verschickt das Plugin selbst, mit oder ohne Brevo."
 
-#: includes/class-ffb-admin.php:2106
+#: includes/class-ffb-admin.php:2111
 msgid "You do not need a form in Brevo. The booking form passes every contact straight to the list you choose here."
 msgstr "Ein Formular in Brevo brauchst du nicht. Das Buchungsformular überträgt jeden Kontakt direkt in die Liste, die du hier wählst."
 
-#: includes/class-ffb-admin.php:2107
+#: includes/class-ffb-admin.php:2112
 msgid "Test connection also checks the contact fields in your Brevo account and creates missing ones: first name, last name, appointment type, appointment date and source."
 msgstr "„Verbindung testen“ prüft auch die Kontaktfelder in deinem Brevo-Konto und legt fehlende an: Vorname, Nachname, Termintyp, Termindatum und Quelle."
 
-#: includes/class-ffb-admin.php:2207
+#: includes/class-ffb-admin.php:2212
 msgid "Every change shows up in the preview at the bottom straight away. It only counts once you save."
 msgstr "Jede Änderung siehst du sofort in der Vorschau ganz unten. Sie gilt erst, wenn du speicherst."
 
-#: includes/class-ffb-admin.php:2209 includes/class-ffb-admin.php:2216
+#: includes/class-ffb-admin.php:2214
+#: includes/class-ffb-admin.php:2221
 msgid "Logo"
 msgstr "Logo"
 
-#: includes/class-ffb-admin.php:2223
+#: includes/class-ffb-admin.php:2228
 msgid "Remove logo"
 msgstr "Logo entfernen"
 
-#: includes/class-ffb-admin.php:2224
+#: includes/class-ffb-admin.php:2229
 msgid "From your media library. It appears at the top of every email: confirmation, reminder, cancellation. A PNG or JPG with a transparent or white background works best, about 400 pixels wide."
 msgstr "Aus deiner Mediathek. Es steht oben in jeder Mail: Bestätigung, Erinnerung, Absage. Am besten passt ein PNG oder JPG mit transparentem oder weißem Hintergrund, etwa 400 Pixel breit."
 
-#: includes/class-ffb-admin.php:2225
+#: includes/class-ffb-admin.php:2230
 msgid "The logo in the Google Cloud only appears in the Google window where you allow access to your calendar. It does not reach the booking calendar or the emails."
 msgstr "Das Logo in der Google Cloud erscheint nur im Google-Fenster, in dem du den Zugriff auf deinen Kalender erlaubst. Im Buchungskalender und in den Mails kommt es nicht an."
 
-#: includes/class-ffb-admin.php:2229
+#: includes/class-ffb-admin.php:2234
 msgid "Logo above the calendar"
 msgstr "Logo über dem Kalender"
 
-#: includes/class-ffb-admin.php:2230
+#: includes/class-ffb-admin.php:2235
 msgid "Also show the logo above the booking calendar on the website"
 msgstr "Logo auch über dem Buchungskalender auf der Website zeigen"
 
-#: includes/class-ffb-admin.php:2231
+#: includes/class-ffb-admin.php:2236
 msgid "Leave it off if your page already shows the logo in the header."
 msgstr "Lass den Haken weg, wenn deine Seite das Logo schon im Kopfbereich zeigt."
 
-#: includes/class-ffb-admin.php:2235
+#: includes/class-ffb-admin.php:2240
 msgid "Quick start: two colours"
 msgstr "Schnellstart: zwei Farben"
 
-#: includes/class-ffb-admin.php:2236
+#: includes/class-ffb-admin.php:2241
 msgid "Enter your main colour and the background of your page. The plugin calculates the nine colours below from them. You can then fine-tune each one."
 msgstr "Gib deine Hauptfarbe und den Hintergrund deiner Seite ein. Daraus berechnet das Plugin die neun Farben darunter. Jede davon kannst du danach noch anpassen."
 
-#: includes/class-ffb-admin.php:2239
+#: includes/class-ffb-admin.php:2244
 msgid "Main colour"
 msgstr "Hauptfarbe"
 
-#: includes/class-ffb-admin.php:2243
+#: includes/class-ffb-admin.php:2248
 msgid "Page background"
 msgstr "Seitenhintergrund"
 
-#: includes/class-ffb-admin.php:2246
+#: includes/class-ffb-admin.php:2251
 msgid "Calculate all colours"
 msgstr "Alle Farben berechnen"
 
-#: includes/class-ffb-admin.php:2251
+#: includes/class-ffb-admin.php:2256
 msgid "Colours and fonts in detail"
 msgstr "Farben und Schriften im Einzelnen"
 
-#: includes/class-ffb-admin.php:2255
+#: includes/class-ffb-admin.php:2260
 msgid "Selected day and time, booking button, frame of the input field you are typing in, coloured bar and button in the emails."
 msgstr "Gewählter Tag und gewählte Uhrzeit, Buchungsknopf, Rahmen des Eingabefelds beim Tippen, farbiger Balken und Knopf in den Mails."
 
-#: includes/class-ffb-admin.php:2256
+#: includes/class-ffb-admin.php:2261
 msgid "Booking button while the mouse is over it."
 msgstr "Buchungsknopf, solange die Maus darüber steht."
 
-#: includes/class-ffb-admin.php:2257
+#: includes/class-ffb-admin.php:2262
 msgid "Number of free times under each day, a time while the mouse is over it, links, line next to the summary, text links in the emails."
 msgstr "Anzahl freier Zeiten unter jedem Tag, Uhrzeit unter der Maus, Links, Linie neben der Zusammenfassung, Textlinks in den Mails."
 
-#: includes/class-ffb-admin.php:2258
+#: includes/class-ffb-admin.php:2263
 msgid "Heading after a successful booking and confirmation messages."
 msgstr "Überschrift nach erfolgreicher Buchung und Bestätigungsmeldungen."
 
-#: includes/class-ffb-admin.php:2259
+#: includes/class-ffb-admin.php:2264
 msgid "Booking box and input fields, the card in the emails."
 msgstr "Buchungskasten und Eingabefelder, die Karte in den Mails."
 
-#: includes/class-ffb-admin.php:2260
+#: includes/class-ffb-admin.php:2265
 msgid "Area with the form, the background around the email card."
 msgstr "Bereich mit dem Formular, der Hintergrund um die Karte in den Mails."
 
-#: includes/class-ffb-admin.php:2261
+#: includes/class-ffb-admin.php:2266
 msgid "Day tiles and the cards for choosing an appointment type."
 msgstr "Kacheln der Tage und die Karten zur Auswahl des Termintyps."
 
-#: includes/class-ffb-admin.php:2262
+#: includes/class-ffb-admin.php:2267
 msgid "Headings, dates, times and what visitors type. Lines and frames are derived from it."
 msgstr "Überschriften, Daten, Uhrzeiten und was Besucher*innen eintippen. Linien und Rahmen leitet das Plugin daraus ab."
 
-#: includes/class-ffb-admin.php:2263
+#: includes/class-ffb-admin.php:2268
 msgid "Labels, descriptions, small print and the body text of the emails."
 msgstr "Beschriftungen, Beschreibungen, Kleingedrucktes und der Fließtext der Mails."
 
-#: includes/class-ffb-admin.php:2278
+#: includes/class-ffb-admin.php:2290
 msgid "Headings, day numbers and the title of the appointment type. inherit takes the font of your page. Otherwise enter the font name exactly as your theme loads it, for example Bebas Neue."
 msgstr "Überschriften, Tageszahlen und der Titel des Termintyps. inherit übernimmt die Schrift deiner Seite. Sonst trag den Schriftnamen genau so ein, wie dein Theme ihn lädt, zum Beispiel Bebas Neue."
 
-#: includes/class-ffb-admin.php:2283
+#: includes/class-ffb-admin.php:2295
 msgid "Everything else. The emails always use Helvetica or Arial, because mail programs rarely load other fonts."
 msgstr "Alles andere. Die Mails nutzen immer Helvetica oder Arial, weil Mailprogramme andere Schriften selten laden."
 
-#: includes/class-ffb-admin.php:2288
+#: includes/class-ffb-admin.php:2300
 msgid "A sample with made-up times. On your page, your theme can still change details such as font sizes."
 msgstr "Ein Muster mit ausgedachten Zeiten. Auf deiner Seite kann dein Theme noch Einzelheiten wie Schriftgrößen ändern."
 
 #: includes/class-ffb-google-wizard.php:217
 msgid "You can skip the logo under Branding. Google only shows it in its own sign-in window, not in your booking calendar or emails. Your logo for those goes under Design."
 msgstr "Das Logo unter Branding kannst du weglassen. Google zeigt es nur im eigenen Anmeldefenster, nicht im Buchungskalender und nicht in den Mails. Dein Logo dafür wählst du unter Design."
+
+#. translators: 1: number of start times, 2: list of times like "09:00, 09:15, 09:30"
+#: includes/class-ffb-admin.php:156
+#, php-format
+msgid "Example for 9:00 to 12:00: %1$d start times, %2$s"
+msgstr "Beispiel für 9 bis 12 Uhr: %1$d Startzeiten, %2$s"
+
+#: includes/class-ffb-admin.php:157
+msgid "Example for 9:00 to 12:00: the appointment is longer than three hours, so this window has no start time."
+msgstr "Beispiel für 9 bis 12 Uhr: Der Termin dauert länger als drei Stunden. In dieses Fenster passt keine Startzeit."
+
+#: includes/class-ffb-admin.php:158
+msgid "Start times are further apart than the appointment lasts. Free gaps stay between the appointments."
+msgstr "Die Startzeiten liegen weiter auseinander, als der Termin dauert. Zwischen den Terminen bleiben Lücken frei."
+
+#: includes/class-ffb-admin.php:1599
+msgid "Duration and start times"
+msgstr "Dauer und Startzeiten"
+
+#: includes/class-ffb-admin.php:1603
+msgid "Start times every"
+msgstr "Startzeiten alle"
+
+#: includes/class-ffb-admin.php:1604
+msgid "Customers can start an appointment at these times. Shorter steps give more choice: 45 minutes with start times every 15 minutes offers both 11:00 and 11:15."
+msgstr "Zu diesen Zeiten können Kund*innen einen Termin beginnen. Kürzere Abstände geben mehr Auswahl: 45 Minuten mit Startzeiten alle 15 Minuten bieten 11:00 und 11:15 an."
+
+#: includes/class-ffb-admin.php:2281
+msgid "Times"
+msgstr "Uhrzeiten"
+
+#: includes/class-ffb-admin.php:2283
+msgid "Show times with their end, for example 11:00–11:45"
+msgstr "Uhrzeiten mit Ende zeigen, zum Beispiel 11:00–11:45"
+
+#: includes/class-ffb-admin.php:2284
+msgid "Without this, the time buttons only show the start, for example 11:00."
+msgstr "Ohne Haken zeigen die Zeitknöpfe nur den Beginn, zum Beispiel 11:00."
+
+#. translators: 1: start time like "11:00", 2: end time like "11:45"
+#: includes/class-ffb-shortcode.php:348
+#, php-format
+msgid "%1$s–%2$s"
+msgstr "%1$s–%2$s"
+
+#: includes/class-ffb-shortcode.php:576
+msgid "Choose your appointment type"
+msgstr "Wähle deine Terminart"

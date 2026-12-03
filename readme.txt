@@ -33,6 +33,8 @@ All booking data lives in your own WordPress database. No third-party widget in 
 
 `[ffbooking event="intro-call"]` embeds one appointment type.
 `[ffbooking]` shows a choice when several appointment types are active.
+`[ffbooking events="vaccination,follow-up"]` shows a choice of only these appointment types, in this order.
+`[ffbooking ueberschrift="Pick your session"]` changes the heading above the choice. `ueberschrift=""` hides it.
 `[ff_booking]`, the name used up to version 1.2.6, keeps working on existing pages.
 
 = External services =
@@ -99,6 +101,11 @@ The plugin answers every link with the cancellation parameter itself. If the boo
 * Brevo: Test connection now checks the contact fields in your Brevo account and creates missing ones as text. Accounts in English with FIRSTNAME and LASTNAME are detected and used for the name.
 * The Brevo tab explains that the plugin sends confirmation, reminder and cancellation emails itself and that no form in Brevo is needed.
 * The Google setup assistant explains that the logo under Branding only appears in Google's sign-in window.
+* Choosing an appointment type on a phone now scrolls to the calendar. Before, it opened below the screen and the tap seemed to do nothing.
+* The choice has a heading, "Choose your appointment type". The cards tell screen readers which one is selected.
+* New shortcode attribute events="a,b": a page shows only these appointment types, in the order given.
+* The interval field is now called "Start times every … min" and shows the resulting start times for a sample window from 9:00 to 12:00 while you type.
+* New setting under Design: show times with their end, for example 11:00–11:45.
 
 = 1.7.0 =
 * If Google ends the calendar connection or no longer accepts the client, the plugin now emails the notification address once, shows a red notice on the plugin pages, the dashboard and the plugin list, and marks the connection as interrupted in the setup status and on the Google tab. A short outage at Google only triggers an email if it lasts more than six hours.

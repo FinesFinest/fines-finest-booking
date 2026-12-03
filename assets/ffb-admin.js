@@ -354,6 +354,49 @@
 
 		load();
 	}() );
+
+	// Termintyp: Startzeiten fuer ein Beispielfenster von 9 bis 12 Uhr ausrechnen.
+	( function () {
+		var out = document.querySelector( '[data-ffb-step-preview]' );
+		var durationField = document.querySelector( '[data-ffb-duration]' );
+		var stepField = document.querySelector( '[data-ffb-step]' );
+		if ( ! out || ! durationField || ! stepField ) {
+			return;
+		}
+
+		function pad( n ) {
+			return ( n < 10 ? '0' : '' ) + n;
+		}
+
+		function fill( template, args ) {
+			var next = 0;
+			return String( template ).replace( /%(\d+\$)?[sd]/g, function ( match, position ) {
+				var index = position ? parseInt( position, 10 ) - 1 : next++;
+				return undefined === args[ index ] ? '' : String( args[ index ] );
+			} );
+		}
+
+		function update() {
+			var duration = Math.max( 5, parseInt( durationField.value, 10 ) || 0 );
+			var step = Math.max( 5, parseInt( stepField.value, 10 ) || 0 );
+			var times = [];
+			// Wie im Plugin: ein Start zaehlt, solange der Termin bis 12 Uhr endet.
+			for ( var minute = 9 * 60; minute + duration <= 12 * 60; minute += step ) {
+				times.push( pad( Math.floor( minute / 60 ) ) + ':' + pad( minute % 60 ) );
+			}
+			var text = times.length
+				? fill( texte.stepPreview || 'Example for 9:00 to 12:00: %1$d start times, %2$s', [ times.length, times.join( ', ' ) ] )
+				: ( texte.stepNone || '' );
+			if ( step > duration && texte.stepGap ) {
+				text += ' ' + texte.stepGap;
+			}
+			out.textContent = text;
+		}
+
+		durationField.addEventListener( 'input', update );
+		stepField.addEventListener( 'input', update );
+		update();
+	}() );
 }() );
 
 /* Reiter Design: Logo aus der Mediathek, Schnellstart mit zwei Farben, Live-Vorschau. */
