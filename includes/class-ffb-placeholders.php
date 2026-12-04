@@ -94,7 +94,7 @@ class FFBooking_Placeholders {
 	 * @param string $mail_key Mail-Schluessel.
 	 * @param array  $extra    event (Termintyp, sonst gelesen), message (Nachricht bei Absage),
 	 *                         old_booking (Buchung vor dem Verschieben), old_event (deren Termintyp),
-	 *                         now (Zeitstempel fuer {wann}, nur fuer Tests).
+	 *                         now (Zeitstempel fuer {wann}: gesetzt, wenn die Mail erst spaeter rausgeht, etwa bei Brevo eingeplant).
 	 * @return array Name => Wert, ohne Escaping.
 	 */
 	public static function values( $booking, $mail_key, $extra = array() ) {

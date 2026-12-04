@@ -400,6 +400,19 @@ class BrevoMailsTest extends TestCase {
 		$this->assertSame( 'scheduled', $this->db->updates[1]['data']['reminder_state'] );
 	}
 
+	/**
+	 * Pruefbericht Nr. 3: {wann} gilt fuer den Tag, an dem Brevo verschickt, nicht fuer den Tag des Einplanens.
+	 * Termin am 3. Maerz 10:00 Berlin, Erinnerung zwei Stunden vorher, eingeplant am 1. Maerz.
+	 */
+	public function test_eingeplante_erinnerung_rechnet_wann_ab_versand() {
+		$this->choose( array( 'reminder' => 12 ) );
+		$GLOBALS['ffbooking_test_http'] = array( array( 202, array( 'messageId' => 'm-1' ) ) );
+
+		$this->assertTrue( FFBooking_Brevo_Mails::maybe_schedule( $this->booking( array( 'reminder_at' => '2026-03-03 07:00:00' ) ), PlaceholdersTest::event( array( 'reminder_minutes' => 120 ) ) ) );
+
+		$this->assertSame( 'today at 10:00 am', $this->calls()[0]['body']['params']['WANN'] );
+	}
+
 	public function test_erinnerung_ausserhalb_des_fensters_oder_ohne_vorlage() {
 		$this->choose( array( 'reminder' => 12 ) );
 

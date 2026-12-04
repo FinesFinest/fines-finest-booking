@@ -700,7 +700,15 @@ class FFBooking_Brevo_Mails {
 			return false;
 		}
 
-		$mail = FFBooking_Mailer::render( 'reminder', $booking, array( 'event' => $event ) );
+		// {wann} gilt fuer den Moment, in dem Brevo verschickt, nicht fuer jetzt.
+		$mail = FFBooking_Mailer::render(
+			'reminder',
+			$booking,
+			array(
+				'event' => $event,
+				'now'   => $at,
+			)
+		);
 		if ( ! is_email( $mail['to'] ) ) {
 			FFBooking_Bookings::set_reminder( $id, FFBooking_Cron::STATE_OPEN );
 			return false;
