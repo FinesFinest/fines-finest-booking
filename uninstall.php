@@ -45,6 +45,14 @@ delete_option( 'ffbooking_secrets_encrypted' );
 delete_option( 'ffbooking_secrets_problem' );
 delete_option( 'ffbooking_invites' );
 delete_option( 'ffbooking_google_setup_redirect' );
+// Brevo-Vorlagen ab 1.9.0. Die Namen stehen als Konstanten in FFBooking_Brevo_Mails (OPTION, STATUS_OPTION,
+// PENDING_OPTION). Hier ausgeschrieben, weil die Klassen bei der Deinstallation nicht geladen sind.
+// tests/UninstallTest.php vergleicht diese Liste mit allen Optionsnamen im Code.
+delete_option( 'ffbooking_brevo_templates' );
+delete_option( 'ffbooking_brevo_mail_status' );
+delete_option( 'ffbooking_brevo_pending_deletes' );
+// Zwischenspeicher des Updaters der GitHub-Fassung.
+delete_site_transient( 'ffbooking_github_release' );
 
 foreach ( array( 'ffbooking_send_reminders', 'ffbooking_cleanup', 'ffb_send_reminders', 'ffb_cleanup' ) as $ffbooking_hook ) {
 	wp_clear_scheduled_hook( $ffbooking_hook );
@@ -65,7 +73,8 @@ $ffbooking_upload = wp_upload_dir();
 $ffbooking_dir    = trailingslashit( $ffbooking_upload['basedir'] ) . 'ffb-tmp';
 
 if ( is_dir( $ffbooking_dir ) ) {
-	foreach ( (array) glob( $ffbooking_dir . '/*' ) as $ffbooking_file ) {
+	// glob( '*' ) findet keine Dateien mit Punkt am Anfang, die .htaccess darum eigens.
+	foreach ( array_merge( (array) glob( $ffbooking_dir . '/*' ), array( $ffbooking_dir . '/.htaccess' ) ) as $ffbooking_file ) {
 		if ( is_file( $ffbooking_file ) ) {
 			@unlink( $ffbooking_file ); // phpcs:ignore
 		}

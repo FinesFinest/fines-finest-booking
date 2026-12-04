@@ -60,12 +60,33 @@ function ffbooking_now_utc() {
 }
 
 /**
- * Kein Upload-Ordner in den Tests: Mails gehen ohne Kalenderdatei raus.
+ * Kein Upload-Ordner in den Tests: Mails gehen ohne Kalenderdatei raus. Ein Test, der einen braucht,
+ * setzt $GLOBALS['ffbooking_test_upload_basedir'].
  *
  * @return array
  */
 function wp_upload_dir() {
+	if ( isset( $GLOBALS['ffbooking_test_upload_basedir'] ) ) {
+		return array(
+			'basedir' => (string) $GLOBALS['ffbooking_test_upload_basedir'],
+			'error'   => false,
+		);
+	}
 	return array( 'error' => 'no uploads in tests' );
+}
+
+function trailingslashit( $value ) {
+	return rtrim( (string) $value, "/" . chr( 92 ) ) . "/";
+}
+
+function wp_clear_scheduled_hook( $hook, $args = array() ) {
+	$GLOBALS['ffbooking_test_cleared_hooks'][] = $hook;
+	return 0;
+}
+
+function delete_site_transient( $name ) {
+	$GLOBALS['ffbooking_test_site_transients_gone'][] = $name;
+	return true;
 }
 
 /**
