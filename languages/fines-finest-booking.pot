@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-04T20:18:28+00:00\n"
+"POT-Creation-Date: 2026-12-04T20:31:09+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: fines-finest-booking\n"
@@ -104,7 +104,7 @@ msgid "Business hours copied. Save to keep them."
 msgstr ""
 
 #: includes/class-ffb-admin.php:153
-#: includes/class-ffb-admin.php:2647
+#: includes/class-ffb-admin.php:2650
 msgid "Choose logo"
 msgstr ""
 
@@ -267,7 +267,7 @@ msgid "hours"
 msgstr ""
 
 #: includes/class-ffb-admin.php:1039
-#: includes/class-ffb-admin.php:2607
+#: includes/class-ffb-admin.php:2610
 msgid "days"
 msgstr ""
 
@@ -931,7 +931,7 @@ msgid "Order"
 msgstr ""
 
 #: includes/class-ffb-admin.php:1929
-#: includes/class-ffb-admin.php:2719
+#: includes/class-ffb-admin.php:2722
 msgid "Preview"
 msgstr ""
 
@@ -953,7 +953,7 @@ msgstr ""
 
 #: includes/class-ffb-admin.php:1948
 #: includes/class-ffb-admin.php:2140
-#: includes/class-ffb-admin.php:2724
+#: includes/class-ffb-admin.php:2727
 msgid "Save"
 msgstr ""
 
@@ -1123,17 +1123,17 @@ msgid "Emails"
 msgstr ""
 
 #: includes/class-ffb-admin.php:2177
-#: includes/class-ffb-admin.php:2591
+#: includes/class-ffb-admin.php:2594
 msgid "Privacy"
 msgstr ""
 
 #: includes/class-ffb-admin.php:2178
-#: includes/class-ffb-admin.php:2631
+#: includes/class-ffb-admin.php:2634
 msgid "Design"
 msgstr ""
 
 #: includes/class-ffb-admin.php:2185
-#: includes/class-ffb-admin.php:2735
+#: includes/class-ffb-admin.php:2738
 msgid "Recent errors"
 msgstr ""
 
@@ -1415,235 +1415,239 @@ msgid "The lists could not be loaded: %s Check whether the API key has the \"Con
 msgstr ""
 
 #: includes/class-ffb-admin.php:2582
+msgid "Your Brevo account has no contact lists yet. Create one in Brevo under Contacts, Lists, then reload this page and pick it here."
+msgstr ""
+
+#: includes/class-ffb-admin.php:2585
 msgid "Enter the API key above and save. Then you can pick the list here."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2584
+#: includes/class-ffb-admin.php:2587
 msgid "Contacts go into this list. Note: booking an appointment is not consent to a newsletter. Use a separate list for this."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2594
+#: includes/class-ffb-admin.php:2597
 msgid "Consent text"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2598
+#: includes/class-ffb-admin.php:2601
 msgid "Link to privacy policy"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2601
+#: includes/class-ffb-admin.php:2604
 msgid "Leave empty to use the privacy policy page from Settings, Privacy."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2605
+#: includes/class-ffb-admin.php:2608
 msgid "Retention"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2608
+#: includes/class-ffb-admin.php:2611
 msgid "Older bookings are deleted automatically. 0 switches deletion off."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2612
+#: includes/class-ffb-admin.php:2615
 msgid "Bookings per hour and IP address"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2616
+#: includes/class-ffb-admin.php:2619
 msgid "Ad links"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2618
+#: includes/class-ffb-admin.php:2621
 msgid "Add the ad identifier from the link to the source"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2619
+#: includes/class-ffb-admin.php:2622
 msgid "If someone arrives through a link with utm_source or utm_content, the booking source gets these values, for example \"Landing page / meta / ad-03\". Only letters, digits and hyphens are stored, at most 40 characters each. The browser remembers the values in the open tab until it is closed, so they also count when the booking happens on another page. No cookie is set."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2620
+#: includes/class-ffb-admin.php:2623
 msgid "Mention this in your privacy policy. The privacy policy guide under Settings, Privacy contains a suggested sentence."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2624
+#: includes/class-ffb-admin.php:2627
 msgid "On uninstall"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2625
+#: includes/class-ffb-admin.php:2628
 msgid "Also delete tables and settings"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2632
+#: includes/class-ffb-admin.php:2635
 msgid "Every change shows up in the preview at the bottom straight away. It only counts once you save."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2634
-#: includes/class-ffb-admin.php:2641
+#: includes/class-ffb-admin.php:2637
+#: includes/class-ffb-admin.php:2644
 msgid "Logo"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2648
+#: includes/class-ffb-admin.php:2651
 msgid "Remove logo"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2649
+#: includes/class-ffb-admin.php:2652
 msgid "From your media library. It appears at the top of every email: confirmation, reminder, cancellation. A PNG or JPG with a transparent or white background works best, about 400 pixels wide."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2650
+#: includes/class-ffb-admin.php:2653
 msgid "The logo in the Google Cloud only appears in the Google window where you allow access to your calendar. It does not reach the booking calendar or the emails."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2654
+#: includes/class-ffb-admin.php:2657
 msgid "Logo above the calendar"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2655
+#: includes/class-ffb-admin.php:2658
 msgid "Also show the logo above the booking calendar on the website"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2656
+#: includes/class-ffb-admin.php:2659
 msgid "Leave it off if your page already shows the logo in the header."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2660
+#: includes/class-ffb-admin.php:2663
 msgid "Quick start: two colours"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2661
+#: includes/class-ffb-admin.php:2664
 msgid "Enter your main colour and the background of your page. The plugin calculates the nine colours below from them. You can then fine-tune each one."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2664
+#: includes/class-ffb-admin.php:2667
 msgid "Main colour"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2668
+#: includes/class-ffb-admin.php:2671
 msgid "Page background"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2671
+#: includes/class-ffb-admin.php:2674
 msgid "Calculate all colours"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2676
+#: includes/class-ffb-admin.php:2679
 msgid "Colours and fonts in detail"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2680
+#: includes/class-ffb-admin.php:2683
 msgid "Accent"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2680
+#: includes/class-ffb-admin.php:2683
 msgid "Selected day and time, booking button, frame of the input field you are typing in, coloured bar and button in the emails."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2681
+#: includes/class-ffb-admin.php:2684
 msgid "Accent light"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2681
+#: includes/class-ffb-admin.php:2684
 msgid "Booking button while the mouse is over it."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2682
+#: includes/class-ffb-admin.php:2685
 msgid "Secondary"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2682
+#: includes/class-ffb-admin.php:2685
 msgid "Number of free times under each day, a time while the mouse is over it, links, line next to the summary, text links in the emails."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2683
+#: includes/class-ffb-admin.php:2686
 msgid "Success"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2683
+#: includes/class-ffb-admin.php:2686
 msgid "Heading after a successful booking and confirmation messages."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2684
+#: includes/class-ffb-admin.php:2687
 msgid "Background"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2684
+#: includes/class-ffb-admin.php:2687
 msgid "Booking box and input fields, the card in the emails."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2685
+#: includes/class-ffb-admin.php:2688
 msgid "Background dark"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2685
+#: includes/class-ffb-admin.php:2688
 msgid "Area with the form, the background around the email card."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2686
+#: includes/class-ffb-admin.php:2689
 msgid "Surface"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2686
+#: includes/class-ffb-admin.php:2689
 msgid "Day tiles and the cards for choosing an appointment type."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2687
+#: includes/class-ffb-admin.php:2690
 msgid "Text"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2687
+#: includes/class-ffb-admin.php:2690
 msgid "Headings, dates, times and what visitors type. Lines and frames are derived from it."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2688
+#: includes/class-ffb-admin.php:2691
 msgid "Text muted"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2688
+#: includes/class-ffb-admin.php:2691
 msgid "Labels, descriptions, small print and the body text of the emails."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2701
+#: includes/class-ffb-admin.php:2704
 msgid "Times"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2703
+#: includes/class-ffb-admin.php:2706
 msgid "Show times with their end, for example 11:00–11:45"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2704
+#: includes/class-ffb-admin.php:2707
 msgid "Without this, the time buttons only show the start, for example 11:00."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2708
+#: includes/class-ffb-admin.php:2711
 msgid "Display font"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2710
+#: includes/class-ffb-admin.php:2713
 msgid "Headings, day numbers and the title of the appointment type. inherit takes the font of your page. Otherwise enter the font name exactly as your theme loads it, for example Bebas Neue."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2713
+#: includes/class-ffb-admin.php:2716
 msgid "Body font"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2715
+#: includes/class-ffb-admin.php:2718
 msgid "Everything else. The emails always use Helvetica or Arial, because mail programs rarely load other fonts."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2720
+#: includes/class-ffb-admin.php:2723
 msgid "A sample with made-up times. On your page, your theme can still change details such as font sizes."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2737
+#: includes/class-ffb-admin.php:2740
 msgid "Time"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2737
+#: includes/class-ffb-admin.php:2740
 msgid "Message"
 msgstr ""
 
-#: includes/class-ffb-admin.php:2749
+#: includes/class-ffb-admin.php:2752
 msgid "Fines Finest Booking is free. It is built and maintained by Fine, a one-woman business. If the plugin saves you time, you can say thank you with a coffee."
 msgstr ""
 
-#: includes/class-ffb-admin.php:2750
+#: includes/class-ffb-admin.php:2753
 msgid "Coffee fund via PayPal"
 msgstr ""
 
@@ -2680,20 +2684,20 @@ msgstr ""
 msgid "The appointment is cancelled. You will get a confirmation by email shortly."
 msgstr ""
 
-#: includes/class-ffb-secrets.php:432
+#: includes/class-ffb-secrets.php:435
 msgid "Google client secret"
 msgstr ""
 
-#: includes/class-ffb-secrets.php:433
+#: includes/class-ffb-secrets.php:436
 msgid "Brevo API key"
 msgstr ""
 
-#: includes/class-ffb-secrets.php:434
+#: includes/class-ffb-secrets.php:437
 msgid "Google connection"
 msgstr ""
 
 #. translators: %s: comma separated list such as "Brevo API key, Google connection"
-#: includes/class-ffb-secrets.php:443
+#: includes/class-ffb-secrets.php:446
 #, php-format
 msgid "These stored credentials can no longer be decrypted: %s. This happens when the key changed, for example when FFBOOKING_ENCRYPTION_KEY in wp-config.php was changed or removed. Put the old key back, or enter the values again and reconnect Google."
 msgstr ""

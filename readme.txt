@@ -103,6 +103,7 @@ The plugin re-encrypts the stored values on the next page load. Keep the key: if
 * The Google client secret and the Brevo API key no longer appear on the settings page or in its page source. The field stays empty and shows the last four characters of the saved value. Leave it empty to keep the value, type a new one to replace it, or tick "Delete the saved value".
 * The client secret, the Brevo API key and the Google tokens are now stored encrypted. Existing values are encrypted automatically after the update. Nothing to do.
 * Optional: define FFBOOKING_ENCRYPTION_KEY in wp-config.php to keep the key out of the database. FFBOOKING_GOOGLE_CLIENT_SECRET and FFBOOKING_BREVO_API_KEY replace the fields completely.
+* Brevo tab: if your Brevo account has no contact lists yet, the hint now says so instead of asking for the API key.
 * If stored credentials can no longer be decrypted, for example after the key in wp-config.php changed, a notice names them and says what to do.
 
 = 1.8.1 =

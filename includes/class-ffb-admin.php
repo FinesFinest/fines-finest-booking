@@ -2577,6 +2577,9 @@ class FFBooking_Admin {
 								);
 								?>
 								</p>
+							<?php elseif ( is_array( $ffbooking_listen ) ) : ?>
+								<input id="ffb-brevo-list" name="ffb[brevo_list_id]" type="number" class="small-text" value="<?php echo esc_attr( $ffbooking_gewaehlt ); ?>">
+								<p class="description" style="color:#b32d2e;"><?php esc_html_e( 'Your Brevo account has no contact lists yet. Create one in Brevo under Contacts, Lists, then reload this page and pick it here.', 'fines-finest-booking' ); ?></p>
 							<?php else : ?>
 								<input id="ffb-brevo-list" name="ffb[brevo_list_id]" type="number" class="small-text" value="<?php echo esc_attr( $ffbooking_gewaehlt ); ?>">
 								<p class="description"><?php esc_html_e( 'Enter the API key above and save. Then you can pick the list here.', 'fines-finest-booking' ); ?></p>
