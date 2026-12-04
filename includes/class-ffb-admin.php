@@ -2938,12 +2938,39 @@ class FFBooking_Admin {
 	}
 
 	/**
+	 * Adresse des Feedback-Formulars, leer, solange es keine eigene Seite gibt.
+	 *
+	 * Die Konstante FFBOOKING_FEEDBACK_URL zeigt bis zur fertigen Formularseite (BP-57) auf die Startseite.
+	 * Eine Adresse ohne Pfad gilt darum als "noch keine", der Reiter zeigt den Link dann nicht.
+	 *
+	 * @param string|null $url Adresse, sonst die Konstante.
+	 * @return string
+	 */
+	public static function feedback_url( $url = null ) {
+		if ( null === $url ) {
+			$url = defined( 'FFBOOKING_FEEDBACK_URL' ) ? (string) FFBOOKING_FEEDBACK_URL : '';
+		}
+		$url   = trim( (string) $url );
+		$parts = '' !== $url ? wp_parse_url( $url ) : false;
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+		$path = isset( $parts['path'] ) ? trim( (string) $parts['path'], '/' ) : '';
+		if ( '' === $path && empty( $parts['query'] ) ) {
+			return '';
+		}
+
+		return $url;
+	}
+
+	/**
 	 * Reiter "About & feedback". Nur Text und Links, es wird nichts gesendet.
 	 * Erscheint nur, wenn man ihn anklickt: kein Hinweis im Dashboard, nichts im Frontend.
 	 */
 	public static function render_about_panel() {
-		$review_url = 'https://wordpress.org/support/plugin/fines-finest-booking/reviews/#new-post';
-		$google_url = 'https://share.google/FSGKjoGcEkldpiQUQ';
+		$review_url   = 'https://wordpress.org/support/plugin/fines-finest-booking/reviews/#new-post';
+		$google_url   = 'https://share.google/FSGKjoGcEkldpiQUQ';
+		$feedback_url = self::feedback_url();
 		?>
 		<div class="ffb-panel ffb-about" data-ffb-panel="about">
 			<h2 id="ffb-about"><?php esc_html_e( 'About & feedback', 'fines-finest-booking' ); ?></h2>
@@ -2957,10 +2984,12 @@ class FFBooking_Admin {
 			</p>
 
 			<h3><?php esc_html_e( 'Wishes, ideas, bugs', 'fines-finest-booking' ); ?></h3>
-			<p>
-				<a href="<?php echo esc_url( FFBOOKING_FEEDBACK_URL ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Go to the feedback form', 'fines-finest-booking' ); ?></a>
-			</p>
-			<p class="description" style="max-width:52em;"><?php esc_html_e( 'I read everything and look at every suggestion. I cannot answer every message, but good ideas end up in one of the next updates.', 'fines-finest-booking' ); ?></p>
+			<?php if ( '' !== $feedback_url ) : // Erst mit eigener Formularseite, sonst fuehrt der Link nur auf die Startseite. ?>
+				<p>
+					<a href="<?php echo esc_url( $feedback_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Go to the feedback form', 'fines-finest-booking' ); ?></a>
+				</p>
+				<p class="description" style="max-width:52em;"><?php esc_html_e( 'I read everything and look at every suggestion. I cannot answer every message, but good ideas end up in one of the next updates.', 'fines-finest-booking' ); ?></p>
+			<?php endif; ?>
 			<p style="max-width:52em;">
 				<?php
 				printf(
