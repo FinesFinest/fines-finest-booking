@@ -208,6 +208,9 @@ class FFBooking_Cron {
 			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}ffbooking_bookings WHERE start_utc < %s", $cutoff ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 		}
 
+		// Abgelaufene Einladungslinks verlieren ihren Hash, alte Datensaetze verschwinden.
+		FFBooking_Invites::cleanup();
+
 		// Reste der Buchungssperre ueber Optionen, die bis Version 1.1.1 genutzt wurde.
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'ffbooking_lock_' ) . '%' ) ); // phpcs:ignore WordPress.DB
 

@@ -135,33 +135,39 @@ class FFBooking_Admin {
 			wp_enqueue_media();
 			wp_enqueue_style( 'ffbooking-frontend', FFBOOKING_URL . 'assets/ffb-frontend.css', array(), FFBOOKING_VERSION );
 		}
-		wp_localize_script(
-			'ffbooking-admin',
-			'FFBOOKING_ADMIN',
-			array(
-				'copied'         => __( 'Copied', 'fines-finest-booking' ),
-				/* translators: %s: the ending of every Google client ID */
-				'idSuffix'       => sprintf( __( 'The client ID ends with %s. Copy it again in full.', 'fines-finest-booking' ), FFBooking_Google_Check::CLIENT_SUFFIX ),
-				'idSwapped'      => __( 'This looks like the client secret. Enter the client ID here and the secret in the field below.', 'fines-finest-booking' ),
-				'secretIsId'     => __( 'This looks like the client ID. Enter the client secret here, it usually starts with GOCSPX-.', 'fines-finest-booking' ),
-				'spaces'         => __( 'There is a space or line break in it. Copy the value again.', 'fines-finest-booking' ),
-				'ajaxUrl'        => admin_url( 'admin-ajax.php' ),
-				'previewNonce'   => wp_create_nonce( 'ffbooking_preview' ),
-				'previewLoading' => __( 'Calculating free times …', 'fines-finest-booking' ),
-				'previewError'   => __( 'The preview could not be loaded.', 'fines-finest-booking' ),
-				'hoursCopied'    => __( 'Business hours copied. Save to keep them.', 'fines-finest-booking' ),
-				'logoTitle'      => __( 'Choose logo', 'fines-finest-booking' ),
-				'logoButton'     => __( 'Use as logo', 'fines-finest-booking' ),
-				'colorsDone'     => __( 'Colours calculated. Check the preview and save.', 'fines-finest-booking' ),
-				/* translators: 1: number of start times, 2: list of times like "09:00, 09:15, 09:30" */
-				'stepPreview'    => __( 'Example for 9:00 to 12:00: %1$d start times, %2$s', 'fines-finest-booking' ),
-				'stepNone'       => __( 'Example for 9:00 to 12:00: the appointment is longer than three hours, so this window has no start time.', 'fines-finest-booking' ),
-				'stepGap'        => __( 'Start times are further apart than the appointment lasts. Free gaps stay between the appointments.', 'fines-finest-booking' ),
-				/* translators: 1: number of entries, 2: entry titles, comma separated */
-				'alldayKeepOne'  => _n( '%1$d entry you changed individually stays as it is: %2$s', '%1$d entries you changed individually stay as they are: %2$s', 1, 'fines-finest-booking' ),
-				/* translators: 1: number of entries, 2: entry titles, comma separated */
-				'alldayKeepMore' => _n( '%1$d entry you changed individually stays as it is: %2$s', '%1$d entries you changed individually stay as they are: %2$s', 2, 'fines-finest-booking' ),
-			)
+		wp_localize_script( 'ffbooking-admin', 'FFBOOKING_ADMIN', self::script_texts() );
+	}
+
+	/**
+	 * Texte fuer ffb-admin.js. Auch die Einladungsseite nutzt das Skript (Kopierknoepfe, Pruefung der
+	 * Google-Felder, ganztaegige Eintraege).
+	 *
+	 * @return array
+	 */
+	public static function script_texts() {
+		return array(
+			'copied'         => __( 'Copied', 'fines-finest-booking' ),
+			/* translators: %s: the ending of every Google client ID */
+			'idSuffix'       => sprintf( __( 'The client ID ends with %s. Copy it again in full.', 'fines-finest-booking' ), FFBooking_Google_Check::CLIENT_SUFFIX ),
+			'idSwapped'      => __( 'This looks like the client secret. Enter the client ID here and the secret in the field below.', 'fines-finest-booking' ),
+			'secretIsId'     => __( 'This looks like the client ID. Enter the client secret here, it usually starts with GOCSPX-.', 'fines-finest-booking' ),
+			'spaces'         => __( 'There is a space or line break in it. Copy the value again.', 'fines-finest-booking' ),
+			'ajaxUrl'        => admin_url( 'admin-ajax.php' ),
+			'previewNonce'   => wp_create_nonce( 'ffbooking_preview' ),
+			'previewLoading' => __( 'Calculating free times …', 'fines-finest-booking' ),
+			'previewError'   => __( 'The preview could not be loaded.', 'fines-finest-booking' ),
+			'hoursCopied'    => __( 'Business hours copied. Save to keep them.', 'fines-finest-booking' ),
+			'logoTitle'      => __( 'Choose logo', 'fines-finest-booking' ),
+			'logoButton'     => __( 'Use as logo', 'fines-finest-booking' ),
+			'colorsDone'     => __( 'Colours calculated. Check the preview and save.', 'fines-finest-booking' ),
+			/* translators: 1: number of start times, 2: list of times like "09:00, 09:15, 09:30" */
+			'stepPreview'    => __( 'Example for 9:00 to 12:00: %1$d start times, %2$s', 'fines-finest-booking' ),
+			'stepNone'       => __( 'Example for 9:00 to 12:00: the appointment is longer than three hours, so this window has no start time.', 'fines-finest-booking' ),
+			'stepGap'        => __( 'Start times are further apart than the appointment lasts. Free gaps stay between the appointments.', 'fines-finest-booking' ),
+			/* translators: 1: number of entries, 2: entry titles, comma separated */
+			'alldayKeepOne'  => _n( '%1$d entry you changed individually stays as it is: %2$s', '%1$d entries you changed individually stay as they are: %2$s', 1, 'fines-finest-booking' ),
+			/* translators: 1: number of entries, 2: entry titles, comma separated */
+			'alldayKeepMore' => _n( '%1$d entry you changed individually stays as it is: %2$s', '%1$d entries you changed individually stay as they are: %2$s', 2, 'fines-finest-booking' ),
 		);
 	}
 
@@ -198,6 +204,8 @@ class FFBooking_Admin {
 				self::save_event_type();
 			} elseif ( 'save_allday' === $action ) {
 				self::save_allday();
+			} elseif ( 'invite_save' === $action || 'invite_create' === $action ) {
+				FFBooking_Invites_Admin::handle_post( $action );
 			}
 		}
 
@@ -236,6 +244,11 @@ class FFBooking_Admin {
 				}
 				wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_notice=check_done#ffb-wizard' ) );
 				exit;
+			}
+
+			if ( 'invite_revoke' === $do ) {
+				check_admin_referer( 'ffbooking_invite_revoke' );
+				FFBooking_Invites_Admin::revoke( isset( $_GET['kind'] ) ? sanitize_key( wp_unslash( $_GET['kind'] ) ) : '' );
 			}
 
 			if ( 'dismiss_redirect_notice' === $do ) {
@@ -648,27 +661,7 @@ class FFBooking_Admin {
 		}
 		// phpcs:enable
 
-		$settings                           = get_option( 'ffbooking_settings', array() );
-		$settings                           = is_array( $settings ) ? $settings : array();
-		$settings['allday_recurring_block'] = $serie ? 1 : 0;
-		$settings['allday_single_block']    = $einmal ? 1 : 0;
-		unset( $settings['allday_smart'] );
-		update_option( 'ffbooking_settings', $settings, false );
-
-		$geaendert = FFBooking_Allday::changed_rows( $posted, $shown );
-		if ( $geaendert || $reset ) {
-			$rules    = FFBooking_Allday::rules();
-			$liste    = FFBooking_Allday::load_entries();
-			$choices  = FFBooking_Allday::reset_choices( FFBooking_Allday::choices(), $liste['entries'], $reset );
-			$defaults = array();
-			foreach ( $liste['entries'] as $entry ) {
-				$defaults[ $entry['key'] ] = FFBooking_Allday::entry_default( $entry, $rules );
-			}
-			update_option( FFBooking_Allday::CHOICES_OPTION, FFBooking_Allday::merge_choices( $choices, $geaendert, $defaults ), false );
-		}
-
-		// Belegte Zeiten neu holen.
-		update_option( 'ffbooking_busy_cache_version', (int) get_option( 'ffbooking_busy_cache_version', 1 ) + 1, false );
+		FFBooking_Allday::save_input( $serie, $einmal, $posted, $shown, $reset );
 
 		$url = add_query_arg( array_merge( array( 'page' => 'ffbooking-settings', 'ffbooking_notice' => 'saved' ), $zurueck ), admin_url( 'admin.php' ) );
 		wp_safe_redirect( $url . '#ffb-tab-allday' );
@@ -1272,7 +1265,17 @@ class FFBooking_Admin {
 			$google_schlecht = __( 'Without the connection, appointments are not added to your calendar and busy times are not checked.', 'fines-finest-booking' );
 		}
 
-		return array(
+		// Einrichtung per Link: Wartet die Aufgabe auf die Kundin, verweist der Punkt auf den Reiter.
+		$einladung = FFBooking_Invites::data();
+		$google_link = '#ffb-google';
+		$google_tun  = __( 'Go to Google setup', 'fines-finest-booking' );
+		if ( 'link' === $einladung['mode']['google'] && ! FFBooking_Google::is_connected() ) {
+			$google_schlecht = FFBooking_Invites_Admin::status_text( 'google' );
+			$google_link     = '#ffb-tab-invite';
+			$google_tun      = __( 'Open setup by link', 'fines-finest-booking' );
+		}
+
+		$punkte = array(
 			array(
 				'ok'       => FFBooking_Google::is_connected() && ! $google_problem && ! $google_stoerung,
 				'fehler'   => (bool) ( $google_problem || ( $google_stoerung && FFBooking_Google_Alert::is_permanent( $google_stoerung['kind'] ) ) ),
@@ -1280,8 +1283,8 @@ class FFBooking_Admin {
 				/* translators: %s: email address of the connected Google account */
 				'gut'      => sprintf( __( 'Connected as %s', 'fines-finest-booking' ), FFBooking_Google::connected_account() ),
 				'schlecht' => $google_schlecht,
-				'link'     => '#ffb-google',
-				'aktion'   => __( 'Go to Google setup', 'fines-finest-booking' ),
+				'link'     => $google_link,
+				'aktion'   => $google_tun,
 			),
 			array(
 				'ok'       => ! empty( $typen ),
@@ -1322,6 +1325,20 @@ class FFBooking_Admin {
 				'aktion'   => __( 'Run now', 'fines-finest-booking' ),
 			),
 		);
+
+		// Brevo ist freiwillig. Nur wenn die Kundin den Schluessel per Link eintragen soll, steht es im Einrichtungsstand.
+		if ( 'link' === $einladung['mode']['brevo'] ) {
+			$punkte[] = array(
+				'ok'       => FFBooking_Brevo::is_configured(),
+				'titel'    => __( 'Brevo key entered', 'fines-finest-booking' ),
+				'gut'      => __( 'Saved.', 'fines-finest-booking' ),
+				'schlecht' => FFBooking_Invites_Admin::status_text( 'brevo' ),
+				'link'     => '#ffb-tab-invite',
+				'aktion'   => __( 'Open setup by link', 'fines-finest-booking' ),
+			);
+		}
+
+		return $punkte;
 	}
 
 	/**
@@ -1955,8 +1972,30 @@ class FFBooking_Admin {
 
 	/**
 	 * Reiter "Ganztaegige Eintraege": Schalter, Suche, Filter, Liste mit Entscheidung je Eintrag.
+	 *
+	 * Dieselbe Ausgabe zeigt die Einladungsseite fuer Link 3. Dafuer kommen Adressen und der
+	 * Formularschutz (dort ein HMAC-Token statt Nonce) als Zusammenhang mit.
+	 *
+	 * @param array $ctx Zusammenhang: invite (bool), base (Adresse fuer Suche und Seiten), get_hidden
+	 *                   (versteckte Felder der Suche), post_url, post_fields (Funktion, gibt den
+	 *                   Formularschutz aus), anchor, refresh_url (leer: kein Link "Neu aus Google laden").
 	 */
-	public static function render_allday_panel() {
+	public static function render_allday_panel( $ctx = array() ) {
+		$ctx = array_merge(
+			array(
+				'invite'      => false,
+				'base'        => admin_url( 'admin.php' ),
+				'get_hidden'  => array( 'page' => 'ffbooking-settings' ),
+				'post_url'    => admin_url( 'admin.php?page=ffbooking-settings' ),
+				'post_fields' => static function () {
+					wp_nonce_field( 'ffbooking_save_allday' );
+					echo '<input type="hidden" name="ffbooking_action" value="save_allday">';
+				},
+				'anchor'      => '#ffb-tab-allday',
+				'refresh_url' => wp_nonce_url( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_do=allday_refresh' ), 'ffbooking_allday_refresh' ),
+			),
+			(array) $ctx
+		);
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Nur Anzeige: Suche, Filter und Seite kommen aus der Adresse.
 		$suche  = isset( $_GET['ffb_s'] ) ? sanitize_text_field( wp_unslash( $_GET['ffb_s'] ) ) : '';
 		$filter = isset( $_GET['ffb_f'] ) ? sanitize_key( wp_unslash( $_GET['ffb_f'] ) ) : 'all';
@@ -1970,29 +2009,44 @@ class FFBooking_Admin {
 		$choices = FFBooking_Allday::choices();
 		$treffer = FFBooking_Allday::filter_entries( $liste['entries'], $suche, $filter, $choices, $rules );
 		$teil    = FFBooking_Allday::paginate( $treffer, $seite, $pro );
-		$basis   = admin_url( 'admin.php' );
-		$params  = array(
-			'page'  => 'ffbooking-settings',
-			'ffb_s' => $suche,
-			'ffb_f' => $filter,
-			'ffb_n' => $teil['per_page'],
+		$basis   = $ctx['base'];
+		$params  = array_merge(
+			$ctx['get_hidden'],
+			array(
+				'ffb_s' => $suche,
+				'ffb_f' => $filter,
+				'ffb_n' => $teil['per_page'],
+			)
 		);
 		?>
 		<div class="ffb-panel" data-ffb-panel="allday">
+			<?php if ( ! $ctx['invite'] ) : ?>
 			<h2 id="ffb-allday"><?php esc_html_e( 'All-day entries', 'fines-finest-booking' ); ?></h2>
 			<p class="description" style="max-width:52em;"><?php esc_html_e( 'Google marks all-day entries as busy. A birthday then prevents bookings for the whole day. Here you decide which all-day entries prevent bookings. Entries with a time always prevent bookings at their time. Your Google Calendar stays as it is.', 'fines-finest-booking' ); ?></p>
+			<?php endif; ?>
 
 			<?php if ( $liste['unreadable'] ) : ?>
 				<div class="notice notice-warning inline"><p>
 				<?php
-				echo esc_html(
-					sprintf(
-						/* translators: 1: calendar names, comma separated, 2: email address of the connected Google account */
-						__( 'For these calendars the plugin only sees when you are busy, not whether an entry is all-day: %1$s. All-day entries in them therefore always prevent bookings. To change this, share the calendar in its Google account with %2$s and choose "See all event details". The instructions are in the Google Calendar tab.', 'fines-finest-booking' ),
-						implode( ', ', $liste['unreadable'] ),
-						FFBooking_Google::connected_account()
-					)
-				);
+				if ( $ctx['invite'] ) {
+					echo esc_html(
+						sprintf(
+							/* translators: 1: calendar names, comma separated, 2: email address of the connected Google account */
+							__( 'For these calendars the plugin only sees when you are busy, not whether an entry is all-day: %1$s. They are shared with "See only free/busy". All-day entries in them therefore always prevent bookings. To change this, open Google Calendar with the account that owns the calendar, go to the settings of the calendar, and under "Share with specific people" set %2$s to "See all event details".', 'fines-finest-booking' ),
+							implode( ', ', $liste['unreadable'] ),
+							FFBooking_Google::connected_account()
+						)
+					);
+				} else {
+					echo esc_html(
+						sprintf(
+							/* translators: 1: calendar names, comma separated, 2: email address of the connected Google account */
+							__( 'For these calendars the plugin only sees when you are busy, not whether an entry is all-day: %1$s. All-day entries in them therefore always prevent bookings. To change this, share the calendar in its Google account with %2$s and choose "See all event details". The instructions are in the Google Calendar tab.', 'fines-finest-booking' ),
+							implode( ', ', $liste['unreadable'] ),
+							FFBooking_Google::connected_account()
+						)
+					);
+				}
 				?>
 				</p></div>
 			<?php endif; ?>
@@ -2000,8 +2054,10 @@ class FFBooking_Admin {
 				<div class="notice notice-error inline"><p><?php echo esc_html( sprintf( /* translators: %s: calendar name and error message */ __( 'Could not be loaded: %s', 'fines-finest-booking' ), $fehler ) ); ?></p></div>
 			<?php endforeach; ?>
 
-			<form method="get" action="<?php echo esc_url( $basis . '#ffb-tab-allday' ); ?>" class="ffb-allday-filter" style="display:flex;flex-wrap:wrap;gap:.5em 1em;align-items:center;margin:1em 0;">
-				<input type="hidden" name="page" value="ffbooking-settings">
+			<form method="get" action="<?php echo esc_url( $basis . $ctx['anchor'] ); ?>" class="ffb-allday-filter" style="display:flex;flex-wrap:wrap;gap:.5em 1em;align-items:center;margin:1em 0;">
+				<?php foreach ( $ctx['get_hidden'] as $ffbooking_feld => $ffbooking_wert ) : ?>
+					<input type="hidden" name="<?php echo esc_attr( $ffbooking_feld ); ?>" value="<?php echo esc_attr( $ffbooking_wert ); ?>">
+				<?php endforeach; ?>
 				<label><span class="screen-reader-text"><?php esc_html_e( 'Search by title', 'fines-finest-booking' ); ?></span>
 					<input type="search" name="ffb_s" value="<?php echo esc_attr( $suche ); ?>" placeholder="<?php esc_attr_e( 'Search by title', 'fines-finest-booking' ); ?>">
 				</label>
@@ -2020,12 +2076,13 @@ class FFBooking_Admin {
 					</select>
 				</label>
 				<button type="submit" class="button"><?php esc_html_e( 'Apply', 'fines-finest-booking' ); ?></button>
-				<a class="button-link" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_do=allday_refresh' ), 'ffbooking_allday_refresh' ) ); ?>"><?php esc_html_e( 'Reload from Google', 'fines-finest-booking' ); ?></a>
+				<?php if ( '' !== $ctx['refresh_url'] ) : ?>
+					<a class="button-link" href="<?php echo esc_url( $ctx['refresh_url'] ); ?>"><?php esc_html_e( 'Reload from Google', 'fines-finest-booking' ); ?></a>
+				<?php endif; ?>
 			</form>
 
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-settings' ) ); ?>">
-				<?php wp_nonce_field( 'ffbooking_save_allday' ); ?>
-				<input type="hidden" name="ffbooking_action" value="save_allday">
+			<form method="post" action="<?php echo esc_url( $ctx['post_url'] ); ?>">
+				<?php call_user_func( $ctx['post_fields'] ); ?>
 				<?php foreach ( array( 'ffb_s' => $suche, 'ffb_f' => $filter, 'ffb_n' => $teil['per_page'], 'ffb_p' => $teil['page'] ) as $ffbooking_feld => $ffbooking_wert ) : ?>
 					<input type="hidden" name="<?php echo esc_attr( $ffbooking_feld ); ?>" value="<?php echo esc_attr( $ffbooking_wert ); ?>">
 				<?php endforeach; ?>
@@ -2130,23 +2187,28 @@ class FFBooking_Admin {
 								<?php if ( $ffbooking_i === $teil['page'] ) : ?>
 									<strong class="button button-small disabled" aria-current="page"><?php echo (int) $ffbooking_i; ?></strong>
 								<?php else : ?>
-									<a class="button button-small" href="<?php echo esc_url( add_query_arg( array_merge( $params, array( 'ffb_p' => $ffbooking_i ) ), $basis ) . '#ffb-tab-allday' ); ?>"><?php echo (int) $ffbooking_i; ?></a>
+									<a class="button button-small" href="<?php echo esc_url( add_query_arg( array_merge( $params, array( 'ffb_p' => $ffbooking_i ) ), $basis ) . $ctx['anchor'] ); ?>"><?php echo (int) $ffbooking_i; ?></a>
 								<?php endif; ?>
 							<?php endfor; ?>
 						</p>
 					<?php endif; ?>
 				<?php endif; ?>
 
-				<?php submit_button( __( 'Save', 'fines-finest-booking' ), 'primary', 'ffb-allday-save' ); ?>
+				<?php if ( $ctx['invite'] ) : ?>
+					<p class="ffb-setup__actions"><button type="submit" class="button button-primary" name="ffb-allday-save" value="1"><?php esc_html_e( 'Save', 'fines-finest-booking' ); ?></button></p>
+				<?php else : ?>
+					<?php submit_button( __( 'Save', 'fines-finest-booking' ), 'primary', 'ffb-allday-save' ); ?>
+				<?php endif; ?>
 				<p class="description">
 				<?php
-				echo esc_html(
-					sprintf(
-						/* translators: %s: date and time the list was loaded */
-						__( 'List loaded from Google at %s. Changes in Google show up here after at most ten minutes or with "Reload from Google".', 'fines-finest-booking' ),
-						wp_date( get_option( 'time_format' ), (int) $liste['loaded'] )
-					)
-				);
+				if ( $ctx['invite'] ) {
+					/* translators: %s: date and time the list was loaded */
+					$ffbooking_geladen = __( 'List loaded from Google at %s. Changes in Google show up here after at most ten minutes.', 'fines-finest-booking' );
+				} else {
+					/* translators: %s: date and time the list was loaded */
+					$ffbooking_geladen = __( 'List loaded from Google at %s. Changes in Google show up here after at most ten minutes or with "Reload from Google".', 'fines-finest-booking' );
+				}
+				echo esc_html( sprintf( $ffbooking_geladen, wp_date( get_option( 'time_format' ), (int) $liste['loaded'] ) ) );
 				?>
 				</p>
 			</form>
@@ -2181,6 +2243,7 @@ class FFBooking_Admin {
 				// Eigener Reiter nach Google, damit die lange Liste die Einstellungen nicht ueberlaedt.
 				$ffbooking_tabs = array_slice( $ffbooking_tabs, 0, 1, true ) + array( 'allday' => __( 'All-day entries', 'fines-finest-booking' ) ) + array_slice( $ffbooking_tabs, 1, null, true );
 			}
+			$ffbooking_tabs['invite'] = __( 'Setup by link', 'fines-finest-booking' );
 			if ( ! empty( $log ) ) {
 				$ffbooking_tabs['log'] = __( 'Recent errors', 'fines-finest-booking' );
 			}
@@ -2731,6 +2794,7 @@ class FFBooking_Admin {
 			if ( $connected ) {
 				self::render_allday_panel();
 			}
+			FFBooking_Invites_Admin::render_panel();
 			?>
 
 			<?php if ( ! empty( $log ) ) : ?>

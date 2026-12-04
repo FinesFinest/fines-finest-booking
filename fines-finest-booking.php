@@ -49,6 +49,9 @@ require_once FFBOOKING_DIR . 'includes/class-ffb-admin.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-css.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-campaign.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-secrets.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-invites.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-invites-admin.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-setup-page.php';
 
 // Der Updater der selbst gehosteten Fassung fehlt in der Fassung fuer das WordPress-Verzeichnis,
 // dort liefert wordpress.org die Updates. Seine Oberflaeche bringt er ueber die ffbooking_-Hooks selbst mit.
@@ -76,6 +79,8 @@ function ffbooking_init() {
 	}
 	FFBooking_Shortcode::init();
 	FFBooking_Campaign::init();
+	// Einrichtung per Link: eigene Seite ohne Anmeldung, braucht keine Tabellen.
+	FFBooking_Setup_Page::init();
 
 	if ( class_exists( 'FFBooking_Updater' ) ) {
 		FFBooking_Updater::init();
@@ -85,6 +90,7 @@ function ffbooking_init() {
 
 	if ( is_admin() ) {
 		FFBooking_Admin::init();
+		FFBooking_Invites_Admin::init();
 	}
 }
 add_action( 'plugins_loaded', 'ffbooking_init' );

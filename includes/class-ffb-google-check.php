@@ -21,6 +21,7 @@ class FFBooking_Google_Check {
 
 	const RESULT_OPTION  = 'ffbooking_google_check';
 	const PROBLEM_OPTION = 'ffbooking_google_problem';
+	const SETUP_REDIRECT_OPTION = 'ffbooking_google_setup_redirect';
 	// In Teilen geschrieben: Plugin Check haelt den Namen sonst fuer eine ausgelagerte Datei.
 	const CLIENT_SUFFIX  = '.apps.' . 'googleusercontent' . '.com';
 
@@ -478,10 +479,17 @@ class FFBooking_Google_Check {
 	/**
 	 * Prueft Client-ID, Client-Secret und Weiterleitungs-URI gegen Google, ohne dass sich jemand anmeldet.
 	 *
-	 * @return array Gespeichertes Ergebnis.
+	 * Ohne Angaben fuer das Backend: prueft die Backend-Adresse, speichert das Ergebnis und schaut
+	 * nebenbei, ob auch die Adresse der Einladungsseite eingetragen ist. Die Einladungsseite prueft
+	 * nur ihre eigene Adresse und speichert nichts.
+	 *
+	 * @param string|null $redirect_uri Zu pruefende Weiterleitungs-URI.
+	 * @param bool        $store        Ergebnis speichern.
+	 * @return array Ergebnis mit time, mode und items.
 	 */
-	public static function run_credentials_check() {
-		$client_id = (string) ffbooking_get_setting( 'google_client_id' );
+	public static function run_credentials_check( $redirect_uri = null, $store = true ) {
+		$redirect_uri = null === $redirect_uri ? FFBooking_Google::redirect_uri() : (string) $redirect_uri;
+		$client_id    = (string) ffbooking_get_setting( 'google_client_id' );
 		$secret    = (string) ffbooking_get_setting( 'google_client_secret' );
 		$format    = self::format_check( $client_id, $secret );
 
@@ -494,7 +502,7 @@ class FFBooking_Google_Check {
 				$items[] = self::item( 'entries', 'error', $problem );
 			}
 
-			return self::store( 'credentials', $items );
+			return self::finish_credentials( $items, $store );
 		}
 
 		$items = array();
@@ -508,7 +516,7 @@ class FFBooking_Google_Check {
 					'code'          => 'ffbooking-check',
 					'client_id'     => $client_id,
 					'client_secret' => $secret,
-					'redirect_uri'  => FFBooking_Google::redirect_uri(),
+					'redirect_uri'  => $redirect_uri,
 					'grant_type'    => 'authorization_code',
 				),
 			)
@@ -525,7 +533,7 @@ class FFBooking_Google_Check {
 				)
 			);
 
-			return self::store( 'credentials', $items );
+			return self::finish_credentials( $items, $store );
 		}
 
 		$token = self::interpret_token_response(
@@ -536,13 +544,13 @@ class FFBooking_Google_Check {
 		if ( 'wrong_id' === $token ) {
 			$items[] = self::item( 'credentials', 'error', __( 'Google does not know this client ID. It is wrong or the client was deleted. Check it in the Google Cloud Console under Clients.', 'fines-finest-booking' ) );
 
-			return self::store( 'credentials', $items );
+			return self::finish_credentials( $items, $store );
 		}
 
 		if ( 'wrong_secret' === $token ) {
 			$items[] = self::item( 'credentials', 'error', __( 'The client ID is known, but Google rejects the client secret. Copy the secret again from the Google Cloud Console.', 'fines-finest-booking' ) );
 
-			return self::store( 'credentials', $items );
+			return self::finish_credentials( $items, $store );
 		}
 
 		if ( 'ok' === $token ) {
@@ -552,29 +560,20 @@ class FFBooking_Google_Check {
 		}
 
 		// 2. Weiterleitungs-URI: Anmeldeseite anfragen und die Umleitung ansehen.
-		$auth = wp_remote_get(
-			add_query_arg(
-				array(
-					'client_id'     => rawurlencode( $client_id ),
-					'redirect_uri'  => rawurlencode( FFBooking_Google::redirect_uri() ),
-					'response_type' => 'code',
-					'scope'         => rawurlencode( FFBooking_Google::SCOPE ),
-				),
-				FFBooking_Google::AUTH_URL
-			),
-			array(
-				'timeout'     => 20,
-				'redirection' => 0,
-			)
-		);
+		$redirect = self::probe_redirect( $client_id, $redirect_uri );
 
-		if ( is_wp_error( $auth ) ) {
-			$redirect = 'unknown';
-		} else {
-			$redirect = self::interpret_auth_response(
-				(int) wp_remote_retrieve_response_code( $auth ),
-				(string) wp_remote_retrieve_header( $auth, 'location' ),
-				wp_remote_retrieve_body( $auth )
+		// Im Backend auch die Adresse der Einladungsseite pruefen. Fehlt sie, ist das nur fuer die
+		// Einrichtung per Link ein Problem, darum steht das Ergebnis getrennt.
+		if ( $store ) {
+			$einladung = self::probe_redirect( $client_id, FFBooking_Invites::google_redirect_uri() );
+			update_option(
+				self::SETUP_REDIRECT_OPTION,
+				array(
+					'state'  => 'ok' === $einladung ? 'ok' : ( 'redirect_mismatch' === $einladung ? 'missing' : 'unknown' ),
+					'client' => hash( 'sha256', $client_id ),
+					'time'   => time(),
+				),
+				false
 			);
 		}
 
@@ -602,9 +601,78 @@ class FFBooking_Google_Check {
 			$items[] = self::item( 'redirect', 'unknown', __( 'The redirect URI could not be checked from here. Connecting shows whether it fits.', 'fines-finest-booking' ) );
 		}
 
-		return self::store( 'credentials', $items );
+		return self::finish_credentials( $items, $store );
 	}
 
+	/**
+	 * Fragt Googles Anmeldeseite mit einer Weiterleitungs-URI an und wertet die Umleitung aus.
+	 *
+	 * @param string $client_id    Client-ID.
+	 * @param string $redirect_uri Weiterleitungs-URI.
+	 * @return string ok, redirect_mismatch, wrong_id, error:<code> oder unknown.
+	 */
+	public static function probe_redirect( $client_id, $redirect_uri ) {
+		$auth = wp_remote_get(
+			add_query_arg(
+				array(
+					'client_id'     => rawurlencode( $client_id ),
+					'redirect_uri'  => rawurlencode( $redirect_uri ),
+					'response_type' => 'code',
+					'scope'         => rawurlencode( FFBooking_Google::SCOPE ),
+				),
+				FFBooking_Google::AUTH_URL
+			),
+			array(
+				'timeout'     => 20,
+				'redirection' => 0,
+			)
+		);
+
+		if ( is_wp_error( $auth ) ) {
+			return 'unknown';
+		}
+
+		return self::interpret_auth_response(
+			(int) wp_remote_retrieve_response_code( $auth ),
+			(string) wp_remote_retrieve_header( $auth, 'location' ),
+			wp_remote_retrieve_body( $auth )
+		);
+	}
+
+	/**
+	 * Speichert das Ergebnis im Backend oder gibt es nur zurueck.
+	 *
+	 * @param array $items Pruefpunkte.
+	 * @param bool  $store Speichern.
+	 * @return array
+	 */
+	protected static function finish_credentials( $items, $store ) {
+		if ( $store ) {
+			return self::store( 'credentials', $items );
+		}
+
+		return array(
+			'time'  => time(),
+			'mode'  => 'credentials',
+			'items' => $items,
+		);
+	}
+
+	/**
+	 * Ist die Weiterleitungs-URI der Einladungsseite im Google-Client eingetragen?
+	 * Gilt nur, solange dieselbe Client-ID gespeichert ist.
+	 *
+	 * @return string ok, missing oder unknown.
+	 */
+	public static function setup_redirect_state() {
+		$stand     = get_option( self::SETUP_REDIRECT_OPTION );
+		$client_id = (string) ffbooking_get_setting( 'google_client_id' );
+		if ( ! is_array( $stand ) || '' === $client_id || empty( $stand['client'] ) || ! hash_equals( (string) $stand['client'], hash( 'sha256', $client_id ) ) ) {
+			return 'unknown';
+		}
+
+		return in_array( $stand['state'], array( 'ok', 'missing' ), true ) ? $stand['state'] : 'unknown';
+	}
 	/**
 	 * Prueft die bestehende Verbindung: Token, Kalender-Schnittstelle, Zielkalender.
 	 *

@@ -43,6 +43,8 @@ delete_option( 'ffbooking_notice_redirect_uri' );
 delete_option( 'ffbooking_brevo_name_keys' );
 delete_option( 'ffbooking_secrets_encrypted' );
 delete_option( 'ffbooking_secrets_problem' );
+delete_option( 'ffbooking_invites' );
+delete_option( 'ffbooking_google_setup_redirect' );
 
 foreach ( array( 'ffbooking_send_reminders', 'ffbooking_cleanup', 'ffb_send_reminders', 'ffb_cleanup' ) as $ffbooking_hook ) {
 	wp_clear_scheduled_hook( $ffbooking_hook );

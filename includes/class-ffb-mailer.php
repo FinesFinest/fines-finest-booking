@@ -815,4 +815,161 @@ class FFBooking_Mailer {
 
 		return $parts ? $parts[0] : $name;
 	}
+
+	/**
+	 * Zeitpunkt fuer Mails und Status: Datum und Uhrzeit in der Sprache der Website.
+	 *
+	 * @param int $timestamp Zeitstempel.
+	 * @return string
+	 */
+	public static function format_timestamp( $timestamp ) {
+		return wp_date( get_option( 'date_format' ) . ', ' . get_option( 'time_format' ), (int) $timestamp );
+	}
+
+	/**
+	 * Einladungsmail an die Kundin: Betreff und HTML. Dient auch der Vorschau im Backend.
+	 *
+	 * Die persoenliche Nachricht der Webdesignerin steht als reiner Text darin, sie kann keine
+	 * Links oder HTML einschmuggeln.
+	 *
+	 * @param string $kind    google, brevo oder allday.
+	 * @param array  $client  name, email, message.
+	 * @param string $url     Link.
+	 * @param int    $expires Ablaufzeit.
+	 * @return array subject und html.
+	 */
+	public static function invite_mail( $kind, $client, $url, $expires ) {
+		$site  = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
+		$name  = isset( $client['name'] ) ? trim( (string) $client['name'] ) : '';
+		$bis   = self::format_timestamp( $expires );
+		$teile = array();
+
+		if ( 'google' === $kind ) {
+			/* translators: %s: name of the website */
+			$subject = sprintf( __( 'Connect your Google Calendar with %s', 'fines-finest-booking' ), $site );
+			$title   = __( 'Connect your Google Calendar', 'fines-finest-booking' );
+			$teile[] = __( 'I have prepared the booking calendar on your website. So that bookings end up in your Google Calendar, you set up access once in your Google account. The page behind the link guides you step by step.', 'fines-finest-booking' );
+			$teile[] = __( 'It takes about 15 minutes, best at a computer. The access belongs to you, not to me.', 'fines-finest-booking' );
+			$knopf   = __( 'Connect Google', 'fines-finest-booking' );
+		} elseif ( 'brevo' === $kind ) {
+			/* translators: %s: name of the website */
+			$subject = sprintf( __( 'Enter your Brevo key for %s', 'fines-finest-booking' ), $site );
+			$title   = __( 'Enter your Brevo key', 'fines-finest-booking' );
+			$teile[] = __( 'So that bookings end up as contacts in your Brevo account, the website needs a key from Brevo. The page behind the link shows you where to find it.', 'fines-finest-booking' );
+			$teile[] = __( 'It takes about five minutes. Nobody gets to see the key, not even me.', 'fines-finest-booking' );
+			$knopf   = __( 'Enter Brevo key', 'fines-finest-booking' );
+		} else {
+			$subject = __( 'Which all-day entries should prevent bookings?', 'fines-finest-booking' );
+			$title   = __( 'All-day entries in your calendar', 'fines-finest-booking' );
+			$teile[] = __( 'There are all-day entries in your calendar, for example birthdays or holidays. You decide on which days people can still book.', 'fines-finest-booking' );
+			$knopf   = __( 'View entries', 'fines-finest-booking' );
+		}
+
+		/* translators: %s: first name of the customer */
+		$content = '<p>' . esc_html( '' !== $name ? sprintf( __( 'Hello %s,', 'fines-finest-booking' ), self::first_name( $name ) ) : __( 'Hello,', 'fines-finest-booking' ) ) . '</p>';
+		if ( ! empty( $client['message'] ) ) {
+			$content .= '<p style="padding:12px 16px;border-left:3px solid ' . esc_attr( ffbooking_get_color( 'color_accent' ) ) . ';">' . nl2br( esc_html( (string) $client['message'] ) ) . '</p>';
+		}
+		foreach ( $teile as $teil ) {
+			$content .= '<p>' . esc_html( $teil ) . '</p>';
+		}
+		$content .= self::button( $url, $knopf );
+		/* translators: %s: date and time until the link is valid */
+		$content .= '<p>' . esc_html( sprintf( __( 'The link is valid until %s and only for you. Please do not forward it.', 'fines-finest-booking' ), $bis ) ) . '</p>';
+		$content .= '<p>' . esc_html__( 'If you get stuck, reply to this email. Then we do it together on screen.', 'fines-finest-booking' ) . '</p>';
+		$content .= '<p style="font-size:13px;">' . esc_html__( 'If the button does not work, copy this address into your browser:', 'fines-finest-booking' ) . '<br>' . self::link( $url, $url ) . '</p>';
+
+		return array(
+			'subject' => $subject,
+			'html'    => self::wrap( $title, $content ),
+		);
+	}
+
+	/**
+	 * Schickt einen Einladungslink an die Kundin. Absender ist die Website, Antwort geht an die Webdesignerin.
+	 *
+	 * @param string $kind     Art.
+	 * @param array  $client   name, email, message.
+	 * @param string $url      Link.
+	 * @param int    $expires  Ablaufzeit.
+	 * @param array  $designer name und email der Webdesignerin.
+	 * @return bool Ob wp_mail() den Versand angenommen hat.
+	 */
+	public static function send_invite( $kind, $client, $url, $expires, $designer ) {
+		if ( empty( $client['email'] ) || ! is_email( $client['email'] ) ) {
+			return false;
+		}
+		$mail    = self::invite_mail( $kind, $client, $url, $expires );
+		$headers = self::headers_reply_to(
+			array(
+				'name'  => isset( $designer['name'] ) ? $designer['name'] : '',
+				'email' => isset( $designer['email'] ) ? $designer['email'] : '',
+			)
+		);
+
+		return self::dispatch( $client['email'], $mail['subject'], $mail['html'], array(), $headers );
+	}
+
+	/**
+	 * Mail an die Webdesignerin: Link erledigt, gesperrt oder (bei Google) verschickt.
+	 *
+	 * @param string $event google_done, brevo_done, allday_done, brevo_locked oder google_sent.
+	 * @param string $to    Empfaenger.
+	 * @param array  $args  who (Name oder Adresse der Kundin), account, until.
+	 * @return bool Ob wp_mail() den Versand angenommen hat.
+	 */
+	public static function send_invite_notice( $event, $to, $args = array() ) {
+		if ( ! is_email( $to ) ) {
+			return false;
+		}
+		$site  = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$who   = isset( $args['who'] ) && '' !== $args['who'] ? (string) $args['who'] : __( 'Your customer', 'fines-finest-booking' );
+		$link  = admin_url( 'admin.php?page=ffbooking-settings#ffb-tab-invite' );
+		$knopf = __( 'Open setup by link', 'fines-finest-booking' );
+		$teile = array();
+
+		if ( 'google_done' === $event ) {
+			/* translators: %s: host name of the website */
+			$subject = sprintf( __( '%s: Google Calendar is connected', 'fines-finest-booking' ), $site );
+			$title   = __( 'Google Calendar is connected', 'fines-finest-booking' );
+			/* translators: 1: name or email of the customer, 2: email address of the Google account */
+			$teile[] = sprintf( __( '%1$s connected Google, account %2$s.', 'fines-finest-booking' ), $who, isset( $args['account'] ) ? $args['account'] : '' );
+		} elseif ( 'brevo_done' === $event ) {
+			/* translators: %s: host name of the website */
+			$subject = sprintf( __( '%s: Brevo key is saved', 'fines-finest-booking' ), $site );
+			$title   = __( 'Brevo key is saved', 'fines-finest-booking' );
+			/* translators: %s: name or email of the customer */
+			$teile[] = sprintf( __( '%s entered the Brevo key. Now choose the list in the Brevo tab. That works with the saved key, you do not get to see it.', 'fines-finest-booking' ), $who );
+			$link    = admin_url( 'admin.php?page=ffbooking-settings#ffb-tab-brevo' );
+			$knopf   = __( 'Open Brevo settings', 'fines-finest-booking' );
+		} elseif ( 'allday_done' === $event ) {
+			/* translators: %s: host name of the website */
+			$subject = sprintf( __( '%s: All-day entries are decided', 'fines-finest-booking' ), $site );
+			$title   = __( 'All-day entries are decided', 'fines-finest-booking' );
+			/* translators: %s: name or email of the customer */
+			$teile[] = sprintf( __( '%s decided which all-day entries prevent bookings.', 'fines-finest-booking' ), $who );
+		} elseif ( 'brevo_locked' === $event ) {
+			/* translators: %s: host name of the website */
+			$subject = sprintf( __( '%s: Brevo link locked', 'fines-finest-booking' ), $site );
+			$title   = __( 'Brevo link locked', 'fines-finest-booking' );
+			/* translators: %s: name or email of the customer */
+			$teile[] = sprintf( __( 'Brevo rejected the key five times. The link is locked. Talk to %s and send a new link if needed.', 'fines-finest-booking' ), $who );
+		} else {
+			/* translators: %s: host name of the website */
+			$subject = sprintf( __( '%s: Google link sent', 'fines-finest-booking' ), $site );
+			$title   = __( 'Google link sent', 'fines-finest-booking' );
+			/* translators: 1: name or email of the customer, 2: date and time until the link is valid */
+			$teile[] = sprintf( __( 'The link for Google went to %1$s and is valid until %2$s.', 'fines-finest-booking' ), $who, isset( $args['until'] ) ? $args['until'] : '' );
+			$teile[] = __( 'Important: Your customer creates the Google client in their own Google account. This redirect URI must be entered in that client exactly as shown. The setup page shows it to them with a copy button:', 'fines-finest-booking' );
+			$teile[] = FFBooking_Invites::google_redirect_uri();
+		}
+
+		$content = '';
+		foreach ( $teile as $teil ) {
+			$content .= '<p>' . esc_html( $teil ) . '</p>';
+		}
+		$content .= self::button( $link, $knopf );
+
+		return self::dispatch( $to, $subject, self::wrap( $title, $content ) );
+	}
 }

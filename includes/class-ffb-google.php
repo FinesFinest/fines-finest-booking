@@ -74,26 +74,33 @@ class FFBooking_Google {
 	/**
 	 * Link zum Verbinden.
 	 *
+	 * Ohne Angaben fuer das Backend. Die Einladungsseite gibt ihre eigene Weiterleitungs-URI und
+	 * den State ihres Links mit, damit Backend und Einladung sich nicht gegenseitig stoeren.
+	 *
+	 * @param string|null $redirect Weiterleitungs-URI.
+	 * @param string|null $state    State.
 	 * @return string
 	 */
-	public static function auth_url() {
+	public static function auth_url( $redirect = null, $state = null ) {
 		$client_id = ffbooking_get_setting( 'google_client_id' );
 		if ( ! $client_id ) {
 			return '';
 		}
 
-		// Zufaelliger State, 15 Minuten gueltig. Ein noch gueltiger wird weiterverwendet,
-		// damit zwei offene Einstellungsseiten sich nicht gegenseitig ungueltig machen.
-		$state = get_transient( 'ffbooking_oauth_state' );
-		if ( ! is_string( $state ) || '' === $state ) {
-			$state = wp_generate_password( 32, false );
-			set_transient( 'ffbooking_oauth_state', $state, 15 * MINUTE_IN_SECONDS );
+		if ( null === $state ) {
+			// Zufaelliger State, 15 Minuten gueltig. Ein noch gueltiger wird weiterverwendet,
+			// damit zwei offene Einstellungsseiten sich nicht gegenseitig ungueltig machen.
+			$state = get_transient( 'ffbooking_oauth_state' );
+			if ( ! is_string( $state ) || '' === $state ) {
+				$state = wp_generate_password( 32, false );
+				set_transient( 'ffbooking_oauth_state', $state, 15 * MINUTE_IN_SECONDS );
+			}
 		}
 
 		return add_query_arg(
 			array(
 				'client_id'              => rawurlencode( $client_id ),
-				'redirect_uri'           => rawurlencode( self::redirect_uri() ),
+				'redirect_uri'           => rawurlencode( null === $redirect ? self::redirect_uri() : $redirect ),
 				'response_type'          => 'code',
 				'scope'                  => rawurlencode( self::SCOPE ),
 				'access_type'            => 'offline',
@@ -108,10 +115,11 @@ class FFBooking_Google {
 	/**
 	 * Tauscht den Code gegen Tokens.
 	 *
-	 * @param string $code Autorisierungscode.
+	 * @param string      $code     Autorisierungscode.
+	 * @param string|null $redirect Weiterleitungs-URI, ohne Angabe die des Backends.
 	 * @return true|WP_Error
 	 */
-	public static function exchange_code( $code ) {
+	public static function exchange_code( $code, $redirect = null ) {
 		$response = wp_remote_post(
 			self::TOKEN_URL,
 			array(
@@ -120,7 +128,7 @@ class FFBooking_Google {
 					'code'          => $code,
 					'client_id'     => ffbooking_get_setting( 'google_client_id' ),
 					'client_secret' => ffbooking_get_setting( 'google_client_secret' ),
-					'redirect_uri'  => self::redirect_uri(),
+					'redirect_uri'  => null === $redirect ? self::redirect_uri() : $redirect,
 					'grant_type'    => 'authorization_code',
 				),
 			)

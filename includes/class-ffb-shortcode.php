@@ -381,7 +381,7 @@ class FFBooking_Shortcode {
 	 *
 	 * @return string
 	 */
-	protected static function inline_vars() {
+	public static function inline_vars() {
 		$map = array(
 			'--ffb-accent'       => 'color_accent',
 			'--ffb-accent-soft'  => 'color_accent_soft',

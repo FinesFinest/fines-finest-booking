@@ -92,7 +92,8 @@ function remove_filter( $hook, $callback, $priority = 10 ) {
 }
 
 function home_url( $path = '' ) {
-	return 'https://example.com' . ( '' !== $path ? '/' . ltrim( $path, '/' ) : '' );
+	$base = isset( $GLOBALS['ffbooking_test_home'] ) ? (string) $GLOBALS['ffbooking_test_home'] : 'https://example.com';
+	return $base . ( '' !== $path ? '/' . ltrim( $path, '/' ) : '' );
 }
 
 function admin_url( $path = '' ) {
@@ -216,6 +217,44 @@ function add_option( $name, $value = '', $deprecated = '', $autoload = 'yes' ) {
 	return true;
 }
 
+/**
+ * Transients in den Tests: ohne Ablauf, im selben Speicher wie die Optionen, aber getrennt.
+ */
+$GLOBALS['ffbooking_test_transients'] = array();
+
+function get_transient( $name ) {
+	return array_key_exists( $name, $GLOBALS['ffbooking_test_transients'] ) ? $GLOBALS['ffbooking_test_transients'][ $name ] : false;
+}
+
+function set_transient( $name, $value, $expiration = 0 ) {
+	$GLOBALS['ffbooking_test_transients'][ $name ] = $value;
+	return true;
+}
+
+function delete_transient( $name ) {
+	unset( $GLOBALS['ffbooking_test_transients'][ $name ] );
+	return true;
+}
+
+/**
+ * Umgebung der Website in den Tests, pro Fall ueber $GLOBALS['ffbooking_test_env'] setzbar.
+ *
+ * @return string
+ */
+function wp_get_environment_type() {
+	return isset( $GLOBALS['ffbooking_test_env'] ) ? (string) $GLOBALS['ffbooking_test_env'] : 'production';
+}
+
+/**
+ * Benutzer*innen in den Tests: $GLOBALS['ffbooking_test_users'][ ID ] = Objekt.
+ *
+ * @param int $id ID.
+ * @return object|false
+ */
+function get_userdata( $id ) {
+	return isset( $GLOBALS['ffbooking_test_users'][ $id ] ) ? $GLOBALS['ffbooking_test_users'][ $id ] : false;
+}
+
 function wp_generate_password( $length = 12, $special_chars = true, $extra_special_chars = false ) {
 	$chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 	$out   = '';
@@ -327,3 +366,4 @@ require_once ABSPATH . 'includes/class-ffb-css.php';
 require_once ABSPATH . 'includes/class-ffb-rest.php';
 require_once ABSPATH . 'includes/class-ffb-campaign.php';
 require_once ABSPATH . 'includes/class-ffb-secrets.php';
+require_once ABSPATH . 'includes/class-ffb-invites.php';

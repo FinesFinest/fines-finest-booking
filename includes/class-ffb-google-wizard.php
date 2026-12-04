@@ -53,7 +53,7 @@ class FFBooking_Google_Wizard {
 	 * @param string $label Beschriftung.
 	 * @param string $value Wert.
 	 */
-	protected static function copy_row( $id, $label, $value ) {
+	public static function copy_row( $id, $label, $value ) {
 		?>
 		<p class="ffb-copyrow">
 			<span class="ffb-copyrow__label"><?php echo esc_html( $label ); ?></span>
@@ -69,7 +69,7 @@ class FFBooking_Google_Wizard {
 	 * @param string $url   Adresse.
 	 * @param string $label Beschriftung.
 	 */
-	protected static function open_button( $url, $label ) {
+	public static function open_button( $url, $label ) {
 		?>
 		<a class="button" href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $label ); ?> <span class="dashicons dashicons-external" aria-hidden="true"></span></a>
 		<?php
@@ -80,7 +80,7 @@ class FFBooking_Google_Wizard {
 	 *
 	 * @param array $item Pruefpunkt.
 	 */
-	protected static function render_item( $item ) {
+	public static function render_item( $item ) {
 		$klasse = array(
 			'ok'      => 'is-ok',
 			'error'   => 'is-error',
@@ -110,7 +110,7 @@ class FFBooking_Google_Wizard {
 	 * @param string $titel Ueberschrift.
 	 * @param string $state done, open, problem oder leer, wenn Google nichts ueber den Schritt verraet.
 	 */
-	protected static function step_open( $nr, $titel, $state ) {
+	public static function step_open( $nr, $titel, $state ) {
 		$klasse = '' === $state ? 'is-manual' : 'is-' . $state;
 		?>
 		<li class="ffb-step <?php echo esc_attr( $klasse ); ?>">
@@ -123,7 +123,7 @@ class FFBooking_Google_Wizard {
 	/**
 	 * Beendet einen Schritt.
 	 */
-	protected static function step_close() {
+	public static function step_close() {
 		?>
 			</div>
 		</li>
@@ -135,7 +135,7 @@ class FFBooking_Google_Wizard {
 	 *
 	 * @param array $result Ergebnis aus FFBooking_Google_Check.
 	 */
-	protected static function render_result( $result ) {
+	public static function render_result( $result ) {
 		?>
 		<ul class="ffb-checks">
 			<?php
@@ -154,6 +154,85 @@ class FFBooking_Google_Wizard {
 	}
 
 	/**
+	 * Schritte 1 bis 4 in der Google Cloud Console. Gemeinsam fuer das Backend und die Einladungsseite.
+	 *
+	 * @param bool $invite Auf der Einladungsseite: nur die Weiterleitungs-URI der Einladungsseite.
+	 */
+	public static function render_console_steps( $invite ) {
+		$site_name = wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES );
+		$mail      = $invite ? '' : (string) get_option( 'admin_email' );
+
+		self::step_open( 1, __( 'Create a Google project', 'fines-finest-booking' ), '' );
+		?>
+		<p><?php esc_html_e( 'Sign in with the Google account whose calendar should receive the appointments. Give the project a name such as "Booking" and click Create.', 'fines-finest-booking' ); ?></p>
+		<p><?php self::open_button( FFBooking_Google_Check::URL_PROJECT, __( 'Create project', 'fines-finest-booking' ) ); ?></p>
+		<?php
+		self::step_close();
+
+		self::step_open( 2, __( 'Switch on the Calendar API', 'fines-finest-booking' ), '' );
+		?>
+		<p><?php esc_html_e( 'Make sure your new project is selected at the top, then click Enable.', 'fines-finest-booking' ); ?></p>
+		<p><?php self::open_button( FFBooking_Google_Check::URL_API, __( 'Open Google Calendar API', 'fines-finest-booking' ) ); ?></p>
+		<?php
+		self::step_close();
+
+		self::step_open( 3, __( 'Set up the consent screen', 'fines-finest-booking' ), '' );
+		?>
+		<p><?php esc_html_e( 'Open the Google Auth Platform and click Get started. Choose External as the audience and enter these values.', 'fines-finest-booking' ); ?></p>
+		<?php
+		self::copy_row( 'ffb-copy-appname', __( 'App name', 'fines-finest-booking' ), $site_name );
+		if ( $invite ) {
+			?>
+			<p><?php esc_html_e( 'As support and contact email, enter your own email address.', 'fines-finest-booking' ); ?></p>
+			<?php
+		} else {
+			self::copy_row( 'ffb-copy-mail', __( 'Support and contact email', 'fines-finest-booking' ), $mail );
+		}
+		?>
+		<p class="description"><?php esc_html_e( 'You can skip the logo under Branding. Google only shows it in its own sign-in window, not in your booking calendar or emails. Your logo for those goes under Design.', 'fines-finest-booking' ); ?></p>
+		<p><?php self::open_button( FFBooking_Google_Check::URL_PLATFORM, __( 'Open Google Auth Platform', 'fines-finest-booking' ) ); ?></p>
+		<?php
+		self::step_close();
+
+		self::step_open( 4, __( 'Create the client', 'fines-finest-booking' ), '' );
+		?>
+		<p><?php esc_html_e( 'Create a client of the type Web application. Leave the authorised JavaScript origins empty. Under authorised redirect URIs, add this address exactly as shown:', 'fines-finest-booking' ); ?></p>
+		<?php
+		if ( $invite ) {
+			self::copy_row( 'ffb-copy-redirect', __( 'Redirect URI', 'fines-finest-booking' ), FFBooking_Invites::google_redirect_uri() );
+		} else {
+			self::copy_row( 'ffb-copy-redirect', __( 'Redirect URI', 'fines-finest-booking' ), FFBooking_Google::redirect_uri() );
+			?>
+			<p class="description"><?php esc_html_e( 'Your customer connects Google themselves via "Setup by link"? Then add this second address as well, in the same client. Google allows several redirect URIs per client.', 'fines-finest-booking' ); ?></p>
+			<?php
+			self::copy_row( 'ffb-copy-redirect-setup', __( 'Second redirect URI (setup by link)', 'fines-finest-booking' ), FFBooking_Invites::google_redirect_uri() );
+		}
+		?>
+		<p><?php esc_html_e( 'After you click Create, Google shows the client ID and the client secret. Copy both.', 'fines-finest-booking' ); ?></p>
+		<p><?php self::open_button( FFBooking_Google_Check::URL_CLIENT, __( 'Create client', 'fines-finest-booking' ) ); ?></p>
+		<?php
+		self::step_close();
+	}
+
+	/**
+	 * Schritt "App veroeffentlichen".
+	 *
+	 * @param int  $nr     Nummer des Schritts.
+	 * @param bool $invite Auf der Einladungsseite.
+	 */
+	public static function render_publish_step( $nr, $invite ) {
+		self::step_open( $nr, __( 'Publish the app', 'fines-finest-booking' ), '' );
+		?>
+		<p><?php esc_html_e( 'Under Audience, click Publish app and confirm. Otherwise Google ends the connection after seven days. Google needs no review as long as only your own account uses the app.', 'fines-finest-booking' ); ?></p>
+		<p><?php self::open_button( FFBooking_Google_Check::URL_AUDIENCE, __( 'Open Audience', 'fines-finest-booking' ) ); ?></p>
+		<?php if ( ! $invite ) : ?>
+			<p class="description"><?php esc_html_e( 'The plugin cannot see this step. If Google ends the connection later, it tells you here.', 'fines-finest-booking' ); ?></p>
+		<?php endif; ?>
+		<?php
+		self::step_close();
+	}
+
+	/**
 	 * Gibt den Assistenten aus.
 	 *
 	 * @param bool $connected Ob Google schon verbunden ist.
@@ -166,8 +245,6 @@ class FFBooking_Google_Wizard {
 		$problem   = (bool) FFBooking_Google_Check::problem();
 		$auth_url  = FFBooking_Google::auth_url();
 		$verified  = FFBooking_Google_Check::credentials_verified();
-		$site_name = wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES );
-		$mail      = (string) get_option( 'admin_email' );
 		$pruefung  = $result && 'credentials' === $result['mode'] ? $result : null;
 		$verbindg  = $result && 'connection' === $result['mode'] ? $result : null;
 		$offen     = ! $connected || $problem || $result;
@@ -198,32 +275,7 @@ class FFBooking_Google_Wizard {
 
 			<p><?php esc_html_e( 'The plugin talks to your Google Calendar through your own free Google project. You set it up once, it takes about ten minutes, and nothing runs through the servers of the plugin author. Work through the steps from top to bottom.', 'fines-finest-booking' ); ?></p>
 			<ol class="ffb-steps">
-				<?php self::step_open( 1, __( 'Create a Google project', 'fines-finest-booking' ), '' ); ?>
-				<p><?php esc_html_e( 'Sign in with the Google account whose calendar should receive the appointments. Give the project a name such as "Booking" and click Create.', 'fines-finest-booking' ); ?></p>
-				<p><?php self::open_button( FFBooking_Google_Check::URL_PROJECT, __( 'Create project', 'fines-finest-booking' ) ); ?></p>
-				<?php self::step_close(); ?>
-
-				<?php self::step_open( 2, __( 'Switch on the Calendar API', 'fines-finest-booking' ), '' ); ?>
-				<p><?php esc_html_e( 'Make sure your new project is selected at the top, then click Enable.', 'fines-finest-booking' ); ?></p>
-				<p><?php self::open_button( FFBooking_Google_Check::URL_API, __( 'Open Google Calendar API', 'fines-finest-booking' ) ); ?></p>
-				<?php self::step_close(); ?>
-
-				<?php self::step_open( 3, __( 'Set up the consent screen', 'fines-finest-booking' ), '' ); ?>
-				<p><?php esc_html_e( 'Open the Google Auth Platform and click Get started. Choose External as the audience and enter these values.', 'fines-finest-booking' ); ?></p>
-				<?php
-				self::copy_row( 'ffb-copy-appname', __( 'App name', 'fines-finest-booking' ), $site_name );
-				self::copy_row( 'ffb-copy-mail', __( 'Support and contact email', 'fines-finest-booking' ), $mail );
-				?>
-				<p class="description"><?php esc_html_e( 'You can skip the logo under Branding. Google only shows it in its own sign-in window, not in your booking calendar or emails. Your logo for those goes under Design.', 'fines-finest-booking' ); ?></p>
-				<p><?php self::open_button( FFBooking_Google_Check::URL_PLATFORM, __( 'Open Google Auth Platform', 'fines-finest-booking' ) ); ?></p>
-				<?php self::step_close(); ?>
-
-				<?php self::step_open( 4, __( 'Create the client', 'fines-finest-booking' ), '' ); ?>
-				<p><?php esc_html_e( 'Create a client of the type Web application. Leave the authorised JavaScript origins empty. Under authorised redirect URIs, add this address exactly as shown:', 'fines-finest-booking' ); ?></p>
-				<?php self::copy_row( 'ffb-copy-redirect', __( 'Redirect URI', 'fines-finest-booking' ), FFBooking_Google::redirect_uri() ); ?>
-				<p><?php esc_html_e( 'After you click Create, Google shows the client ID and the client secret. Copy both.', 'fines-finest-booking' ); ?></p>
-				<p><?php self::open_button( FFBooking_Google_Check::URL_CLIENT, __( 'Create client', 'fines-finest-booking' ) ); ?></p>
-				<?php self::step_close(); ?>
+				<?php self::render_console_steps( false ); ?>
 
 				<?php self::step_open( 5, __( 'Enter client ID and client secret', 'fines-finest-booking' ), $state5 ); ?>
 				<?php if ( 'problem' === $format['state'] ) : ?>
@@ -254,11 +306,7 @@ class FFBooking_Google_Wizard {
 				?>
 				<?php self::step_close(); ?>
 
-				<?php self::step_open( 7, __( 'Publish the app', 'fines-finest-booking' ), '' ); ?>
-				<p><?php esc_html_e( 'Under Audience, click Publish app and confirm. Otherwise Google ends the connection after seven days. Google needs no review as long as only your own account uses the app.', 'fines-finest-booking' ); ?></p>
-				<p><?php self::open_button( FFBooking_Google_Check::URL_AUDIENCE, __( 'Open Audience', 'fines-finest-booking' ) ); ?></p>
-				<p class="description"><?php esc_html_e( 'The plugin cannot see this step. If Google ends the connection later, it tells you here.', 'fines-finest-booking' ); ?></p>
-				<?php self::step_close(); ?>
+				<?php self::render_publish_step( 7, false ); ?>
 
 				<?php self::step_open( 8, __( 'Connect', 'fines-finest-booking' ), $state8 ); ?>
 				<p><?php esc_html_e( 'Google shows a warning that the app is not verified. Click Advanced, then continue. On the next screen, leave every checkbox for the calendar ticked.', 'fines-finest-booking' ); ?></p>

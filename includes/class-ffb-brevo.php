@@ -290,28 +290,94 @@ class FFBooking_Brevo {
 			return new WP_Error( 'ffbooking_brevo_off', __( 'No API key saved.', 'fines-finest-booking' ) );
 		}
 
+		$result = self::check_key( (string) ffbooking_get_setting( 'brevo_api_key' ) );
+		if ( is_wp_error( $result ) && 'ffbooking_brevo_ip' !== $result->get_error_code() && 'ffbooking_brevo_unreachable' !== $result->get_error_code() ) {
+			$data = $result->get_error_data();
+			$code = is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 0;
+			/* translators: %d: HTTP status code */
+			return new WP_Error( 'ffbooking_brevo_http_' . $code, sprintf( __( 'Brevo responded with status %d.', 'fines-finest-booking' ), $code ) );
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Prueft einen Schluessel bei Brevo, bevor er gespeichert wird (GET /v3/account).
+	 *
+	 * @param string $key API-Schluessel.
+	 * @return true|WP_Error Fehlercodes: ffbooking_brevo_ip (Brevo sperrt die IP der Website),
+	 *                       ffbooking_brevo_rejected (Schluessel falsch), ffbooking_brevo_unreachable, ffbooking_brevo_http.
+	 */
+	public static function check_key( $key ) {
 		$response = wp_remote_get(
 			'https://api.brevo.com/v3/account',
 			array(
 				'timeout' => 15,
 				'headers' => array(
-					'api-key' => ffbooking_get_setting( 'brevo_api_key' ),
+					'api-key' => (string) $key,
 					'accept'  => 'application/json',
 				),
 			)
 		);
 
 		if ( is_wp_error( $response ) ) {
-			return $response;
+			return new WP_Error(
+				'ffbooking_brevo_unreachable',
+				sprintf(
+					/* translators: %s: error message */
+					__( 'Brevo could not be reached: %s', 'fines-finest-booking' ),
+					$response->get_error_message()
+				)
+			);
 		}
 
-		$code = (int) wp_remote_retrieve_response_code( $response );
-		if ( $code >= 200 && $code < 300 ) {
+		$status = (int) wp_remote_retrieve_response_code( $response );
+		$body   = (string) wp_remote_retrieve_body( $response );
+		$art    = self::interpret_key_response( $status, $body );
+		$daten  = array( 'status' => $status );
+
+		if ( 'ok' === $art ) {
 			return true;
+		}
+		if ( 'ip' === $art ) {
+			return new WP_Error( 'ffbooking_brevo_ip', __( 'Brevo knows the key but blocks requests from this website, because the website\'s IP address is not on the list of authorised IP addresses in Brevo. In Brevo, open Security, Authorised IPs, and either add the IP address from the Brevo email or switch the IP blocking off. Then try again.', 'fines-finest-booking' ), $daten );
+		}
+		if ( 'rejected' === $art ) {
+			return new WP_Error( 'ffbooking_brevo_rejected', __( 'Brevo rejected the key. Check that you copied all of it and try again.', 'fines-finest-booking' ), $daten );
 		}
 
 		/* translators: %d: HTTP status code */
-		return new WP_Error( 'ffbooking_brevo_http_' . $code, sprintf( __( 'Brevo responded with status %d.', 'fines-finest-booking' ), $code ) );
+		return new WP_Error( 'ffbooking_brevo_http', sprintf( __( 'Brevo responded with status %d.', 'fines-finest-booking' ), $status ), $daten );
+	}
+
+	/**
+	 * Wertet die Antwort von GET /v3/account aus, ohne Netzzugriff.
+	 *
+	 * Sperrt Brevo unbekannte IP-Adressen (Einstellung "Autorisierte IPs"), kommt 401 mit einem Text,
+	 * der die IP-Adresse nennt. Ein falscher Schluessel kommt als 401 mit "Key not found".
+	 *
+	 * @param int    $status HTTP-Status.
+	 * @param string $body   Antworttext.
+	 * @return string ok, ip, rejected oder error.
+	 */
+	public static function interpret_key_response( $status, $body ) {
+		$status = (int) $status;
+		if ( $status >= 200 && $status < 300 ) {
+			return 'ok';
+		}
+
+		$data    = json_decode( (string) $body, true );
+		$message = is_array( $data ) && isset( $data['message'] ) && is_string( $data['message'] ) ? $data['message'] : (string) $body;
+		$klein   = strtolower( $message );
+
+		if ( in_array( $status, array( 401, 403 ), true ) && ( false !== strpos( $klein, 'ip address' ) || false !== strpos( $klein, 'authorised_ips' ) || false !== strpos( $klein, 'authorized_ips' ) || false !== strpos( $klein, 'unrecognised ip' ) || false !== strpos( $klein, 'unrecognized ip' ) ) ) {
+			return 'ip';
+		}
+		if ( 401 === $status || 403 === $status ) {
+			return 'rejected';
+		}
+
+		return 'error';
 	}
 
 	/**

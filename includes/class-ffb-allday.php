@@ -504,6 +504,48 @@ class FFBooking_Allday {
 	}
 
 	/**
+	 * Speichert Grundeinstellung und umgestellte Zeilen. Gemeinsam fuer den Reiter im Backend und die
+	 * Einladungsseite (Link 3). Als Entscheidung zaehlt nur, was auf der Seite umgeklickt wurde.
+	 *
+	 * @param bool  $serie  Wiederkehrende Eintraege verhindern Buchungen.
+	 * @param bool  $einmal Einmalige Eintraege verhindern Buchungen.
+	 * @param array $posted Gewaehlte Werte je Schluessel.
+	 * @param array $shown  Werte, die die Seite gezeigt hat.
+	 * @param array $reset  Arten, deren Einzelentscheidungen zurueckgesetzt werden.
+	 * @param bool  $invite Kommt von der Einladungsseite (schreibt die Grundeinstellung ueber FFBooking_Invites).
+	 */
+	public static function save_input( $serie, $einmal, $posted, $shown, $reset, $invite = false ) {
+		$werte = array(
+			'allday_recurring_block' => $serie ? 1 : 0,
+			'allday_single_block'    => $einmal ? 1 : 0,
+		);
+		if ( $invite ) {
+			FFBooking_Invites::write_settings( 'allday', $werte );
+		} else {
+			$settings = get_option( 'ffbooking_settings', array() );
+			$settings = is_array( $settings ) ? $settings : array();
+			$settings = array_merge( $settings, $werte );
+			unset( $settings['allday_smart'] );
+			update_option( 'ffbooking_settings', $settings, false );
+		}
+
+		$geaendert = self::changed_rows( is_array( $posted ) ? $posted : array(), is_array( $shown ) ? $shown : array() );
+		if ( $geaendert || $reset ) {
+			$rules    = self::rules();
+			$liste    = self::load_entries();
+			$choices  = self::reset_choices( self::choices(), $liste['entries'], (array) $reset );
+			$defaults = array();
+			foreach ( $liste['entries'] as $entry ) {
+				$defaults[ $entry['key'] ] = self::entry_default( $entry, $rules );
+			}
+			update_option( self::CHOICES_OPTION, self::merge_choices( $choices, $geaendert, $defaults ), false );
+		}
+
+		// Belegte Zeiten neu holen.
+		update_option( 'ffbooking_busy_cache_version', (int) get_option( 'ffbooking_busy_cache_version', 1 ) + 1, false );
+	}
+
+	/**
 	 * Alle ganztaegigen Eintraege ab heute aus den Kalendern, die das Plugin pruefen soll.
 	 *
 	 * @param bool $force Zwischenspeicher uebergehen.
