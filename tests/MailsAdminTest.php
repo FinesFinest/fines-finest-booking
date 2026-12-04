@@ -106,6 +106,32 @@ class MailsAdminTest extends TestCase {
 	}
 
 	/**
+	 * Pruefbericht Nr. 8: "Diese E-Mail verschicken" steht ausserhalb des Blocks, den die Karte bei
+	 * einer Brevo-Vorlage einklappt. Die Texte bleiben als Rueckfall-Texte erreichbar.
+	 */
+	public function test_verschicken_feld_bleibt_bei_brevo_sichtbar() {
+		$render = new ReflectionMethod( 'FFBooking_Mails_Admin', 'render_card' );
+		$render->setAccessible( true );
+
+		foreach ( array( array( 0, null ), array( 3, PlaceholdersTest::event() ) ) as $fall ) {
+			ob_start();
+			$render->invoke( null, 'reminder', $fall[0], $fall[1] );
+			$html = ob_get_clean();
+
+			$send     = strpos( $html, 'data-ffb-mail-send' );
+			$fallback = strpos( $html, '<details class="ffb-mail-fallback"' );
+			$this->assertNotFalse( $send );
+			$this->assertNotFalse( $fallback, 'Die Texte sitzen in einem aufklappbaren Block.' );
+			$this->assertLessThan( $fallback, $send, 'Der Haken steht vor dem Block, nicht darin.' );
+			$this->assertStringContainsString( 'Texts of the plugin email', $html );
+			$this->assertGreaterThan( $fallback, strpos( $html, 'data-ffb-mail-field="subject"' ), 'Betreff im Block.' );
+		}
+
+		$css = file_get_contents( ABSPATH . 'assets/ffb-admin.css' );
+		$this->assertDoesNotMatchRegularExpression( '/\.ffb-mail-card--brevo \.ffb-mail-plugin-fields\s*\{\s*display:\s*none/', $css, 'Nichts mehr ganz ausblenden.' );
+	}
+
+	/**
 	 * Kontrast nach WCAG.
 	 */
 	public function test_kontrast() {

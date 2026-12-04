@@ -349,7 +349,7 @@ class BrevoMailsTest extends TestCase {
 		$html = FFBooking_Brevo_Mails::selector_html( 'reminder', 3 );
 
 		$this->assertStringContainsString( 'name="ffb_brevo_mail[reminder]"', $html );
-		$this->assertStringContainsString( '<option value="inherit" data-ffb-brevo="1" selected>', $html, 'Global Brevo: die Karte blendet die Textfelder aus.' );
+		$this->assertStringContainsString( '<option value="inherit" data-ffb-brevo="1" selected>', $html, 'Global Brevo: die Karte klappt die Texte der Plugin-Mail ein.' );
 		$this->assertStringContainsString( '<option value="0">Plugin email</option>', $html );
 		$this->assertStringContainsString( '<option value="8" data-ffb-brevo="1">', $html );
 	}

@@ -1110,7 +1110,7 @@ class FFBooking_Brevo_Mails {
 		$problem       = '';
 
 		$options = array();
-		// Werte, bei denen Brevo verschickt: Die Karte blendet dann die Textfelder der Plugin-Mail aus.
+		// Werte, bei denen Brevo verschickt: Die Karte klappt dann die Texte der Plugin-Mail ein (Rueckfall).
 		$brevo   = array();
 		if ( $event_type_id > 0 ) {
 			$global = self::choice( $key, 0 );
@@ -1347,7 +1347,16 @@ class FFBooking_Brevo_Mails {
 	function mark(sel) {
 		var card = sel.closest('.ffb-mail-card');
 		var opt = sel.options[sel.selectedIndex];
-		if (card) { card.classList.toggle('ffb-mail-card--brevo', !!(opt && opt.getAttribute('data-ffb-brevo'))); }
+		if (!card) { return; }
+		var brevo = !!(opt && opt.getAttribute('data-ffb-brevo'));
+		var was = card.classList.contains('ffb-mail-card--brevo');
+		var first = !card.hasAttribute('data-ffb-brevo-marked');
+		card.classList.toggle('ffb-mail-card--brevo', brevo);
+		card.setAttribute('data-ffb-brevo-marked', '1');
+		// Texte der Plugin-Mail: bei Brevo eingeklappt (Rueckfall), sonst offen. Nur beim Wechsel, damit ein
+		// von Hand geoeffneter Block nach "Neu laden" offen bleibt.
+		var texts = card.querySelector('.ffb-mail-fallback');
+		if (texts && (first || brevo !== was)) { texts.open = !brevo; }
 	}
 	function markAll() { document.querySelectorAll('[data-ffb-brevo-select]').forEach(mark); }
 	if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', markAll); } else { markAll(); }

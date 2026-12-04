@@ -481,7 +481,15 @@
 .ffb-admin .ffb-mail-card__state--off { background: #fcf0f1; color: #8a2424; }
 
 .ffb-admin .ffb-mail-card__body { padding: 4px 16px 16px; border-top: 1px solid #f0f0f1; }
-.ffb-admin .ffb-mail-card--brevo .ffb-mail-plugin-fields { display: none; }
+/* Die Texte der Plugin-Mail: offen, solange das Plugin verschickt. Bei einer Brevo-Vorlage eingeklappt, als Rueckfall. */
+.ffb-admin .ffb-mail-fallback > summary { display: none; }
+.ffb-admin .ffb-mail-card--brevo .ffb-mail-fallback > summary {
+	display: list-item;
+	margin: 12px 0 4px;
+	font-weight: 600;
+	cursor: pointer;
+}
+.ffb-admin .ffb-mail-card--brevo .ffb-mail-fallback > summary:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
 
 .ffb-admin .ffb-mail-card__grid {
 	display: grid;

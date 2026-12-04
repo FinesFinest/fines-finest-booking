@@ -276,7 +276,7 @@ class FFBooking_Mails_Admin {
 				<?php
 				/**
 				 * In jeder Karte nach der Wahl des Wegs. Paket 3 zeigt hier die Brevo-Auswahl.
-				 * Die Felder der Plugin-Mail stehen danach in .ffb-mail-plugin-fields.
+				 * Danach kommt "Diese E-Mail verschicken", dann die Texte der Plugin-Mail in .ffb-mail-fallback.
 				 *
 				 * @param string $key           Mail-Schluessel.
 				 * @param int    $event_type_id Termintyp-ID, 0 global oder ein neuer Termintyp.
@@ -284,11 +284,17 @@ class FFBooking_Mails_Admin {
 				 */
 				do_action( 'ffbooking_mail_card_after_mode', $key, (int) $event_id, $is_event );
 				?>
+				<?php
+				// Ausserhalb des Blocks mit den Texten: Der Haken gilt auch, wenn Brevo verschickt.
+				if ( FFBooking_Mail_Texts::is_switchable( $key ) ) {
+					self::render_send_field( $key, $prefix, $own, $is_event, $id_base );
+				}
+				?>
 				<div class="ffb-mail-card__grid">
 					<div class="ffb-mail-plugin-fields">
-						<?php if ( FFBooking_Mail_Texts::is_switchable( $key ) ) : ?>
-							<?php self::render_send_field( $key, $prefix, $own, $is_event, $id_base ); ?>
-						<?php endif; ?>
+						<?php // Offen, solange das Plugin verschickt. Bei einer Brevo-Vorlage klappt das Skript von Paket 3 den Block zu. ?>
+						<details class="ffb-mail-fallback" open>
+						<summary><?php esc_html_e( 'Texts of the plugin email. It goes out if Brevo fails.', 'fines-finest-booking' ); ?></summary>
 
 						<?php foreach ( array( 'subject', 'heading' ) as $field ) : ?>
 							<p class="ffb-mail-field">
@@ -322,6 +328,7 @@ class FFBooking_Mails_Admin {
 							<button type="button" class="button-link button-link-delete" data-ffb-mail-reset><?php esc_html_e( 'Reset to standard', 'fines-finest-booking' ); ?></button>
 							<span class="ffb-mail-status" data-ffb-mail-status role="status"></span>
 						</p>
+						</details>
 					</div>
 					<div class="ffb-mail-preview">
 						<p class="ffb-mail-preview__subject" data-ffb-mail-subject></p>
