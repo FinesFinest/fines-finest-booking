@@ -1,6 +1,6 @@
 # Plan: Buchungs-E-Mails bearbeiten, Brevo-Vorlagen und Bedienung
 
-Stand: 04.12.2026 · Status: Plan, nichts gebaut, Gegenprüfung eingearbeitet, drei der vier neuen Fragen entschieden, offen nur der Google-Kalender-Knopf (siehe „Offene Fragen“), danach Fines Freigabe (BP-56) · Basis: Branch `claude/eager-goldberg-d0907f` bis Commit f9f0da7 (1.9.0 mit geheimen Feldern und Einrichtung per Link) · Geschrieben auf Branch `claude/plan-mails-ux-190-d86f23`
+Stand: 04.12.2026 · Status: Plan, nichts gebaut, Gegenprüfung eingearbeitet, alle Fragen entschieden, wartet auf Fines Freigabe (BP-56) · Basis: Branch `claude/eager-goldberg-d0907f` bis Commit f9f0da7 (1.9.0 mit geheimen Feldern und Einrichtung per Link) · Geschrieben auf Branch `claude/plan-mails-ux-190-d86f23`
 
 ## Fines Entscheidungen vom 04.12.2026
 
@@ -31,6 +31,7 @@ Fünfte Runde (Fine, 04.12.2026):
 - Brevo-Vorlagen nur für die Mails an die Endkund*in. Die drei Mails an die Betreiber*in bleiben Plugin-Mails mit bearbeitbaren Texten.
 - Link zur Google-Bewertung: https://share.google/FSGKjoGcEkldpiQUQ (im Klicktest prüfen, ob er direkt zum Bewertungsfenster führt).
 - Das Feedback-Formular baut Fine (BP-57).
+- Kein Knopf „In Google Kalender eintragen“. In der Bestätigung stehen der Outlook-Link und die Kalenderdatei.
 
 ## Wer bekommt wann welche E-Mail
 
@@ -86,7 +87,7 @@ Sicherheit: Texte gehen beim Speichern durch `wp_kses()` mit einer eigenen, noch
 | `{alter_termin}` | Datum und Uhrzeit vor dem Verschieben | nur Verschoben | `params.ALTER_TERMIN` |
 | `{email}`, `{telefon}`, `{quelle}`, `{antworten}` | Angaben der Buchung | nur Mails an die Betreiber*in | `params.EMAIL` usw. |
 | Kalenderdatei | `.ics` | Anhang wie heute | Anhang `attachment` mit `content` (base64) und `name` |
-| Kalender-Knopf | Link zu Outlook (Google entfällt, siehe Offene Fragen) | im festen Teil | `params.OUTLOOK_LINK` |
+| Kalender-Knopf | Link zu Outlook (kein Google-Knopf, Fines Entscheidung) | im festen Teil | `params.OUTLOOK_LINK` |
 
 Unbekannte Platzhalter bleiben stehen und die Vorschau markiert sie rot, damit Tippfehler auffallen. `{antworten}` enthält Text der Endkund*in und geht deshalb nur an die Betreiber*in.
 
@@ -162,7 +163,7 @@ Hinweis im Reiter, ehrlich formuliert: Bei Brevo zählt Brevo Öffnungen und Kli
 
 ### Kalender-Knöpfe in der Bestätigung
 
-Unter dem Termin-Block ein Textlink „In Outlook eintragen“ (`outlook.live.com/calendar/0/deeplink/compose` mit Titel, Zeit, Ort, Beschreibung). Vorschlag aus der Gegenprüfung: kein Google-Knopf. Die Endkund*in steht schon als Gast im Google-Termin (`attendees` in `class-ffb-google.php`), Google trägt den Termin bei vielen Gmail-Nutzer*innen selbst ein. Ein Knopf würde einen zweiten Eintrag erzeugen, der beim Verschieben und Absagen stehen bleibt. Entscheidung bei Fine (Offene Fragen). Die Kalenderdatei bleibt im Anhang. Keine Daten gehen an Google oder Microsoft, bevor die Endkund*in klickt. In der readme bei „External services“ ergänzen.
+Unter dem Termin-Block ein Textlink „In Outlook eintragen“ (`outlook.live.com/calendar/0/deeplink/compose` mit Titel, Zeit, Ort, Beschreibung). Kein Google-Knopf (Vorschlag der Gegenprüfung, Fine hat zugestimmt). Die Endkund*in steht schon als Gast im Google-Termin (`attendees` in `class-ffb-google.php`), Google trägt den Termin bei vielen Gmail-Nutzer*innen selbst ein. Ein Knopf würde einen zweiten Eintrag erzeugen, der beim Verschieben und Absagen stehen bleibt. Die Kalenderdatei bleibt im Anhang. Keine Daten gehen an Google oder Microsoft, bevor die Endkund*in klickt. In der readme bei „External services“ ergänzen.
 
 ### Termin verschieben
 
@@ -264,7 +265,7 @@ Endkund*in (bucht und bekommt Mails):
 ## Regeln von wordpress.org und Datenschutz
 
 - Brevo bleibt freiwillig. Ohne Schlüssel funktioniert alles mit Plugin-Mails, die Auswahl „Brevo-Vorlage“ ist dann nicht sichtbar. Kein Hinweis, der Brevo nahelegt, kein Partnerlink.
-- readme, Abschnitt „External services“: Brevo um den Versand über Vorlagen ergänzen (welche Daten: Name, E-Mail, Termin, Meet-Link, Absage-Link, Kalenderdatei, bei Mails an die Betreiber*in auch Telefon, Quelle und Antworten; wann: nur bei gewählter Brevo-Vorlage; die Erinnerung liegt bis zum Versand eingeplant bei Brevo; neu an den Kontakt: Termin-Datum und Status). Google Kalender und Outlook als Ziel der Kalender-Knöpfe nennen (nur Link, nichts wird vorab gesendet).
+- readme, Abschnitt „External services“: Brevo um den Versand über Vorlagen ergänzen (welche Daten: Name, E-Mail, Termin, Meet-Link, Absage-Link, Kalenderdatei, bei Mails an die Betreiber*in auch Telefon, Quelle und Antworten; wann: nur bei gewählter Brevo-Vorlage; die Erinnerung liegt bis zum Versand eingeplant bei Brevo; neu an den Kontakt: Termin-Datum und Status). Outlook als Ziel des Kalender-Links nennen (nur Link, nichts wird vorab gesendet).
 - Datenschutz-Leitfaden im Plugin (Einstellungen, Datenschutz): Satz zum Versand über Brevo und zum Tracking dort ergänzen.
 - readme: neuer Abschnitt `== Disclaimer ==` (siehe Haftung). Der Reiter „Über & Feedback“ braucht keinen Eintrag bei „External services“, weil er nur verlinkt.
 - Fines eigene Datenschutzerklärung nennt Brevo-Mails schon. Nach dem Update prüfen, ob der Satz zum Verschieben passt (BP-Folgeaufgabe, kein Bau).
@@ -317,11 +318,7 @@ Gebaut wird auf dem Branch von 1.9.0, sobald der Unterchat einladungslinks-190 d
 
 ## Offene Fragen
 
-Aus der Gegenprüfung kamen vier Fragen. Entschieden (fünfte Runde): alles in 1.9.0, Absage per Link für die Betreiber*in, Brevo-Vorlagen nur für Mails an die Endkund*in. Offen:
-
-- Knopf „In Google Kalender eintragen“: Es gibt ihn heute nicht. Der erste Plan sah ihn neu in der Bestätigungsmail vor, als Textlink unter dem Kasten mit Datum, Uhrzeit und Ort, neben „In Outlook eintragen“. Vorschlag: weglassen, weil die Endkund*in den Termin über die Einladung im Google-Termin schon hat und ein zweiter Eintrag beim Verschieben und Absagen stehen bliebe. Outlook-Link und Kalenderdatei bleiben.
-
-Von Fine noch: Adresse des Feedback-Formulars (BP-57).
+Keine. Alle Fragen aus fünf Runden sind entschieden. Offen sind nur Fines Freigabe des Plans (BP-56) und die Adresse des Feedback-Formulars (BP-57, wird erst beim Bau des Reiters gebraucht).
 
 ## Quellen (Brevo, gelesen am 04.12.2026)
 
