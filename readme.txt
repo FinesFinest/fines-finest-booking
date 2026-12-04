@@ -13,7 +13,7 @@ Appointment booking in your own design: Google Calendar sync, Google Meet, confi
 
 == Description ==
 
-A lean booking plugin for solo professionals. Any number of appointment types, two-way sync with Google Calendar, an automatically created Google Meet link, confirmation and reminder emails with a calendar file attached, a cancellation link for the client, and optional hand-over of contacts to Brevo.
+A lean booking plugin for solo professionals. Any number of appointment types, two-way sync with Google Calendar, an automatically created Google Meet link, emails you can edit with a calendar file attached, links for the client to cancel or reschedule. Contacts can go to Brevo if you want that.
 
 All booking data lives in your own WordPress database. No third-party widget in the frontend, no consent banner needed, no iframe.
 
@@ -23,9 +23,14 @@ All booking data lives in your own WordPress database. No third-party widget in 
 * Buffer before and after the appointment, optionally entered in Google Calendar as blocked time; minimum notice, booking horizon, daily limit
 * Availability is checked against any number of Google calendars
 * Google Meet, phone or on site as the meeting place
-* Confirmation and reminder emails in your own corporate design, ICS file attached
-* Cancellation link in every email, the slot is released at once
-* Brevo: every booking becomes a contact in a list of your choice
+* Seven emails in your own corporate design, four to the client and three to you. You edit subject, heading and texts, with placeholders, a live preview and a test email
+* Texts for all appointment types or for a single one. Each appointment type can have its own email language
+* Reminder time per appointment type, from 5 minutes to 30 days before the appointment
+* Cancellation link in every email to the client, the slot is released at once
+* Reschedule link: the client picks a new time without cancelling and booking again. You can allow a switch to another appointment type
+* You can cancel from the backend or from the link in the new booking email, with a message to the client
+* Calendar file in the confirmation and a link "Add to Outlook calendar"
+* Brevo: every booking becomes a contact in a list of your choice. If you like, the emails to the client go out as your own Brevo templates
 * GDPR: consent with timestamp, automatic deletion period, integration with the WordPress privacy tools
 * Guided Google setup: a step-by-step assistant, checks for your entries before anyone signs in, and plain-language messages when Google refuses something
 
@@ -39,11 +44,17 @@ All booking data lives in your own WordPress database. No third-party widget in 
 
 = External services =
 
-The plugin can talk to two external services and can show a link to a third. Nothing is sent until you connect them in the settings.
+The plugin can talk to two external services and can show a link to a third. Nothing is sent until you connect them in the settings. The tab "About & feedback" in the settings contains plain links to wordpress.org, Google, PayPal and fines-finest.com. They send nothing until you click them.
 
 * **Google Calendar API** (Google LLC): reads busy times from the calendars you select, creates and deletes calendar events for bookings and creates Google Meet links. Sent per booking: date and time, the client's name and email address, the appointment type and the answers to extra questions as the event description. When you click "Check with Google" or "Check connection" in the setup assistant, or "Check and save" on the setup page of "Setup by link", the plugin also sends your own client ID and client secret to Google's sign-in service (oauth2.googleapis.com, accounts.google.com) to see whether Google accepts them. Nobody is signed in and no booking data is sent. While Google Calendar is connected, the plugin asks Google once an hour for the list of your calendars, so that it notices an ended connection even when nobody visits the booking page. No booking data is sent with it. [Terms](https://developers.google.com/terms), [Privacy](https://policies.google.com/privacy).
-* **Brevo API** (Brevo SAS): used only if you enter an API key. After each booking the client's name, email address and, if given, phone number are added to the list you select. When a key is checked, in the Brevo tab or on the setup page of "Setup by link", the plugin asks Brevo for the account details (api.brevo.com/v3/account) to see whether the key works. No booking data is sent with it. If you choose a Brevo template for an email, the plugin sends that email through Brevo (api.brevo.com/v3/smtp/email) instead of sending it itself. This happens only for emails where you chose a template. Sent per email: the client's name and email address, the appointment (date, time, meeting link, cancellation link, calendar file) and, for emails to you as the operator, also phone number, booking source and the answers to the extra questions. A reminder that uses a template is scheduled at Brevo ahead of time and waits there until it is sent; the plugin asks Brevo to delete it when the booking is cancelled or moved. The contact in Brevo also gets the attributes FFB_TERMIN_DATUM (day of the next appointment) and FFB_STATUS (booked, cancelled or moved), so that you can build your own Brevo automations. Brevo's own click and open tracking applies to these emails, you can switch it off in your Brevo account. [Terms](https://www.brevo.com/legal/termsofuse/), [Privacy](https://www.brevo.com/legal/privacypolicy/).
-* **Outlook calendar link** (Microsoft): the email can contain a link "Add to Outlook calendar" that opens Outlook on the web with the appointment prefilled. It is only a link. Nothing is sent to Microsoft until the client clicks it. [Terms](https://www.microsoft.com/servicesagreement), [Privacy](https://privacy.microsoft.com/privacystatement).
+* **Brevo API** (Brevo SAS, api.brevo.com): used only if you enter an API key. [Terms](https://www.brevo.com/legal/termsofuse/), [Privacy](https://www.brevo.com/legal/privacypolicy/). What the plugin sends and when:
+    * Checking the key, in the Brevo tab or on the setup page of "Setup by link": the plugin asks Brevo for the account details, the contact lists and the contact fields. "Test connection" creates the missing contact fields FFB_TERMINTYP, FFB_TERMIN_AM, FFB_QUELLE, FFB_TERMIN_DATUM and FFB_STATUS. No booking data is sent with it.
+    * After each booking: the client's name, email address and, if given, phone number go to the list you select. The contact also gets the appointment type, the day of the appointment, the booking source, the day of the next open appointment (FFB_TERMIN_DATUM) and the status booked, cancelled or moved (FFB_STATUS). After a cancellation or a reschedule the plugin updates these fields.
+    * Brevo templates, only if you choose one for an email in the Emails tab: the plugin loads the list of your templates and checks the chosen one. "Create starter template in Brevo" creates a template in your account. The four emails to the client can use a template: confirmation, reminder, rescheduled and cancellation. The emails to you are always sent by the plugin itself, so phone number, booking source and the answers to the extra questions are never part of a template email.
+    * Sent per template email: the client's name and email address, appointment type, date, time, duration, meeting place, video call link, cancellation link, reschedule link, the link for the Outlook calendar, the address of the booking page, the name of your website and the calendar file. The rescheduled email also contains the previous appointment. The cancellation email also contains the message you wrote when you cancelled.
+    * A reminder that uses a template is handed to Brevo up to 72 hours ahead and waits there until it is sent. The plugin asks Brevo to delete it when the booking is cancelled, moved or erased with the WordPress privacy tools. The same happens when you switch the reminder off.
+    * Brevo counts opens and clicks in these emails. According to Brevo, only the Enterprise plan can switch this off. The plugin cannot change it.
+* **Outlook calendar link** (Microsoft): the confirmation and the rescheduled email can contain a link "Add to Outlook calendar" that opens Outlook on the web with the appointment prefilled. It is only a link. Nothing is sent to Microsoft until the client clicks it. [Terms](https://www.microsoft.com/servicesagreement), [Privacy](https://privacy.microsoft.com/privacystatement).
 
 == Disclaimer ==
 
@@ -74,7 +85,15 @@ In two tables of your own WordPress database. Nothing is stored with the plugin 
 
 = What happens when a client cancels? =
 
-The booking is marked as cancelled, the slot is free again, the Google Calendar event is deleted and a cancellation email goes out.
+The booking is marked as cancelled, the slot is free again, the Google Calendar event is deleted and a cancellation email goes out. You can cancel as well, from the bookings list or from the link in the new booking email. A message for the client is optional.
+
+= Can a client move an appointment? =
+
+Yes. The emails contain a link "Reschedule". The client sees the booked appointment and picks a new time. The Google Calendar event moves along and keeps its Meet link, the reminder is planned again and both of you get an email. Rescheduling works until the minimum notice of the appointment type. You can switch it off per appointment type and decide whether clients may switch to this appointment type.
+
+= Can I write the emails myself? =
+
+Yes, in the settings under Emails. Each email has a subject, a heading and a text above and below the appointment details. Placeholders such as {vorname} or {datum} insert the booking data. Logo, appointment details, the cancel and reschedule links and the footer are always added by the plugin, so no email goes out without a cancel link. With a Brevo API key you can use your own Brevo template for the emails to the client instead. If Brevo fails, the plugin email goes out.
 
 = The test email landed in my spam folder. What can I do? =
 
@@ -109,6 +128,23 @@ The plugin re-encrypts the stored values on the next page load. Keep the key: if
 == Changelog ==
 
 = 1.9.0 =
+* New: the Emails tab in the settings has an editor for seven emails: confirmation, reminder, rescheduled and cancellation to the client, new booking, rescheduled and cancellation to you. Each has a subject, a heading and a text above and below the appointment details, with placeholders, a live preview, a test email to yourself and "Reset to standard".
+* Texts apply to all appointment types or to a single one. Each appointment type can have its own language for the emails to the client.
+* New look options for the emails: font, round or square corners and your own footer. The emails are easier to read on phones and keep their colours in dark mode.
+* New: the reminder and the three emails to you can be switched off, for all appointment types or for one.
+* New: reminder time per appointment type in hours and minutes, from 5 minutes to 30 days. The reminder task now runs every 15 minutes instead of once an hour.
+* New: clients can reschedule. The emails contain a link "Reschedule", the page shows only first name, appointment type, date and time. The Google Calendar event moves to the new time and keeps its Meet link. Per appointment type you decide whether rescheduling is allowed and whether clients may switch to this type. After the update rescheduling is on for all appointment types.
+* New email "Rescheduled" to the client and to you, with the previous appointment and an updated calendar file.
+* New: cancel with a message. In the bookings list and from the link "Cancel appointment" in the new booking email you can write a message that appears in the cancellation email. You get no cancellation email for your own cancellations.
+* New: Brevo templates. For each of the four emails to the client you can choose a template from your Brevo account, for all appointment types or for one. The plugin can create a starter template. If Brevo does not accept an email, the plugin email goes out. A template for confirmation, reminder and rescheduled must contain the cancellation link, otherwise it is not saved.
+* With a Brevo template the reminder is handed to Brevo up to 72 hours ahead, so it is sent on time even when nobody visits the website. It is deleted at Brevo when the booking is cancelled, moved or erased. The same happens when you switch the reminder off.
+* Brevo contacts get two more fields for your own automations: FFB_TERMIN_DATUM (day of the next appointment) and FFB_STATUS (booked, cancelled or moved).
+* New: "Add to Outlook calendar" in the confirmation and in the rescheduled email.
+* New setting "Technical notices to": the address for messages about problems, for example when Brevo rejects a template.
+* New tab "About & feedback" with links for ratings and the support forum. Nothing is shown outside this tab.
+* The WordPress privacy tools now also delete a reminder that waits at Brevo.
+* The database gets new columns for all this. If the update of the tables fails, a notice in the backend names the missing columns and the plugin tries again on the next page load.
+* Uninstalling with "delete everything" also removes the settings of the Brevo templates.
 * New: Setup by link. A web designer can send the customer up to three links instead of asking for credentials: link 1 connects Google Calendar, link 2 enters the Brevo API key, link 3 lets the customer decide which all-day entries prevent bookings. For each task you choose "I do it myself" or "Send by link". Mixing is fine. The setup status at the top of the settings shows the chosen way and the state of each link.
 * Each link has its own "Addition to the instructions" for a personal note. The built-in instructions are always included. "View the instructions behind the link" shows the setup page as a preview with fields switched off.
 * The customer opens the link without a WordPress account. The page guides through the steps, checks every entry with Google or Brevo straight away and shows every error in plain words. The Google project stays in the customer's own Google account.
@@ -260,3 +296,8 @@ The plugin re-encrypts the stored values on the next page load. Keep the key: if
 * The stored default consent text without umlauts is replaced once by the new version. Custom wording stays untouched.
 
 Older versions are listed in changelog.txt in the plugin folder.
+
+== Upgrade Notice ==
+
+= 1.9.0 =
+Rescheduling is on for all appointment types after the update. Switch it off per appointment type if you do not want it. Credentials are stored encrypted from now on: going back to 1.8.1 means entering them again.
