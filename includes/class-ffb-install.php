@@ -145,6 +145,24 @@ class FFBooking_Install {
 			return false;
 		}
 
+		// dbDelta kann teilweise scheitern: Tabelle da, neue Spalten nicht. Ohne die Spalten scheitern
+		// jede Buchung und der Cron, darum die Schemaversion erst speichern, wenn sie da sind.
+		$missing = self::missing_columns();
+		if ( $missing ) {
+			self::remember_error(
+				self::INSTALL_ERROR_OPTION,
+				new WP_Error(
+					'columns_missing',
+					'',
+					array(
+						'missing' => $missing,
+						'error'   => '',
+					)
+				)
+			);
+			return false;
+		}
+
 		// Ab Schema 6: Erinnerung mit Zeitpunkt und Zustand statt reminder_sent. Erst umstellen, dann die
 		// Schemaversion speichern. Scheitert es, versucht es der naechste Aufruf erneut.
 		if ( $installed > 0 && $installed < 6 ) {
@@ -222,9 +240,10 @@ class FFBooking_Install {
 		);
 		// phpcs:enable
 
-		if ( null === $rows && '' !== (string) $wpdb->last_error ) {
+		// Bei einem SQL-Fehler gibt wpdb hier ein leeres Feld zurueck, nie null. Die Meldung zaehlt.
+		if ( '' !== (string) $wpdb->last_error ) {
 			return new WP_Error(
-				'tables_missing',
+				'columns_missing',
 				'',
 				array(
 					'missing' => array( $books ),
@@ -414,6 +433,37 @@ class FFBooking_Install {
 	}
 
 	/**
+	 * Spalten, die Schema 6 (Version 1.9.0) braucht und die nach dem Update fehlen.
+	 *
+	 * @return string[] Eintraege der Form tabelle.spalte, leer, wenn alles da ist.
+	 */
+	public static function missing_columns() {
+		global $wpdb;
+
+		$needed = array(
+			self::table_event_types() => array( 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to' ),
+			self::table_bookings()    => array( 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token' ),
+		);
+		$suppress = method_exists( $wpdb, 'suppress_errors' ) ? $wpdb->suppress_errors() : null;
+		$have     = array(
+			self::table_event_types() => (array) $wpdb->get_col( "SHOW COLUMNS FROM {$wpdb->prefix}ffbooking_event_types", 0 ), // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle, nur beim Update.
+			self::table_bookings()    => (array) $wpdb->get_col( "SHOW COLUMNS FROM {$wpdb->prefix}ffbooking_bookings", 0 ), // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle, nur beim Update.
+		);
+		if ( null !== $suppress ) {
+			$wpdb->suppress_errors( $suppress );
+		}
+
+		$missing = array();
+		foreach ( $needed as $table => $columns ) {
+			foreach ( array_diff( $columns, $have[ $table ] ) as $column ) {
+				$missing[] = $table . '.' . $column;
+			}
+		}
+
+		return $missing;
+	}
+
+	/**
 	 * Merkt sich, woran Umstellung oder Anlegen gescheitert ist, fuer den Hinweis im Backend.
 	 *
 	 * @param string   $option Name der Option.
@@ -484,14 +534,15 @@ class FFBooking_Install {
 				$install_error['data']
 			);
 			$missing = implode( ', ', array_map( 'strval', (array) $data['missing'] ) );
-			echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Fines Finest Booking: the database tables could not be created.', 'fines-finest-booking' ) . '</strong><br>';
-			/* translators: %s: comma-separated table names */
+			$columns = 'columns_missing' === $install_error['code'];
+			echo '<div class="notice notice-error"><p><strong>' . ( $columns ? esc_html__( 'Fines Finest Booking: the database tables could not be updated for this version.', 'fines-finest-booking' ) : esc_html__( 'Fines Finest Booking: the database tables could not be created.', 'fines-finest-booking' ) ) . '</strong><br>';
+			/* translators: %s: comma-separated names of tables or columns */
 			echo esc_html( sprintf( __( 'Missing: %s.', 'fines-finest-booking' ), $missing ) );
 			if ( '' !== (string) $data['error'] ) {
 				/* translators: %s: error message of the database */
 				echo ' ' . esc_html( sprintf( __( 'The database says: %s', 'fines-finest-booking' ), (string) $data['error'] ) );
 			}
-			echo '</p><p>' . esc_html__( 'The plugin tries again on every page load. Until it succeeds, bookings are not available. Please check that the database user of this website may create tables, or ask your host.', 'fines-finest-booking' ) . '</p></div>';
+			echo '</p><p>' . ( $columns ? esc_html__( 'Nothing was deleted. The plugin tries again on every page load. Until it succeeds, bookings are not available. Please check that the database user of this website may change tables, or ask your host.', 'fines-finest-booking' ) : esc_html__( 'The plugin tries again on every page load. Until it succeeds, bookings are not available. Please check that the database user of this website may create tables, or ask your host.', 'fines-finest-booking' ) ) . '</p></div>';
 		}
 
 		if ( get_option( self::REDIRECT_NOTICE_OPTION ) ) {

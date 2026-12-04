@@ -8,7 +8,7 @@
 /**
  * Schlichter Ersatz fuer wpdb.
  *
- * results: Antworten fuer get_results() der Reihe nach (Feld je Aufruf).
+ * results: Antworten fuer get_results() der Reihe nach (Feld je Aufruf), cols genauso fuer get_col().
  * row: Antwort fuer get_row(). update_result: Rueckgabe von update(), Zahl oder Callable.
  * updates: alle update()-Aufrufe mit Tabelle, Feldern und Bedingung.
  */
@@ -25,6 +25,7 @@ class FFBooking_Fake_Wpdb {
 	public $updates       = array();
 	public $queries       = array();
 	public $deletes       = array();
+	public $cols          = array();
 
 	public function prepare( $query, ...$args ) {
 		if ( 1 === count( $args ) && is_array( $args[0] ) ) {
@@ -42,6 +43,15 @@ class FFBooking_Fake_Wpdb {
 		}
 
 		return array_shift( $this->results );
+	}
+
+	public function get_col( $query, $x = 0 ) {
+		$this->queries[] = $query;
+		if ( ! $this->cols ) {
+			return array();
+		}
+
+		return array_shift( $this->cols );
 	}
 
 	public function get_row( $query, $output = null ) {

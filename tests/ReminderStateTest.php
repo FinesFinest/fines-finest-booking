@@ -95,17 +95,51 @@ class ReminderStateTest extends TestCase {
 	}
 
 	/**
-	 * Scheitert ein Schreibzugriff, meldet die Umstellung einen Fehler. Die Schemaversion bleibt dann alt.
+	 * Pruefbericht Nr. 5: Fehlen die neuen Spalten, scheitert schon das Lesen. wpdb gibt dann ein
+	 * leeres Feld zurueck, nie null, und die Meldung steht in last_error. Das ist ein Fehler,
+	 * die Schemaversion bleibt alt.
 	 */
-	public function test_umstellung_meldet_fehler() {
-		$this->db->results       = array( array( array( 'id' => '1', 'start_utc' => '2026-03-03 09:00:00', 'reminder_sent' => '0', 'reminder_minutes' => '1440' ) ) );
-		$this->db->update_result = false;
-		$this->db->last_error    = 'Unknown column reminder_state';
+	public function test_umstellung_meldet_fehlende_spalte_beim_lesen() {
+		$this->db->results    = array();
+		$this->db->last_error = "Unknown column 'b.reminder_state' in 'where clause'";
 
 		$result = FFBooking_Install::migrate_reminders();
 
 		$this->assertInstanceOf( 'WP_Error', $result );
-		$this->assertSame( 'Unknown column reminder_state', $result->get_error_data()['error'] );
+		$this->assertSame( "Unknown column 'b.reminder_state' in 'where clause'", $result->get_error_data()['error'] );
+		$this->assertSame( array(), $this->db->updates );
+	}
+
+	/**
+	 * Pruefbericht Nr. 5: Vor dem Speichern der Schemaversion muessen die Spalten von Schema 6 da sein.
+	 * dbDelta kann teilweise scheitern: Tabelle da, neue Spalten nicht.
+	 */
+	public function test_fehlende_spalten_werden_erkannt() {
+		$types = array( 'id', 'slug', 'title', 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to' );
+		$books = array( 'id', 'start_utc', 'reminder_sent', 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token' );
+
+		$this->db->cols = array( $types, $books );
+		$this->assertSame( array(), FFBooking_Install::missing_columns() );
+		$this->assertStringContainsString( 'SHOW COLUMNS FROM wp_ffbooking_event_types', $this->db->queries[0] );
+		$this->assertStringContainsString( 'SHOW COLUMNS FROM wp_ffbooking_bookings', $this->db->queries[1] );
+
+		$this->db->cols = array( $types, array( 'id', 'start_utc', 'reminder_sent' ) );
+		$missing        = FFBooking_Install::missing_columns();
+		$this->assertContains( 'wp_ffbooking_bookings.reminder_state', $missing );
+		$this->assertContains( 'wp_ffbooking_bookings.operator_token', $missing );
+		$this->assertCount( 9, $missing );
+
+		$this->db->cols = array( array( 'id', 'slug', 'title' ), $books );
+		$this->assertSame(
+			array(
+				'wp_ffbooking_event_types.mail_texts',
+				'wp_ffbooking_event_types.mail_language',
+				'wp_ffbooking_event_types.reminder_minutes',
+				'wp_ffbooking_event_types.allow_reschedule',
+				'wp_ffbooking_event_types.allow_switch_to',
+			),
+			FFBooking_Install::missing_columns()
+		);
 	}
 
 	/**
