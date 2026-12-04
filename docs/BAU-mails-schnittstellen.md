@@ -155,3 +155,15 @@ Paket 4:
 - Vor den Mails `bump_ics_sequence()`, dann `send_rescheduled()` oder `send_cancellation( $booking, array( 'by' => …, 'message' => … ) )`.
 - Buchungen vor 1.9.0 haben keinen `operator_token`, ihre Mail an die Betreiber*in zeigt keinen Absage-Link.
 - Export und Löschen von `cancel_message` und `rescheduled_from` im Datenschutz-Werkzeug macht Paket 5.
+
+## Ergänzungen aus Paket 3 (Brevo-Vorlagen)
+
+Neue Klasse `FFBooking_Brevo_Mails` (`includes/class-ffb-brevo-mails.php`), gestartet in `ffbooking_init()` nach `FFBooking_Privacy::init()`.
+
+- Speicher: Option `ffbooking_brevo_templates` mit `global => [ Mail => ID ]` und `events => [ Termintyp-ID => [ Mail => ID ] ]`. Beim Termintyp heißt ein fehlender Eintrag „wie global“, `0` heißt Plugin-Mail. Weitere Optionen: `ffbooking_brevo_mail_status` (letzter Fehler, gelber Hinweis), `ffbooking_brevo_pending_deletes` (Löschen bei Brevo wiederholen). Transients: `ffbooking_brevo_pause`, `ffbooking_brevo_retry_deletes`, `ffbooking_brevo_tpl_*`.
+- `template_for( $key, $event )`: wirksame Vorlage, 0 heißt Plugin-Mail. `choice()`, `save_choice( $key, $event_type_id, $id | 'inherit' )` mit Prüfung auf `params.ABSAGE_LINK`.
+- `selector_html( $key, $event_type_id )`: die Auswahl samt Knöpfen „Neu laden“ und „Startvorlage in Brevo anlegen“. Sie hängt an `ffbooking_mail_card_after_mode` und speichert selbst per AJAX (`wp_ajax_ffbooking_brevo_template`), nicht über das Formular der Karte. Die Auswahl enthält „Plugin-Mail“, Paket 2 braucht also keinen eigenen Schalter für den Weg.
+- `forget_reminder( $booking )`: löscht eine eingeplante Erinnerung bei Brevo, sonst Wiederholung stündlich. Für Paket 5: beim Löschen einer Buchung im Datenschutz-Werkzeug aufrufen.
+- `brevo_reminder_id = 'rejected'`: Brevo wollte die Erinnerung nicht im Voraus annehmen, der Cron verschickt sie zum Zeitpunkt (über Brevo sofort oder als Plugin-Mail).
+- Auf `ffbooking_booking_rescheduled` rechnet Paket 3 `reminder_at` und `reminder_state` der Buchung neu (`FFBooking_Cron::initial_fields()`), aber nur, wenn es eine eingeplante Brevo-Erinnerung gab oder die Erinnerung eine Brevo-Vorlage hat. Paket 4 sollte das beim Verschieben ohnehin selbst tun, das Ergebnis ist dasselbe.
+- `FFBooking_Brevo::status_attributes()`, `next_open()`, `refresh_status( $email, $booking )` (PUT, legt keinen Kontakt an). `STATUS_ATTRIBUTES` (`FFB_TERMIN_DATUM` Typ date, `FFB_STATUS` Typ text) legt „Verbindung testen“ mit an. Werte von `FFB_STATUS`: `gebucht`, `verschoben`, `abgesagt`, fest deutsch.

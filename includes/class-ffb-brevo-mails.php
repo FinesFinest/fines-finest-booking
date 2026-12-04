@@ -1,0 +1,1344 @@
+<?php
+/**
+ * Brevo-Vorlagen fuer die vier Mails an die Endkund*in: Auswahl, Versand mit Rueckfall,
+ * eingeplante Erinnerung und Startvorlagen.
+ *
+ * @package FinesFinestBooking
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Versand ueber Brevo-Vorlagen.
+ *
+ * Gewaehlt wird je Mail, global und je Termintyp. Ohne gespeicherten Brevo-Schluessel ist hier
+ * alles aus und die Plugin-Mail geht raus. Scheitert Brevo, geht ebenfalls die Plugin-Mail raus.
+ */
+class FFBooking_Brevo_Mails {
+
+	const API = 'https://api.brevo.com/v3';
+
+	/**
+	 * Gewaehlte Vorlagen: global => [ Mail => ID ], events => [ Termintyp-ID => [ Mail => ID ] ].
+	 * Beim Termintyp heisst ein fehlender Eintrag "wie global", 0 heisst Plugin-Mail.
+	 */
+	const OPTION = 'ffbooking_brevo_templates';
+
+	/**
+	 * Letzter Fehler beim Versand ueber Brevo, fuer den gelben Hinweis. Leer, sobald es wieder klappt.
+	 */
+	const STATUS_OPTION = 'ffbooking_brevo_mail_status';
+
+	/**
+	 * Eingeplante Erinnerungen, die Brevo noch loeschen muss, weil das erste Loeschen scheiterte.
+	 */
+	const PENDING_OPTION = 'ffbooking_brevo_pending_deletes';
+
+	/**
+	 * Nach einem Fehler 15 Minuten lang gar nicht erst Brevo versuchen.
+	 */
+	const PAUSE_TRANSIENT = 'ffbooking_brevo_pause';
+
+	/**
+	 * Hoechstens einmal je Stunde das Loeschen wiederholen.
+	 */
+	const RETRY_TRANSIENT = 'ffbooking_brevo_retry_deletes';
+
+	/**
+	 * Erinnerungen plant das Plugin bei Brevo ein, sobald der Versand hoechstens so weit entfernt ist.
+	 */
+	const SCHEDULE_WINDOW = 72 * HOUR_IN_SECONDS;
+
+	/**
+	 * Zeitueberschreitung beim Versand, damit das Buchungsformular nicht haengt.
+	 */
+	const TIMEOUT = 5;
+
+	/**
+	 * Markiert eine Erinnerung, die Brevo nicht einplanen wollte. Der Cron verschickt sie dann zum Zeitpunkt.
+	 */
+	const REJECTED = 'rejected';
+
+	/**
+	 * Mails, fuer die es eine Brevo-Vorlage geben kann. Die Mails an die Betreiber*in bleiben Plugin-Mails.
+	 */
+	const KEYS = array( 'confirmation', 'reminder', 'rescheduled', 'cancellation' );
+
+	/**
+	 * Diese Vorlagen muessen den Absage-Link enthalten.
+	 */
+	const NEEDS_CANCEL_LINK = array( 'confirmation', 'reminder', 'rescheduled' );
+
+	/**
+	 * Hooks registrieren. Laeuft nur, wenn die Tabellen stehen.
+	 */
+	public static function init() {
+		add_filter( 'ffbooking_mail_transport', array( __CLASS__, 'transport' ), 10, 5 );
+		add_action( 'ffbooking_booking_created', array( __CLASS__, 'on_created' ), 10, 2 );
+		add_action( 'ffbooking_booking_cancelled', array( __CLASS__, 'on_cancelled' ), 10, 2 );
+		add_action( 'ffbooking_booking_rescheduled', array( __CLASS__, 'on_rescheduled' ), 10, 2 );
+		add_action( 'ffbooking_reminder_changed', array( __CLASS__, 'on_reminder_changed' ), 10, 3 );
+		// Vor dem Versand der faelligen Erinnerungen, die Reihenfolge ist aber egal: Eingeplant wird nur Kuenftiges.
+		add_action( FFBooking_Cron::HOOK_REMINDERS, array( __CLASS__, 'cron' ), 5 );
+		add_action( 'ffbooking_mail_card_after_mode', array( __CLASS__, 'render_card' ), 10, 2 );
+
+		if ( is_admin() ) {
+			add_action( 'wp_ajax_ffbooking_brevo_template', array( __CLASS__, 'ajax' ) );
+			add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ), 20 );
+			add_action( 'admin_notices', array( __CLASS__, 'admin_notice' ) );
+		}
+	}
+
+	/*
+	 * ------------------------------------------------------------------
+	 * Auswahl speichern und lesen
+	 * ------------------------------------------------------------------
+	 */
+
+	/**
+	 * Gespeicherte Auswahl, bereinigt.
+	 *
+	 * @return array global und events.
+	 */
+	public static function choices() {
+		$raw = get_option( self::OPTION, array() );
+		$raw = is_array( $raw ) ? $raw : array();
+
+		$out = array(
+			'global' => array(),
+			'events' => array(),
+		);
+		foreach ( self::KEYS as $key ) {
+			if ( isset( $raw['global'][ $key ] ) && (int) $raw['global'][ $key ] > 0 ) {
+				$out['global'][ $key ] = (int) $raw['global'][ $key ];
+			}
+		}
+		foreach ( (array) ( isset( $raw['events'] ) ? $raw['events'] : array() ) as $id => $list ) {
+			if ( (int) $id <= 0 || ! is_array( $list ) ) {
+				continue;
+			}
+			foreach ( self::KEYS as $key ) {
+				if ( isset( $list[ $key ] ) && (int) $list[ $key ] >= 0 ) {
+					$out['events'][ (int) $id ][ $key ] = (int) $list[ $key ];
+				}
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Gespeicherte Auswahl fuer eine Stelle, ohne Vererbung.
+	 *
+	 * @param string $key           Mail-Schluessel.
+	 * @param int    $event_type_id 0 heisst global.
+	 * @return int|null Vorlagen-ID, 0 fuer Plugin-Mail, null fuer "wie global" (nur beim Termintyp).
+	 */
+	public static function choice( $key, $event_type_id = 0 ) {
+		$choices = self::choices();
+		if ( (int) $event_type_id <= 0 ) {
+			return isset( $choices['global'][ $key ] ) ? $choices['global'][ $key ] : 0;
+		}
+
+		return isset( $choices['events'][ (int) $event_type_id ][ $key ] ) ? $choices['events'][ (int) $event_type_id ][ $key ] : null;
+	}
+
+	/**
+	 * Wirksame Vorlage einer Mail: Termintyp vor global. 0 heisst Plugin-Mail.
+	 *
+	 * Ohne Brevo-Schluessel immer 0, auch wenn noch eine Auswahl gespeichert ist.
+	 *
+	 * @param string    $key   Mail-Schluessel.
+	 * @param array|int $event Termintyp oder seine ID.
+	 * @return int
+	 */
+	public static function template_for( $key, $event = 0 ) {
+		if ( ! in_array( $key, self::KEYS, true ) || ! FFBooking_Brevo::is_configured() ) {
+			return 0;
+		}
+
+		$id = is_array( $event ) ? ( isset( $event['id'] ) ? (int) $event['id'] : 0 ) : (int) $event;
+		if ( $id > 0 ) {
+			$own = self::choice( $key, $id );
+			if ( null !== $own ) {
+				return (int) $own;
+			}
+		}
+
+		return (int) self::choice( $key, 0 );
+	}
+
+	/**
+	 * Ist fuer die Erinnerung irgendwo eine Brevo-Vorlage gewaehlt? Spart dem Cron die Abfrage.
+	 *
+	 * @return bool
+	 */
+	public static function any_reminder_template() {
+		if ( ! FFBooking_Brevo::is_configured() ) {
+			return false;
+		}
+		$choices = self::choices();
+		if ( ! empty( $choices['global']['reminder'] ) ) {
+			return true;
+		}
+		foreach ( $choices['events'] as $list ) {
+			if ( ! empty( $list['reminder'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Speichert eine Auswahl. Vorlagen fuer Bestaetigung, Erinnerung und Verschoben muessen den
+	 * Absage-Link enthalten, sonst bleibt die alte Auswahl stehen.
+	 *
+	 * @param string     $key           Mail-Schluessel.
+	 * @param int        $event_type_id 0 heisst global.
+	 * @param int|string $value         Vorlagen-ID, 0 fuer Plugin-Mail, 'inherit' fuer "wie global".
+	 * @return true|WP_Error
+	 */
+	public static function save_choice( $key, $event_type_id, $value ) {
+		if ( ! in_array( $key, self::KEYS, true ) ) {
+			return new WP_Error( 'ffbooking_brevo_key', __( 'This email cannot use a Brevo template.', 'fines-finest-booking' ) );
+		}
+
+		$event_type_id = max( 0, (int) $event_type_id );
+		$inherit       = 'inherit' === $value;
+		$id            = $inherit ? 0 : max( 0, (int) $value );
+
+		if ( $inherit && 0 === $event_type_id ) {
+			return new WP_Error( 'ffbooking_brevo_inherit', __( 'The global setting cannot inherit from anything.', 'fines-finest-booking' ) );
+		}
+
+		if ( $id > 0 ) {
+			$check = self::check_template( $key, $id );
+			if ( is_wp_error( $check ) ) {
+				return $check;
+			}
+		}
+
+		$raw = get_option( self::OPTION, array() );
+		$raw = is_array( $raw ) ? $raw : array();
+
+		if ( 0 === $event_type_id ) {
+			if ( $id > 0 ) {
+				$raw['global'][ $key ] = $id;
+			} else {
+				unset( $raw['global'][ $key ] );
+			}
+		} elseif ( $inherit ) {
+			unset( $raw['events'][ $event_type_id ][ $key ] );
+			if ( empty( $raw['events'][ $event_type_id ] ) ) {
+				unset( $raw['events'][ $event_type_id ] );
+			}
+		} else {
+			$raw['events'][ $event_type_id ][ $key ] = $id;
+		}
+
+		update_option( self::OPTION, $raw, false );
+
+		return true;
+	}
+
+	/**
+	 * Prueft eine Vorlage bei Brevo: vorhanden, aktiv und, wo noetig, mit Absage-Link.
+	 *
+	 * @param string $key Mail-Schluessel.
+	 * @param int    $id  Vorlagen-ID.
+	 * @return true|WP_Error
+	 */
+	public static function check_template( $key, $id ) {
+		$result = self::request( 'GET', '/smtp/templates/' . (int) $id, null, 15 );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		if ( 404 === $result['status'] ) {
+			return new WP_Error( 'ffbooking_brevo_template_missing', __( 'Brevo does not know this template. It may have been deleted. Reload the list and pick another one.', 'fines-finest-booking' ) );
+		}
+		if ( $result['status'] < 200 || $result['status'] >= 300 ) {
+			return self::http_error( $result );
+		}
+
+		$template = $result['body'];
+		if ( isset( $template['isActive'] ) && ! $template['isActive'] ) {
+			return new WP_Error( 'ffbooking_brevo_template_inactive', __( 'This template is not active in Brevo. Activate it in Brevo first, then pick it here.', 'fines-finest-booking' ) );
+		}
+
+		if ( in_array( $key, self::NEEDS_CANCEL_LINK, true ) && ! self::has_cancel_link( isset( $template['htmlContent'] ) ? $template['htmlContent'] : '' ) ) {
+			return new WP_Error( 'ffbooking_brevo_template_no_cancel', __( 'Not saved: the template has no cancellation link. Add {{ params.ABSAGE_LINK }} to the template in Brevo, for example as a link "Cancel appointment". Without it nobody could cancel from this email.', 'fines-finest-booking' ) );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Steht der Absage-Link in der Vorlage? Erlaubt Leerzeichen und Filter wie {{ params.ABSAGE_LINK | default:'' }}.
+	 *
+	 * @param string $html Inhalt der Vorlage.
+	 * @return bool
+	 */
+	public static function has_cancel_link( $html ) {
+		return (bool) preg_match( '/\{\{\s*params\.ABSAGE_LINK\b/', (string) $html );
+	}
+
+	/*
+	 * ------------------------------------------------------------------
+	 * Vorlagen aus dem Konto
+	 * ------------------------------------------------------------------
+	 */
+
+	/**
+	 * Aktive Vorlagen des Kontos, 10 Minuten zwischengespeichert.
+	 *
+	 * @param bool $force Zwischenspeicher uebergehen ("Neu laden").
+	 * @return array|WP_Error ID => [ name, subject ].
+	 */
+	public static function templates( $force = false ) {
+		if ( ! FFBooking_Brevo::is_configured() ) {
+			return new WP_Error( 'ffbooking_brevo_off', __( 'No API key saved.', 'fines-finest-booking' ) );
+		}
+
+		$cache = self::cache_key();
+		if ( ! $force ) {
+			$cached = get_transient( $cache );
+			if ( is_array( $cached ) ) {
+				return $cached;
+			}
+		}
+
+		$result = self::request( 'GET', '/smtp/templates?templateStatus=true&limit=1000&offset=0&sort=desc', null, 15 );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		if ( $result['status'] < 200 || $result['status'] >= 300 ) {
+			return self::http_error( $result );
+		}
+
+		$list = array();
+		foreach ( (array) ( isset( $result['body']['templates'] ) ? $result['body']['templates'] : array() ) as $template ) {
+			if ( ! isset( $template['id'] ) ) {
+				continue;
+			}
+			if ( isset( $template['isActive'] ) && ! $template['isActive'] ) {
+				continue;
+			}
+			$list[ (int) $template['id'] ] = array(
+				'name'    => isset( $template['name'] ) ? (string) $template['name'] : '',
+				'subject' => isset( $template['subject'] ) ? (string) $template['subject'] : '',
+			);
+		}
+
+		set_transient( $cache, $list, 10 * MINUTE_IN_SECONDS );
+
+		return $list;
+	}
+
+	/**
+	 * Name des Zwischenspeichers, je Schluessel ein eigener.
+	 *
+	 * @return string
+	 */
+	protected static function cache_key() {
+		return 'ffbooking_brevo_tpl_' . substr( md5( (string) ffbooking_get_setting( 'brevo_api_key' ) ), 0, 12 );
+	}
+
+	/**
+	 * Legt eine Startvorlage im Konto an: Aufbau der Plugin-Mail, Farben und Logo aus dem Design-Reiter,
+	 * alle Platzhalter der Mail.
+	 *
+	 * @param string $key Mail-Schluessel.
+	 * @return int|WP_Error ID der neuen Vorlage.
+	 */
+	public static function create_start_template( $key ) {
+		if ( ! in_array( $key, self::KEYS, true ) ) {
+			return new WP_Error( 'ffbooking_brevo_key', __( 'This email cannot use a Brevo template.', 'fines-finest-booking' ) );
+		}
+		if ( ! FFBooking_Brevo::is_configured() ) {
+			return new WP_Error( 'ffbooking_brevo_off', __( 'No API key saved.', 'fines-finest-booking' ) );
+		}
+
+		$texts = FFBooking_Mail_Texts::defaults( $key );
+		$body  = array(
+			/* translators: %s: name of the email, e.g. "Confirmation" */
+			'templateName' => sprintf( __( 'Fines Finest Booking: %s', 'fines-finest-booking' ), FFBooking_Mail_Texts::label( $key ) ),
+			'subject'      => self::to_params( $texts['subject'] ),
+			'htmlContent'  => self::start_template_html( $key ),
+			'sender'       => array(
+				'name'  => (string) ffbooking_get_setting( 'from_name', get_bloginfo( 'name' ) ),
+				'email' => ffbooking_from_email(),
+			),
+			'isActive'     => true,
+		);
+
+		$result = self::request( 'POST', '/smtp/templates', $body, 15 );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		if ( $result['status'] < 200 || $result['status'] >= 300 || empty( $result['body']['id'] ) ) {
+			return self::http_error( $result );
+		}
+
+		delete_transient( self::cache_key() );
+
+		return (int) $result['body']['id'];
+	}
+
+	/**
+	 * Macht aus {vorname} die Schreibweise von Brevo, {{ params.VORNAME }}.
+	 *
+	 * @param string $text Text mit Platzhaltern des Plugins.
+	 * @return string
+	 */
+	public static function to_params( $text ) {
+		return (string) preg_replace_callback(
+			'/\{([a-z_]+)\}/',
+			static function ( $m ) {
+				return '{{ params.' . strtoupper( $m[1] ) . ' }}';
+			},
+			(string) $text
+		);
+	}
+
+	/**
+	 * HTML der Startvorlage. Wie die Plugin-Mail gebaut, die Werte kommen als params von Brevo.
+	 *
+	 * Der Verschieben-Link fehlt absichtlich: Ob Brevo Bedingungen wie {% if %} versteht, ist nicht
+	 * belegt, und ohne Bedingung stuende bei Termintypen ohne Verschieben ein toter Link drin.
+	 *
+	 * @param string $key Mail-Schluessel.
+	 * @return string
+	 */
+	public static function start_template_html( $key ) {
+		$texts   = FFBooking_Mail_Texts::defaults( $key );
+		$accent  = ffbooking_get_color( 'color_accent' );
+		$bg      = ffbooking_get_color( 'color_bg_deep' );
+		$surface = ffbooking_get_color( 'color_bg' );
+		$text    = ffbooking_get_color( 'color_text' );
+		$muted   = ffbooking_get_color( 'color_muted' );
+		$link    = ffbooking_get_color( 'color_secondary' );
+		$on      = class_exists( 'FFBooking_Css' ) ? FFBooking_Css::on_color( $accent ) : '#ffffff';
+		$font    = FFBooking_Mailer::font_stack();
+		$radius  = FFBooking_Mailer::radius( 'card' );
+		$bradius = FFBooking_Mailer::radius( 'button' );
+		$logo    = ffbooking_logo_url( 'medium' );
+		$site    = (string) get_bloginfo( 'name' );
+
+		$p   = 'margin:0 0 16px;';
+		$out = FFBooking_Mail_Texts::paragraphs( esc_html( self::to_params( $texts['intro'] ) ), $p );
+
+		$rows = array();
+		if ( 'cancellation' !== $key ) {
+			$rows[ __( 'Appointment', 'fines-finest-booking' ) ] = '{{ params.TERMINTYP }}';
+			$rows[ __( 'When', 'fines-finest-booking' ) ]        = '{{ params.DATUM }}, {{ params.UHRZEIT }}';
+			if ( 'reminder' !== $key ) {
+				$rows[ __( 'Duration', 'fines-finest-booking' ) ] = '{{ params.DAUER }}';
+			}
+			if ( 'rescheduled' === $key ) {
+				$rows[ __( 'Previously', 'fines-finest-booking' ) ] = '{{ params.ALTER_TERMIN }}';
+			}
+			$rows[ __( 'Where', 'fines-finest-booking' ) ] = '{{ params.ORT }}';
+		}
+
+		if ( $rows ) {
+			$out .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">';
+			foreach ( $rows as $label => $value ) {
+				$out .= '<tr><td style="padding:6px 0;font-family:' . esc_attr( $font ) . ';font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:' . esc_attr( $muted ) . ';width:38%;vertical-align:top;">' . esc_html( $label ) . '</td>'
+					. '<td style="padding:6px 0;font-family:' . esc_attr( $font ) . ';font-size:15px;color:' . esc_attr( $text ) . ';">' . $value . '</td></tr>';
+			}
+			$out .= '</table>';
+		}
+
+		$button = static function ( $url, $label ) use ( $accent, $on, $font, $bradius ) {
+			return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;"><tr><td bgcolor="' . esc_attr( $accent ) . '" style="border-radius:' . esc_attr( $bradius ) . ';background:' . esc_attr( $accent ) . ';">'
+				. '<a href="' . $url . '" style="display:inline-block;padding:14px 26px;line-height:16px;background:' . esc_attr( $accent ) . ';color:' . esc_attr( $on ) . ';font-family:' . esc_attr( $font ) . ';font-size:15px;font-weight:bold;text-decoration:none;border-radius:' . esc_attr( $bradius ) . ';">' . esc_html( $label ) . '</a>'
+				. '</td></tr></table>';
+		};
+		$a = static function ( $url, $label ) use ( $link ) {
+			return '<a href="' . $url . '" style="color:' . esc_attr( $link ) . ';">' . esc_html( $label ) . '</a>';
+		};
+
+		if ( 'cancellation' === $key ) {
+			$out .= '<p style="' . $p . '">{{ params.NACHRICHT }}</p>';
+		} else {
+			$out .= $button( '{{ params.MEET_LINK }}', __( 'Join video call', 'fines-finest-booking' ) );
+		}
+
+		if ( in_array( $key, array( 'confirmation', 'rescheduled' ), true ) ) {
+			$out .= '<p style="' . $p . '">' . esc_html__( 'The appointment is attached as a calendar file so you can add it to your calendar.', 'fines-finest-booking' )
+				. '<br>' . $a( '{{ params.OUTLOOK_LINK }}', __( 'Add to Outlook calendar', 'fines-finest-booking' ) ) . '</p>';
+		}
+		if ( in_array( $key, self::NEEDS_CANCEL_LINK, true ) ) {
+			$out .= '<p style="' . $p . '">' . sprintf(
+				/* translators: %s: link with the text "Cancel appointment" */
+				esc_html__( 'If it no longer fits, please cancel in time: %s', 'fines-finest-booking' ),
+				$a( '{{ params.ABSAGE_LINK }}', __( 'Cancel appointment', 'fines-finest-booking' ) )
+			) . '</p>';
+		}
+
+		$out .= FFBooking_Mail_Texts::paragraphs( esc_html( self::to_params( $texts['outro'] ) ), $p );
+
+		if ( 'cancellation' === $key ) {
+			$out .= $button( '{{ params.BUCHUNGSSEITE }}', __( 'Book a new appointment', 'fines-finest-booking' ) );
+		}
+
+		$logo_row = '' !== $logo
+			? '<tr><td style="padding:28px 32px 0;"><img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $site ) . '" style="display:block;max-width:200px;max-height:64px;width:auto;height:auto;border:0;"></td></tr>'
+			: '';
+
+		return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>'
+			. '<body style="margin:0;padding:0;background:' . esc_attr( $bg ) . ';color:' . esc_attr( $text ) . ';">'
+			. '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="' . esc_attr( $bg ) . '" style="background:' . esc_attr( $bg ) . ';padding:32px 16px;"><tr><td align="center">'
+			. '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="' . esc_attr( $surface ) . '" style="max-width:560px;background:' . esc_attr( $surface ) . ';border-radius:' . esc_attr( $radius ) . ';overflow:hidden;">'
+			. '<tr><td style="height:4px;background:' . esc_attr( $accent ) . ';"></td></tr>'
+			. $logo_row
+			. '<tr><td style="padding:32px 32px 8px;"><h1 style="margin:0 0 16px;font-family:' . esc_attr( $font ) . ';font-size:22px;line-height:1.3;color:' . esc_attr( $text ) . ';">' . esc_html( self::to_params( $texts['heading'] ) ) . '</h1></td></tr>'
+			. '<tr><td style="padding:0 32px 32px;font-family:' . esc_attr( $font ) . ';font-size:15px;line-height:1.6;color:' . esc_attr( $muted ) . ';">' . $out . '</td></tr>'
+			. '<tr><td style="padding:16px 32px 24px;border-top:1px solid ' . esc_attr( $bg ) . ';font-family:' . esc_attr( $font ) . ';font-size:12px;line-height:1.5;color:' . esc_attr( $muted ) . ';">' . $a( esc_url( home_url() ), '' !== trim( $site ) ? $site : __( 'Website', 'fines-finest-booking' ) ) . '</td></tr>'
+			. '</table></td></tr></table></body></html>';
+	}
+
+	/*
+	 * ------------------------------------------------------------------
+	 * Versand
+	 * ------------------------------------------------------------------
+	 */
+
+	/**
+	 * Filter ffbooking_mail_transport: verschickt ueber Brevo, wenn fuer die Mail eine Vorlage gewaehlt ist.
+	 *
+	 * @param bool   $handled Hat schon jemand verschickt?
+	 * @param string $key     Mail-Schluessel.
+	 * @param array  $booking Buchung.
+	 * @param array  $mail    Ergebnis von FFBooking_Mailer::render().
+	 * @param array  $extra   Zusatzangaben.
+	 * @return bool True heisst: Brevo hat verschickt, keine Plugin-Mail.
+	 */
+	public static function transport( $handled, $key, $booking, $mail, $extra ) {
+		if ( $handled || ! in_array( $key, self::KEYS, true ) ) {
+			return (bool) $handled;
+		}
+
+		$event       = isset( $extra['event'] ) && is_array( $extra['event'] ) ? $extra['event'] : array();
+		$template_id = self::template_for( $key, $event ? $event : ( isset( $booking['event_type_id'] ) ? (int) $booking['event_type_id'] : 0 ) );
+		if ( $template_id <= 0 || self::paused() ) {
+			return false;
+		}
+
+		$payload = self::payload( $template_id, $key, $booking, $mail, $event );
+		$result  = self::request( 'POST', '/smtp/email', $payload, self::TIMEOUT );
+
+		if ( ! is_wp_error( $result ) && 201 === $result['status'] ) {
+			self::mark_ok();
+			return true;
+		}
+
+		self::fail( $key, $booking, is_wp_error( $result ) ? $result : self::http_error( $result ) );
+
+		return false;
+	}
+
+	/**
+	 * Anfrage fuer POST /v3/smtp/email.
+	 *
+	 * @param int    $template_id Vorlagen-ID.
+	 * @param string $key         Mail-Schluessel.
+	 * @param array  $booking     Buchung.
+	 * @param array  $mail        Ergebnis von render().
+	 * @param array  $event       Termintyp.
+	 * @return array
+	 */
+	public static function payload( $template_id, $key, $booking, $mail, $event ) {
+		$params = FFBooking_Placeholders::brevo_params( isset( $mail['values'] ) ? $mail['values'] : array() );
+
+		// Kein Verschieben-Link, wo das Verschieben nicht geht. Sonst fuehrt eine eigene Vorlage ins Leere.
+		if ( isset( $params['VERSCHIEBEN_LINK'] ) && ! FFBooking_Mailer::reschedule_available( $booking, $event ) ) {
+			$params['VERSCHIEBEN_LINK'] = '';
+		}
+
+		$to   = array( 'email' => (string) $mail['to'] );
+		$name = isset( $booking['name'] ) ? trim( preg_replace( '/[\r\n]+/', ' ', (string) $booking['name'] ) ) : '';
+		if ( '' !== $name ) {
+			$to['name'] = $name;
+		}
+
+		$payload = array(
+			'templateId' => (int) $template_id,
+			'to'         => array( $to ),
+			'params'     => (object) $params,
+			'tags'       => array( 'ffbooking', $key ),
+		);
+
+		if ( ! empty( $mail['ics'] ) ) {
+			$payload['attachment'] = array(
+				array(
+					'content' => base64_encode( (string) $mail['ics'] ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Brevo verlangt Anhaenge als base64.
+					'name'    => 'cancellation' === $key ? 'cancel.ics' : 'invite.ics',
+				),
+			);
+		}
+
+		return $payload;
+	}
+
+	/**
+	 * Laeuft gerade die Pause nach einem Fehler?
+	 *
+	 * @return bool
+	 */
+	public static function paused() {
+		return (bool) get_transient( self::PAUSE_TRANSIENT );
+	}
+
+	/**
+	 * Merkt sich einen Fehler beim Versand: Pause, Eintrag in "Letzte Fehler", Hinweis an die technische Adresse.
+	 *
+	 * @param string   $key     Mail-Schluessel.
+	 * @param array    $booking Buchung.
+	 * @param WP_Error $error   Fehler.
+	 */
+	protected static function fail( $key, $booking, $error ) {
+		set_transient( self::PAUSE_TRANSIENT, time(), 15 * MINUTE_IN_SECONDS );
+
+		$nr      = isset( $booking['id'] ) ? (int) $booking['id'] : 0;
+		$message = $error->get_error_message();
+
+		FFBooking_Google::log(
+			sprintf(
+				/* translators: 1: name of the email, 2: booking ID, 3: error message */
+				__( 'Brevo, %1$s for booking #%2$d: %3$s. The plugin email went out instead. For the next 15 minutes the plugin sends its own emails.', 'fines-finest-booking' ),
+				FFBooking_Mail_Texts::label( $key ),
+				$nr,
+				$message
+			)
+		);
+
+		update_option(
+			self::STATUS_OPTION,
+			array(
+				'time'    => time(),
+				'message' => $message,
+			),
+			false
+		);
+
+		FFBooking_Mailer::notify_tech(
+			__( 'Brevo template could not be sent', 'fines-finest-booking' ),
+			sprintf(
+				/* translators: 1: name of the email, 2: error message */
+				__( 'The booking plugin could not send the email "%1$s" through your Brevo template. Brevo reports: %2$s', 'fines-finest-booking' ),
+				FFBooking_Mail_Texts::label( $key ),
+				$message
+			) . "\n\n" . __( 'The plugin email went out instead, so the customer got the email. Please check the template and the API key in Brevo. You get this email at most once a day.', 'fines-finest-booking' )
+		);
+	}
+
+	/**
+	 * Versand ueber Brevo klappt wieder: gelben Hinweis entfernen.
+	 */
+	protected static function mark_ok() {
+		if ( false !== get_option( self::STATUS_OPTION, false ) ) {
+			delete_option( self::STATUS_OPTION );
+		}
+	}
+
+	/*
+	 * ------------------------------------------------------------------
+	 * Erinnerung bei Brevo einplanen
+	 * ------------------------------------------------------------------
+	 */
+
+	/**
+	 * Plant die Erinnerung einer Buchung bei Brevo ein, wenn alles passt.
+	 *
+	 * Passt heisst: Erinnerung offen und an, Brevo-Vorlage gewaehlt, keine Pause, Versand in der
+	 * Zukunft und hoechstens 72 Stunden entfernt. Die Buchung wird erst auf "eingeplant" gesetzt,
+	 * dann geht die Anfrage raus. So plant ein zweiter Lauf nicht doppelt.
+	 *
+	 * @param array      $booking Buchung (Datenbankzeile).
+	 * @param array|null $event   Termintyp.
+	 * @return bool Ob Brevo die Erinnerung angenommen hat.
+	 */
+	public static function maybe_schedule( $booking, $event = null ) {
+		if ( ! is_array( $booking ) || empty( $booking['id'] ) ) {
+			return false;
+		}
+		if ( ! is_array( $event ) ) {
+			$event = FFBooking_Event_Types::get( (int) $booking['event_type_id'] );
+		}
+		if ( ! $event || 'confirmed' !== ( isset( $booking['status'] ) ? $booking['status'] : '' ) ) {
+			return false;
+		}
+		if ( FFBooking_Cron::STATE_OPEN !== ( isset( $booking['reminder_state'] ) ? $booking['reminder_state'] : '' ) ) {
+			return false;
+		}
+		if ( self::REJECTED === ( isset( $booking['brevo_reminder_id'] ) ? (string) $booking['brevo_reminder_id'] : '' ) ) {
+			return false;
+		}
+		if ( ! FFBooking_Mail_Texts::enabled( 'reminder', $event ) || self::template_for( 'reminder', $event ) <= 0 || self::paused() ) {
+			return false;
+		}
+		if ( empty( $booking['reminder_at'] ) ) {
+			return false;
+		}
+
+		$at  = strtotime( $booking['reminder_at'] . ' UTC' );
+		$now = ffbooking_now_utc()->getTimestamp();
+		// Schon faellig oder gleich so weit: Das erledigt der Cron mit sofortigem Versand.
+		if ( ! $at || $at <= $now + MINUTE_IN_SECONDS || $at > $now + self::SCHEDULE_WINDOW ) {
+			return false;
+		}
+
+		$id = (int) $booking['id'];
+		if ( ! FFBooking_Cron::set_state( $id, FFBooking_Cron::STATE_SCHEDULED, FFBooking_Cron::STATE_OPEN ) ) {
+			return false;
+		}
+
+		$mail = FFBooking_Mailer::render( 'reminder', $booking, array( 'event' => $event ) );
+		if ( ! is_email( $mail['to'] ) ) {
+			FFBooking_Bookings::set_reminder( $id, FFBooking_Cron::STATE_OPEN );
+			return false;
+		}
+
+		$payload                = self::payload( self::template_for( 'reminder', $event ), 'reminder', $booking, $mail, $event );
+		$payload['scheduledAt'] = gmdate( 'Y-m-d\TH:i:s', $at ) . '.000Z';
+
+		$result = self::request( 'POST', '/smtp/email', $payload, self::TIMEOUT );
+
+		if ( ! is_wp_error( $result ) && in_array( $result['status'], array( 201, 202 ), true ) ) {
+			$ref = '';
+			if ( ! empty( $result['body']['messageId'] ) ) {
+				$ref = (string) $result['body']['messageId'];
+			} elseif ( ! empty( $result['body']['batchId'] ) ) {
+				$ref = (string) $result['body']['batchId'];
+			} elseif ( ! empty( $result['body']['messageIds'][0] ) ) {
+				$ref = (string) $result['body']['messageIds'][0];
+			}
+			FFBooking_Bookings::set_reminder( $id, FFBooking_Cron::STATE_SCHEDULED, $ref );
+			self::mark_ok();
+			return true;
+		}
+
+		// Zurueck auf offen: Der Cron verschickt die Erinnerung zum Zeitpunkt selbst.
+		$error = is_wp_error( $result ) ? $result : self::http_error( $result );
+		if ( ! is_wp_error( $result ) && $result['status'] >= 400 && $result['status'] < 500 ) {
+			// Brevo lehnt ab, etwa weil der Zeitpunkt zu weit in der Zukunft liegt. Nicht noch einmal versuchen.
+			FFBooking_Bookings::set_reminder( $id, FFBooking_Cron::STATE_OPEN, self::REJECTED );
+			FFBooking_Google::log(
+				sprintf(
+					/* translators: 1: booking ID, 2: error message */
+					__( 'Brevo did not accept the reminder for booking #%1$d in advance (%2$s). The plugin sends it at the reminder time itself.', 'fines-finest-booking' ),
+					$id,
+					$error->get_error_message()
+				)
+			);
+		} else {
+			// Nicht erreichbar: Pause, beim naechsten Lauf nach der Pause noch einmal.
+			FFBooking_Bookings::set_reminder( $id, FFBooking_Cron::STATE_OPEN, '' );
+			set_transient( self::PAUSE_TRANSIENT, time(), 15 * MINUTE_IN_SECONDS );
+			FFBooking_Google::log(
+				sprintf(
+					/* translators: 1: booking ID, 2: error message */
+					__( 'Brevo could not schedule the reminder for booking #%1$d (%2$s). The plugin tries again later or sends it itself.', 'fines-finest-booking' ),
+					$id,
+					$error->get_error_message()
+				)
+			);
+		}
+
+		return false;
+	}
+
+	/**
+	 * Loescht eine eingeplante Mail bei Brevo.
+	 *
+	 * @param string $ref messageId oder batchId.
+	 * @return bool True auch, wenn Brevo die Mail nicht mehr kennt (schon verschickt oder geloescht).
+	 */
+	public static function delete_scheduled( $ref ) {
+		$ref = (string) $ref;
+		if ( '' === $ref || self::REJECTED === $ref ) {
+			return true;
+		}
+
+		$result = self::request( 'DELETE', '/smtp/email/' . rawurlencode( $ref ), null, self::TIMEOUT );
+		if ( is_wp_error( $result ) ) {
+			return false;
+		}
+
+		return in_array( $result['status'], array( 200, 204, 404 ), true );
+	}
+
+	/**
+	 * Loescht die eingeplante Erinnerung einer Buchung. Scheitert das, landet sie in der Liste zum Wiederholen.
+	 *
+	 * @param array $booking Buchung mit brevo_reminder_id und reminder_at.
+	 * @return bool Ob sie jetzt geloescht ist.
+	 */
+	public static function forget_reminder( $booking ) {
+		$ref = isset( $booking['brevo_reminder_id'] ) ? (string) $booking['brevo_reminder_id'] : '';
+		if ( '' === $ref || self::REJECTED === $ref ) {
+			return true;
+		}
+
+		if ( self::delete_scheduled( $ref ) ) {
+			return true;
+		}
+
+		$pending         = self::pending();
+		$pending[ $ref ] = array(
+			'booking' => isset( $booking['id'] ) ? (int) $booking['id'] : 0,
+			'at'      => ! empty( $booking['reminder_at'] ) ? (int) strtotime( $booking['reminder_at'] . ' UTC' ) : 0,
+		);
+		update_option( self::PENDING_OPTION, $pending, false );
+
+		FFBooking_Google::log(
+			sprintf(
+				/* translators: %d: booking ID */
+				__( 'Brevo, booking #%d: the scheduled reminder could not be deleted. The plugin tries again every hour.', 'fines-finest-booking' ),
+				isset( $booking['id'] ) ? (int) $booking['id'] : 0
+			)
+		);
+
+		return false;
+	}
+
+	/**
+	 * Liste der Erinnerungen, die Brevo noch loeschen muss.
+	 *
+	 * @return array Kennung => [ booking, at ].
+	 */
+	public static function pending() {
+		$pending = get_option( self::PENDING_OPTION, array() );
+
+		return is_array( $pending ) ? $pending : array();
+	}
+
+	/**
+	 * Wiederholt das Loeschen, hoechstens einmal je Stunde. Ist der Versandzeitpunkt vorbei, geht ein
+	 * Hinweis an die technische Adresse, dass eine Erinnerung zu einem abgesagten Termin rausgegangen sein kann.
+	 *
+	 * @param bool $force Stundensperre uebergehen (Tests).
+	 */
+	public static function retry_deletes( $force = false ) {
+		$pending = self::pending();
+		if ( ! $pending ) {
+			return;
+		}
+		if ( ! $force && get_transient( self::RETRY_TRANSIENT ) ) {
+			return;
+		}
+		set_transient( self::RETRY_TRANSIENT, time(), HOUR_IN_SECONDS - MINUTE_IN_SECONDS );
+
+		$now  = ffbooking_now_utc()->getTimestamp();
+		$late = array();
+		foreach ( $pending as $ref => $item ) {
+			if ( self::delete_scheduled( $ref ) ) {
+				unset( $pending[ $ref ] );
+				continue;
+			}
+			if ( ! empty( $item['at'] ) && (int) $item['at'] <= $now ) {
+				$late[] = '#' . (int) $item['booking'];
+				unset( $pending[ $ref ] );
+			}
+		}
+
+		if ( $pending ) {
+			update_option( self::PENDING_OPTION, $pending, false );
+		} else {
+			delete_option( self::PENDING_OPTION );
+		}
+
+		if ( $late ) {
+			FFBooking_Mailer::notify_tech(
+				__( 'Reminder for a cancelled appointment may have been sent', 'fines-finest-booking' ),
+				sprintf(
+					/* translators: %s: booking numbers, e.g. "#12, #15" */
+					__( 'Brevo could not delete the scheduled reminder for these cancelled or moved bookings: %s. The reminder may have gone out with the old details.', 'fines-finest-booking' ),
+					implode( ', ', $late )
+				) . "\n\n" . __( 'Please contact the customers if needed. In Brevo, Transactional, Logs shows what was sent.', 'fines-finest-booking' )
+			);
+		}
+	}
+
+	/**
+	 * Lauf des Erinnerungs-Crons: Loeschen wiederholen, Erinnerungen im 72-Stunden-Fenster einplanen.
+	 */
+	public static function cron() {
+		self::retry_deletes();
+
+		if ( ! self::any_reminder_template() || self::paused() ) {
+			return;
+		}
+
+		global $wpdb;
+		$now = ffbooking_now_utc();
+
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_at > %s AND reminder_at <= %s AND ( brevo_reminder_id IS NULL OR brevo_reminder_id <> %s ) ORDER BY reminder_at ASC LIMIT %d",
+				FFBooking_Cron::STATE_OPEN,
+				$now->format( 'Y-m-d H:i:s' ),
+				$now->modify( '+' . ( self::SCHEDULE_WINDOW / HOUR_IN_SECONDS ) . ' hours' )->format( 'Y-m-d H:i:s' ),
+				self::REJECTED,
+				FFBooking_Cron::BATCH
+			),
+			ARRAY_A
+		);
+
+		foreach ( (array) $rows as $booking ) {
+			self::maybe_schedule( $booking );
+			if ( self::paused() ) {
+				break;
+			}
+		}
+	}
+
+	/**
+	 * Neue Buchung: bei kurzfristigen Terminen gleich einplanen.
+	 *
+	 * @param array      $booking Buchung (Datenbankzeile).
+	 * @param array|null $event   Termintyp.
+	 */
+	public static function on_created( $booking, $event ) {
+		self::maybe_schedule( $booking, $event );
+	}
+
+	/**
+	 * Absage: eingeplante Erinnerung loeschen, Kontaktattribute neu rechnen.
+	 *
+	 * @param array  $booking Buchung (nach der Absage).
+	 * @param string $by      client oder operator.
+	 */
+	public static function on_cancelled( $booking, $by = '' ) {
+		if ( ! is_array( $booking ) ) {
+			return;
+		}
+
+		if ( FFBooking_Brevo::is_configured() ) {
+			self::forget_reminder( $booking );
+		}
+		if ( ! empty( $booking['id'] ) && ( FFBooking_Cron::STATE_SCHEDULED === ( isset( $booking['reminder_state'] ) ? $booking['reminder_state'] : '' ) || ! empty( $booking['brevo_reminder_id'] ) ) ) {
+			FFBooking_Bookings::set_reminder( (int) $booking['id'], FFBooking_Cron::STATE_OFF, '' );
+		}
+
+		if ( FFBooking_Brevo::is_configured() && ! empty( $booking['email'] ) ) {
+			FFBooking_Brevo::refresh_status( $booking['email'], $booking );
+		}
+	}
+
+	/**
+	 * Verschoben: alte Erinnerung loeschen, neue nach dem neuen Termin rechnen und einplanen.
+	 *
+	 * @param array $booking     Buchung nach dem Verschieben.
+	 * @param array $old_booking Buchung vor dem Verschieben.
+	 */
+	public static function on_rescheduled( $booking, $old_booking ) {
+		if ( ! is_array( $booking ) || empty( $booking['id'] ) ) {
+			return;
+		}
+		if ( ! FFBooking_Brevo::is_configured() ) {
+			return;
+		}
+
+		$old_ref = is_array( $old_booking ) && ! empty( $old_booking['brevo_reminder_id'] ) ? (string) $old_booking['brevo_reminder_id'] : '';
+		if ( '' === $old_ref && ! empty( $booking['brevo_reminder_id'] ) ) {
+			$old_ref = (string) $booking['brevo_reminder_id'];
+		}
+		if ( '' !== $old_ref ) {
+			self::forget_reminder( array_merge( is_array( $old_booking ) ? $old_booking : $booking, array( 'brevo_reminder_id' => $old_ref ) ) );
+		}
+
+		$fresh = FFBooking_Bookings::get( (int) $booking['id'] );
+		$fresh = is_array( $fresh ) ? $fresh : $booking;
+		$event = FFBooking_Event_Types::get( (int) $fresh['event_type_id'] );
+
+		if ( $event && ( '' !== $old_ref || self::template_for( 'reminder', $event ) > 0 ) && ! empty( $fresh['start_utc'] ) ) {
+			// Erinnerung nach dem neuen Termin, wie bei einer neuen Buchung. Eine eingeplante gibt es nicht mehr.
+			$start  = new DateTimeImmutable( $fresh['start_utc'], new DateTimeZone( 'UTC' ) );
+			$fields = FFBooking_Cron::initial_fields( $event, $start, ffbooking_now_utc()->getTimestamp() );
+			self::write_reminder_fields( (int) $fresh['id'], $fields );
+			$fresh = array_merge( $fresh, $fields, array( 'brevo_reminder_id' => '' ) );
+			self::maybe_schedule( $fresh, $event );
+		}
+
+		if ( ! empty( $fresh['email'] ) ) {
+			FFBooking_Brevo::refresh_status( $fresh['email'], $fresh );
+		}
+	}
+
+	/**
+	 * Erinnerungszeitpunkt beim Termintyp geaendert oder abgeschaltet: bei Brevo loeschen und neu einplanen.
+	 *
+	 * @param array $booking Buchung mit neuem reminder_at, Zustand noch "eingeplant".
+	 * @param array $event   Termintyp.
+	 * @param bool  $enabled Ob die Erinnerung an ist.
+	 */
+	public static function on_reminder_changed( $booking, $event, $enabled ) {
+		if ( ! is_array( $booking ) || empty( $booking['id'] ) ) {
+			return;
+		}
+
+		self::forget_reminder( $booking );
+
+		if ( ! $enabled ) {
+			FFBooking_Bookings::set_reminder( (int) $booking['id'], FFBooking_Cron::STATE_OFF, '' );
+			return;
+		}
+
+		FFBooking_Bookings::set_reminder( (int) $booking['id'], FFBooking_Cron::STATE_OPEN, '' );
+		$booking['reminder_state']    = FFBooking_Cron::STATE_OPEN;
+		$booking['brevo_reminder_id'] = '';
+		self::maybe_schedule( $booking, $event );
+	}
+
+	/**
+	 * Schreibt reminder_at, reminder_state und leert die Brevo-Kennung.
+	 *
+	 * @param int   $id     Buchungs-ID.
+	 * @param array $fields reminder_at und reminder_state.
+	 */
+	protected static function write_reminder_fields( $id, $fields ) {
+		global $wpdb;
+
+		$wpdb->update( // phpcs:ignore WordPress.DB
+			FFBooking_Install::table_bookings(),
+			array(
+				'reminder_at'       => $fields['reminder_at'],
+				'reminder_state'    => $fields['reminder_state'],
+				'reminder_sent'     => FFBooking_Cron::STATE_OPEN === $fields['reminder_state'] ? 0 : 1,
+				'brevo_reminder_id' => '',
+			),
+			array( 'id' => (int) $id ),
+			array( '%s', '%s', '%d', '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/*
+	 * ------------------------------------------------------------------
+	 * Oberflaeche
+	 * ------------------------------------------------------------------
+	 */
+
+	/**
+	 * Aktion ffbooking_mail_card_after_mode: gibt die Auswahl in der Karte einer Mail aus.
+	 *
+	 * @param string $key           Mail-Schluessel.
+	 * @param int    $event_type_id 0 heisst global.
+	 */
+	public static function render_card( $key, $event_type_id = 0 ) {
+		echo self::selector_html( $key, (int) $event_type_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- selector_html() escapt jeden Wert selbst.
+	}
+
+	/**
+	 * Auswahl der Brevo-Vorlage fuer eine Mail. Leer ohne Brevo-Schluessel und bei Mails an die Betreiber*in.
+	 *
+	 * @param string $key           Mail-Schluessel.
+	 * @param int    $event_type_id 0 heisst global.
+	 * @param string $message       Meldung nach dem Speichern.
+	 * @param bool   $is_error      Meldung rot statt gruen.
+	 * @param bool   $force         Vorlagenliste frisch holen.
+	 * @return string HTML.
+	 */
+	public static function selector_html( $key, $event_type_id = 0, $message = '', $is_error = false, $force = false ) {
+		if ( ! in_array( $key, self::KEYS, true ) || ! FFBooking_Brevo::is_configured() ) {
+			return '';
+		}
+
+		$event_type_id = max( 0, (int) $event_type_id );
+		$current       = self::choice( $key, $event_type_id );
+		$templates     = self::templates( $force );
+		$field_id      = 'ffb-brevo-' . $key . '-' . $event_type_id;
+		$problem       = '';
+
+		$options = array();
+		if ( $event_type_id > 0 ) {
+			$global = self::choice( $key, 0 );
+			if ( $global > 0 ) {
+				$global_name = is_array( $templates ) && isset( $templates[ $global ] ) ? $templates[ $global ]['name'] : '#' . $global;
+				/* translators: %s: name of the Brevo template */
+				$options['inherit'] = sprintf( __( 'As in the global setting (Brevo: %s)', 'fines-finest-booking' ), $global_name );
+			} else {
+				$options['inherit'] = __( 'As in the global setting (plugin email)', 'fines-finest-booking' );
+			}
+		}
+		$options['0'] = __( 'Plugin email', 'fines-finest-booking' );
+
+		if ( is_wp_error( $templates ) ) {
+			/* translators: %s: error message */
+			$problem = sprintf( __( 'Could not load the templates from Brevo: %s', 'fines-finest-booking' ), $templates->get_error_message() );
+		} else {
+			foreach ( $templates as $id => $template ) {
+				/* translators: 1: name of the Brevo template, 2: template ID */
+				$options[ (string) $id ] = sprintf( __( 'Brevo: %1$s (#%2$d)', 'fines-finest-booking' ), $template['name'], $id );
+			}
+		}
+
+		if ( null !== $current && $current > 0 && ! isset( $options[ (string) $current ] ) ) {
+			/* translators: %d: template ID */
+			$options[ (string) $current ] = sprintf( __( 'Brevo: #%d (deleted or inactive)', 'fines-finest-booking' ), $current );
+			if ( ! is_wp_error( $templates ) ) {
+				$problem = __( 'The chosen template is deleted or inactive in Brevo. Until you pick another one, the plugin sends its own email.', 'fines-finest-booking' );
+			}
+		}
+
+		$selected = null === $current ? 'inherit' : (string) $current;
+
+		$out  = '<div class="ffb-brevo-choice" data-ffb-brevo-key="' . esc_attr( $key ) . '" data-ffb-brevo-event="' . esc_attr( (string) $event_type_id ) . '" data-ffb-brevo-nonce="' . esc_attr( function_exists( 'wp_create_nonce' ) ? wp_create_nonce( 'ffbooking_brevo_template' ) : '' ) . '" data-ffb-brevo-failed="' . esc_attr( __( 'That did not work. Reload the page and try again.', 'fines-finest-booking' ) ) . '">';
+		$out .= '<p><label for="' . esc_attr( $field_id ) . '"><strong>' . esc_html__( 'Send with', 'fines-finest-booking' ) . '</strong></label><br>';
+		$out .= '<select id="' . esc_attr( $field_id ) . '" data-ffb-brevo-select>';
+		foreach ( $options as $value => $label ) {
+			$out .= '<option value="' . esc_attr( (string) $value ) . '"' . ( (string) $value === $selected ? ' selected' : '' ) . '>' . esc_html( $label ) . '</option>';
+		}
+		$out .= '</select> ';
+		$out .= '<button type="button" class="button button-small" data-ffb-brevo-do="reload">' . esc_html__( 'Reload', 'fines-finest-booking' ) . '</button> ';
+		$out .= '<button type="button" class="button button-small" data-ffb-brevo-do="create">' . esc_html__( 'Create starter template in Brevo', 'fines-finest-booking' ) . '</button></p>';
+
+		if ( '' !== $problem ) {
+			$out .= '<p class="ffb-brevo-choice__problem" style="color:#b32d2e;">' . esc_html( $problem ) . '</p>';
+		}
+		if ( '' !== $message ) {
+			$out .= '<p class="ffb-brevo-choice__msg" role="status" style="color:' . ( $is_error ? '#b32d2e' : '#00a32a' ) . ';">' . esc_html( $message ) . '</p>';
+		}
+
+		$out .= '<p class="description">' . esc_html__( 'If Brevo fails, the plugin email with the texts below goes out instead.', 'fines-finest-booking' ) . '</p>';
+		$out .= '<details class="ffb-help"><summary>' . esc_html__( 'What to know about Brevo templates', 'fines-finest-booking' ) . '</summary>';
+		$out .= '<p>' . esc_html__( 'Use the values as {{ params.VORNAME }}, {{ params.DATUM }} and so on. The confirmation, reminder and rescheduled templates must contain {{ params.ABSAGE_LINK }}, otherwise the plugin does not save them.', 'fines-finest-booking' ) . '</p>';
+		$out .= '<p>' . esc_html__( 'Brevo counts opens and clicks, also for booking emails. Only the Enterprise plan can switch that off. The cancellation link stays safe: nothing is cancelled until the customer clicks "Yes, cancel appointment".', 'fines-finest-booking' ) . '</p>';
+		if ( 'reminder' === $key ) {
+			$out .= '<p>' . esc_html__( 'With a Brevo template the plugin schedules the reminder at Brevo up to 72 hours ahead. Brevo then sends it on time, even if nobody visits the website.', 'fines-finest-booking' ) . '</p>';
+		}
+		$out .= '</details>';
+		$out .= '</div>';
+
+		return $out;
+	}
+
+	/**
+	 * AJAX: speichern, neu laden, Startvorlage anlegen. Antwortet mit dem neuen HTML der Auswahl.
+	 */
+	public static function ajax() {
+		check_ajax_referer( 'ffbooking_brevo_template', 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You are not allowed to do this.', 'fines-finest-booking' ) ), 403 );
+		}
+
+		$do    = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
+		$key   = isset( $_POST['key'] ) ? sanitize_key( wp_unslash( $_POST['key'] ) ) : '';
+		$event = isset( $_POST['event'] ) ? absint( wp_unslash( $_POST['event'] ) ) : 0;
+		$value = isset( $_POST['value'] ) ? sanitize_text_field( wp_unslash( $_POST['value'] ) ) : '0';
+
+		wp_send_json_success( array( 'html' => self::handle( $do, $key, $event, $value ) ) );
+	}
+
+	/**
+	 * Fuehrt eine Aktion der Auswahl aus, ohne WordPress-AJAX drumherum.
+	 *
+	 * @param string $do    save, reload oder create.
+	 * @param string $key   Mail-Schluessel.
+	 * @param int    $event Termintyp-ID, 0 heisst global.
+	 * @param string $value Neuer Wert bei save.
+	 * @return string HTML der Auswahl.
+	 */
+	public static function handle( $do, $key, $event, $value ) {
+		$message  = '';
+		$is_error = false;
+		$force    = false;
+
+		if ( 'save' === $do ) {
+			$result = self::save_choice( $key, $event, 'inherit' === $value ? 'inherit' : (int) $value );
+			if ( is_wp_error( $result ) ) {
+				$message  = $result->get_error_message();
+				$is_error = true;
+			} else {
+				$message = __( 'Saved.', 'fines-finest-booking' );
+			}
+		} elseif ( 'reload' === $do ) {
+			$force = true;
+		} elseif ( 'create' === $do ) {
+			$id = self::create_start_template( $key );
+			if ( is_wp_error( $id ) ) {
+				/* translators: %s: error message */
+				$message  = sprintf( __( 'Brevo did not create the template: %s', 'fines-finest-booking' ), $id->get_error_message() );
+				$is_error = true;
+			} else {
+				$saved = self::save_choice( $key, $event, $id );
+				$force = true;
+				if ( is_wp_error( $saved ) ) {
+					/* translators: 1: template ID, 2: error message */
+					$message  = sprintf( __( 'Template #%1$d created in Brevo, but not selected: %2$s', 'fines-finest-booking' ), $id, $saved->get_error_message() );
+					$is_error = true;
+				} else {
+					/* translators: %d: template ID */
+					$message = sprintf( __( 'Template #%d created in Brevo and selected. You can change its design in the Brevo editor.', 'fines-finest-booking' ), $id );
+				}
+			}
+		}
+
+		return self::selector_html( $key, $event, $message, $is_error, $force );
+	}
+
+	/**
+	 * Kleines Skript fuer die Auswahl, haengt am Admin-Skript des Plugins.
+	 *
+	 * @param string $hook Aktuelle Seite.
+	 */
+	public static function assets( $hook ) {
+		if ( false === strpos( (string) $hook, 'ffbooking' ) || ! FFBooking_Brevo::is_configured() || ! wp_script_is( 'ffbooking-admin', 'enqueued' ) ) {
+			return;
+		}
+
+		$script = <<<'JS'
+(function () {
+	function send(box, data) {
+		var body = new FormData();
+		body.append('action', 'ffbooking_brevo_template');
+		body.append('nonce', box.getAttribute('data-ffb-brevo-nonce'));
+		body.append('key', box.getAttribute('data-ffb-brevo-key'));
+		body.append('event', box.getAttribute('data-ffb-brevo-event'));
+		Object.keys(data).forEach(function (k) { body.append(k, data[k]); });
+		box.setAttribute('aria-busy', 'true');
+		box.querySelectorAll('select,button').forEach(function (el) { el.disabled = true; });
+		fetch(window.ajaxurl, { method: 'POST', credentials: 'same-origin', body: body })
+			.then(function (r) { return r.json(); })
+			.then(function (r) {
+				if (r && r.success && r.data && r.data.html) {
+					var wrap = document.createElement('div');
+					wrap.innerHTML = r.data.html;
+					if (wrap.firstElementChild) { box.replaceWith(wrap.firstElementChild); return; }
+				}
+				throw new Error('bad answer');
+			})
+			.catch(function () {
+				box.removeAttribute('aria-busy');
+				box.querySelectorAll('select,button').forEach(function (el) { el.disabled = false; });
+				var p = document.createElement('p');
+				p.style.color = '#b32d2e';
+				p.textContent = box.getAttribute('data-ffb-brevo-failed') || 'Error';
+				box.appendChild(p);
+			});
+	}
+	document.addEventListener('change', function (e) {
+		var sel = e.target.closest ? e.target.closest('[data-ffb-brevo-select]') : null;
+		if (sel) { send(sel.closest('.ffb-brevo-choice'), { do: 'save', value: sel.value }); }
+	});
+	document.addEventListener('click', function (e) {
+		var btn = e.target.closest ? e.target.closest('[data-ffb-brevo-do]') : null;
+		if (btn) { e.preventDefault(); send(btn.closest('.ffb-brevo-choice'), { do: btn.getAttribute('data-ffb-brevo-do') }); }
+	});
+})();
+JS;
+
+		wp_add_inline_script( 'ffbooking-admin', $script );
+	}
+
+	/**
+	 * Gelber Hinweis, solange der letzte Versand ueber Brevo gescheitert ist.
+	 */
+	public static function admin_notice() {
+		if ( ! current_user_can( 'manage_options' ) || ! FFBooking_Brevo::is_configured() ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$id     = $screen ? (string) $screen->id : '';
+		if ( 'dashboard' !== $id && false === strpos( $id, 'ffbooking' ) ) {
+			return;
+		}
+
+		$status = get_option( self::STATUS_OPTION, false );
+		if ( ! is_array( $status ) || empty( $status['time'] ) ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-warning"><p>%s</p></div>',
+			esc_html(
+				sprintf(
+					/* translators: 1: date and time, 2: error message */
+					__( 'Fines Finest Booking: Brevo could not send a booking email on %1$s (%2$s). The plugin email went out instead. This notice disappears as soon as sending through Brevo works again.', 'fines-finest-booking' ),
+					wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $status['time'] ),
+					(string) $status['message']
+				)
+			)
+		);
+	}
+
+	/*
+	 * ------------------------------------------------------------------
+	 * HTTP
+	 * ------------------------------------------------------------------
+	 */
+
+	/**
+	 * Anfrage an Brevo.
+	 *
+	 * @param string     $method  GET, POST oder DELETE.
+	 * @param string     $path    Pfad ab /v3, etwa /smtp/email.
+	 * @param array|null $body    Inhalt als Feld, wird JSON.
+	 * @param int        $timeout Sekunden.
+	 * @return array|WP_Error status (int) und body (Feld aus dem JSON).
+	 */
+	public static function request( $method, $path, $body = null, $timeout = self::TIMEOUT ) {
+		if ( ! FFBooking_Brevo::is_configured() ) {
+			return new WP_Error( 'ffbooking_brevo_off', __( 'No API key saved.', 'fines-finest-booking' ) );
+		}
+
+		$args = array(
+			'method'  => $method,
+			'timeout' => $timeout,
+			'headers' => array(
+				'api-key' => (string) ffbooking_get_setting( 'brevo_api_key' ),
+				'accept'  => 'application/json',
+			),
+		);
+		if ( null !== $body ) {
+			$args['headers']['Content-Type'] = 'application/json';
+			$args['body']                    = wp_json_encode( $body );
+		}
+
+		$response = wp_remote_request( self::API . $path, $args );
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error(
+				'ffbooking_brevo_unreachable',
+				sprintf(
+					/* translators: %s: error message */
+					__( 'Brevo could not be reached: %s', 'fines-finest-booking' ),
+					$response->get_error_message()
+				)
+			);
+		}
+
+		$decoded = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+
+		return array(
+			'status' => (int) wp_remote_retrieve_response_code( $response ),
+			'body'   => is_array( $decoded ) ? $decoded : array(),
+		);
+	}
+
+	/**
+	 * Fehler aus einer Antwort von Brevo, mit Meldung und Code von Brevo.
+	 *
+	 * @param array $result Ergebnis von request().
+	 * @return WP_Error
+	 */
+	public static function http_error( $result ) {
+		$status  = (int) $result['status'];
+		$message = isset( $result['body']['message'] ) ? (string) $result['body']['message'] : '';
+		$code    = isset( $result['body']['code'] ) ? (string) $result['body']['code'] : '';
+
+		if ( '' === $message ) {
+			/* translators: %d: HTTP status code */
+			$message = sprintf( __( 'Brevo responded with status %d.', 'fines-finest-booking' ), $status );
+		} elseif ( '' !== $code ) {
+			$message .= ' (' . $code . ')';
+		}
+
+		return new WP_Error( 'ffbooking_brevo_http_' . $status, $message, $status );
+	}
+}

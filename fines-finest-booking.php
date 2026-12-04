@@ -43,6 +43,7 @@ require_once FFBOOKING_DIR . 'includes/class-ffb-brevo.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-placeholders.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-mail-texts.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-mailer.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-brevo-mails.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-rest.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-shortcode.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-cron.php';
@@ -78,6 +79,7 @@ function ffbooking_init() {
 		FFBooking_Cron::init();
 		FFBooking_Google_Alert::init();
 		FFBooking_Privacy::init();
+		FFBooking_Brevo_Mails::init();
 	}
 	FFBooking_Shortcode::init();
 	FFBooking_Campaign::init();
