@@ -3,7 +3,7 @@
  * Plugin Name:       Fines Finest Booking
  * Plugin URI:        https://github.com/FinesFinest/fines-finest-booking
  * Description:       Appointment booking in your own design, with Google Calendar sync, Google Meet, confirmation emails and Brevo. All data stays in your own WordPress database.
- * Version:           1.8.0
+ * Version:           1.8.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Fines Finest
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FFBOOKING_VERSION', '1.8.0' );
+define( 'FFBOOKING_VERSION', '1.8.1' );
 define( 'FFBOOKING_FILE', __FILE__ );
 define( 'FFBOOKING_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FFBOOKING_URL', plugin_dir_url( __FILE__ ) );
@@ -190,7 +190,8 @@ function ffbooking_default_settings() {
 		'logo_widget'           => 0,
 		'load_css'              => 1,
 		'show_end_time'         => 0,
-		'allday_smart'          => 0,
+		'allday_recurring_block' => 1,
+		'allday_single_block'   => 1,
 		'delete_on_uninstall'   => 0,
 	);
 }

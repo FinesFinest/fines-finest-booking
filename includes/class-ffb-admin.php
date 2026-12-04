@@ -533,12 +533,17 @@ class FFBooking_Admin {
 	}
 
 	/**
-	 * Reiter "Ganztaegige Eintraege" speichern: Schalter und Entscheidungen der angezeigten Zeilen.
+	 * Reiter "Ganztaegige Eintraege" speichern: Grundeinstellung und umgestellte Zeilen.
+	 *
+	 * Als Entscheidung zaehlt nur, was auf der Seite umgeklickt wurde. Die uebrigen Zeilen kommen
+	 * mit dem Wert zurueck, den die Seite gezeigt hat, und folgen weiter der Grundeinstellung.
 	 */
 	protected static function save_allday() {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce prueft handle_actions().
-		$an     = ! empty( $_POST['ffb_allday_on'] );
+		$serie  = ! empty( $_POST['ffb_allday_recurring'] );
+		$einmal = ! empty( $_POST['ffb_allday_single'] );
 		$posted = isset( $_POST['ffb_allday'] ) && is_array( $_POST['ffb_allday'] ) ? wp_unslash( $_POST['ffb_allday'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Werte prueft merge_choices() gegen block und free, Schluessel gegen die geladene Liste.
+		$shown  = isset( $_POST['ffb_allday_shown'] ) && is_array( $_POST['ffb_allday_shown'] ) ? wp_unslash( $_POST['ffb_allday_shown'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Nur Vergleich mit $posted.
 		$zurueck = array();
 		foreach ( array( 'ffb_s', 'ffb_f', 'ffb_n', 'ffb_p' ) as $feld ) {
 			if ( isset( $_POST[ $feld ] ) && '' !== $_POST[ $feld ] ) {
@@ -547,22 +552,22 @@ class FFBooking_Admin {
 		}
 		// phpcs:enable
 
-		$settings                 = get_option( 'ffbooking_settings', array() );
-		$settings                 = is_array( $settings ) ? $settings : array();
-		$settings['allday_smart'] = $an ? 1 : 0;
+		$settings                           = get_option( 'ffbooking_settings', array() );
+		$settings                           = is_array( $settings ) ? $settings : array();
+		$settings['allday_recurring_block'] = $serie ? 1 : 0;
+		$settings['allday_single_block']    = $einmal ? 1 : 0;
+		unset( $settings['allday_smart'] );
 		update_option( 'ffbooking_settings', $settings, false );
 
-		if ( $posted ) {
+		$geaendert = FFBooking_Allday::changed_rows( $posted, $shown );
+		if ( $geaendert ) {
+			$rules    = FFBooking_Allday::rules();
 			$liste    = FFBooking_Allday::load_entries();
 			$defaults = array();
 			foreach ( $liste['entries'] as $entry ) {
-				$defaults[ $entry['key'] ] = ! empty( $entry['default'] );
+				$defaults[ $entry['key'] ] = FFBooking_Allday::entry_default( $entry, $rules );
 			}
-			$sauber = array();
-			foreach ( $posted as $key => $wert ) {
-				$sauber[ sanitize_text_field( (string) $key ) ] = sanitize_key( (string) $wert );
-			}
-			update_option( FFBooking_Allday::CHOICES_OPTION, FFBooking_Allday::merge_choices( FFBooking_Allday::choices(), $sauber, $defaults ), false );
+			update_option( FFBooking_Allday::CHOICES_OPTION, FFBooking_Allday::merge_choices( FFBooking_Allday::choices(), $geaendert, $defaults ), false );
 		}
 
 		// Belegte Zeiten neu holen.
@@ -1831,10 +1836,10 @@ class FFBooking_Admin {
 		$seite  = isset( $_GET['ffb_p'] ) ? absint( $_GET['ffb_p'] ) : 1;
 		// phpcs:enable
 
-		$an      = FFBooking_Allday::enabled();
+		$rules   = FFBooking_Allday::rules();
 		$liste   = FFBooking_Allday::load_entries();
 		$choices = FFBooking_Allday::choices();
-		$treffer = FFBooking_Allday::filter_entries( $liste['entries'], $suche, $filter, $choices );
+		$treffer = FFBooking_Allday::filter_entries( $liste['entries'], $suche, $filter, $choices, $rules );
 		$teil    = FFBooking_Allday::paginate( $treffer, $seite, $pro );
 		$basis   = admin_url( 'admin.php' );
 		$params  = array(
@@ -1846,7 +1851,7 @@ class FFBooking_Admin {
 		?>
 		<div class="ffb-panel" data-ffb-panel="allday">
 			<h2 id="ffb-allday"><?php esc_html_e( 'All-day entries', 'fines-finest-booking' ); ?></h2>
-			<p class="description" style="max-width:52em;"><?php esc_html_e( 'Google often marks all-day entries as busy. A birthday then blocks the whole day. Here you decide per entry. Rule: entries that repeat, such as birthdays, do not block. One-time entries, such as holidays, block. Entries with a time always block. Your Google Calendar stays as it is.', 'fines-finest-booking' ); ?></p>
+			<p class="description" style="max-width:52em;"><?php esc_html_e( 'Google marks all-day entries as busy. A birthday then prevents bookings for the whole day. Here you decide which all-day entries prevent bookings. Entries with a time always prevent bookings at their time. Your Google Calendar stays as it is.', 'fines-finest-booking' ); ?></p>
 
 			<?php if ( $liste['unreadable'] ) : ?>
 				<div class="notice notice-warning inline"><p>
@@ -1854,7 +1859,7 @@ class FFBooking_Admin {
 				echo esc_html(
 					sprintf(
 						/* translators: 1: calendar names, comma separated, 2: email address of the connected Google account */
-						__( 'For these calendars the plugin only sees free or busy: %1$s. All-day entries in them always block. To decide them here, share the calendar in the other Google account with %2$s and choose "See all event details".', 'fines-finest-booking' ),
+						__( 'For these calendars the plugin only sees when you are busy, not whether an entry is all-day: %1$s. All-day entries in them therefore always prevent bookings. To change this, share the calendar in its Google account with %2$s and choose "See all event details". The instructions are in the Google Calendar tab.', 'fines-finest-booking' ),
 						implode( ', ', $liste['unreadable'] ),
 						FFBooking_Google::connected_account()
 					)
@@ -1874,8 +1879,8 @@ class FFBooking_Admin {
 				<label><?php esc_html_e( 'Show', 'fines-finest-booking' ); ?>
 					<select name="ffb_f">
 						<option value="all" <?php selected( $filter, 'all' ); ?>><?php esc_html_e( 'all', 'fines-finest-booking' ); ?></option>
-						<option value="block" <?php selected( $filter, 'block' ); ?>><?php esc_html_e( 'only blocking', 'fines-finest-booking' ); ?></option>
-						<option value="free" <?php selected( $filter, 'free' ); ?>><?php esc_html_e( 'only not blocking', 'fines-finest-booking' ); ?></option>
+						<option value="block" <?php selected( $filter, 'block' ); ?>><?php esc_html_e( 'only "yes"', 'fines-finest-booking' ); ?></option>
+						<option value="free" <?php selected( $filter, 'free' ); ?>><?php esc_html_e( 'only "no"', 'fines-finest-booking' ); ?></option>
 					</select>
 				</label>
 				<label><?php esc_html_e( 'Per page', 'fines-finest-booking' ); ?>
@@ -1896,8 +1901,15 @@ class FFBooking_Admin {
 					<input type="hidden" name="<?php echo esc_attr( $ffbooking_feld ); ?>" value="<?php echo esc_attr( $ffbooking_wert ); ?>">
 				<?php endforeach; ?>
 
-				<p><label><input type="checkbox" name="ffb_allday_on" value="1" <?php checked( $an ); ?>> <strong><?php esc_html_e( 'Decide all-day entries individually', 'fines-finest-booking' ); ?></strong></label><br>
-				<span class="description"><?php esc_html_e( 'Off: every all-day entry marked as busy blocks the whole day, as before. Your choices below only take effect when this is on.', 'fines-finest-booking' ); ?></span></p>
+				<h3><?php esc_html_e( 'Default setting', 'fines-finest-booking' ); ?></h3>
+				<p class="description"><?php esc_html_e( 'Applies to all all-day entries that you do not change individually below.', 'fines-finest-booking' ); ?></p>
+				<p><label><input type="checkbox" name="ffb_allday_recurring" value="1" <?php checked( $rules['recurring'] ); ?>> <strong><?php esc_html_e( 'Recurring all-day entries prevent bookings', 'fines-finest-booking' ); ?></strong></label><br>
+				<span class="description"><?php esc_html_e( 'For example birthdays that repeat every year in Google. Untick this and bookings are possible on these days.', 'fines-finest-booking' ); ?></span></p>
+				<p><label><input type="checkbox" name="ffb_allday_single" value="1" <?php checked( $rules['single'] ); ?>> <strong><?php esc_html_e( 'One-time all-day entries prevent bookings', 'fines-finest-booking' ); ?></strong></label><br>
+				<span class="description"><?php esc_html_e( 'For example a holiday or a day off, also over several days. Untick this and bookings are possible on these days.', 'fines-finest-booking' ); ?></span></p>
+
+				<h3><?php esc_html_e( 'Individual all-day entries', 'fines-finest-booking' ); ?></h3>
+				<p class="description" style="max-width:52em;"><?php esc_html_e( 'Here are all all-day entries from today onwards. Next to each one you see whether it prevents bookings. If that does not fit, change it. For birthdays and other recurring entries your choice applies to every year.', 'fines-finest-booking' ); ?></p>
 
 				<?php if ( ! $liste['entries'] ) : ?>
 					<p><?php esc_html_e( 'No all-day entries from today onwards in the checked calendars.', 'fines-finest-booking' ); ?></p>
@@ -1921,12 +1933,13 @@ class FFBooking_Admin {
 							<th><?php esc_html_e( 'Date', 'fines-finest-booking' ); ?></th>
 							<th><?php esc_html_e( 'Title', 'fines-finest-booking' ); ?></th>
 							<th><?php esc_html_e( 'Calendar', 'fines-finest-booking' ); ?></th>
-							<th><?php esc_html_e( 'Blocks bookings?', 'fines-finest-booking' ); ?></th>
+							<th><?php esc_html_e( 'Prevent bookings?', 'fines-finest-booking' ); ?></th>
 						</tr></thead>
 						<tbody>
 						<?php foreach ( $teil['items'] as $ffbooking_e ) : ?>
 							<?php
-							$ffbooking_sperrt = FFBooking_Allday::entry_blocks( $ffbooking_e, $choices );
+							$ffbooking_sperrt = FFBooking_Allday::entry_blocks( $ffbooking_e, $choices, $rules );
+							$ffbooking_regel  = FFBooking_Allday::entry_default( $ffbooking_e, $rules );
 							$ffbooking_ts     = strtotime( $ffbooking_e['next'] . ' 12:00:00' );
 							$ffbooking_info   = array();
 							if ( $ffbooking_e['rule'] ) {
@@ -1945,14 +1958,15 @@ class FFBooking_Admin {
 								<td><?php echo esc_html( $ffbooking_e['calendar_nm'] ); ?></td>
 								<td>
 									<?php if ( $ffbooking_e['transparent'] ) : ?>
-										<?php esc_html_e( 'No. Marked as free in Google.', 'fines-finest-booking' ); ?>
+										<?php esc_html_e( 'No. Marked as available in Google.', 'fines-finest-booking' ); ?>
 									<?php else : ?>
 										<fieldset>
 											<legend class="screen-reader-text"><?php echo esc_html( $ffbooking_e['title'] ); ?></legend>
-											<label style="margin-right:1em;"><input type="radio" name="ffb_allday[<?php echo esc_attr( $ffbooking_e['key'] ); ?>]" value="block" <?php checked( $ffbooking_sperrt ); ?>> <?php esc_html_e( 'blocks', 'fines-finest-booking' ); ?></label>
-											<label><input type="radio" name="ffb_allday[<?php echo esc_attr( $ffbooking_e['key'] ); ?>]" value="free" <?php checked( ! $ffbooking_sperrt ); ?>> <?php esc_html_e( 'does not block', 'fines-finest-booking' ); ?></label>
-											<?php if ( isset( $choices[ $ffbooking_e['key'] ] ) ) : ?>
-												<br><span class="description"><?php esc_html_e( 'Your choice. The rule would say otherwise.', 'fines-finest-booking' ); ?></span>
+											<input type="hidden" name="ffb_allday_shown[<?php echo esc_attr( $ffbooking_e['key'] ); ?>]" value="<?php echo $ffbooking_sperrt ? 'block' : 'free'; ?>">
+											<label style="margin-right:1em;"><input type="radio" name="ffb_allday[<?php echo esc_attr( $ffbooking_e['key'] ); ?>]" value="block" <?php checked( $ffbooking_sperrt ); ?>> <?php echo esc_html_x( 'yes', 'prevent bookings', 'fines-finest-booking' ); ?></label>
+											<label><input type="radio" name="ffb_allday[<?php echo esc_attr( $ffbooking_e['key'] ); ?>]" value="free" <?php checked( ! $ffbooking_sperrt ); ?>> <?php echo esc_html_x( 'no', 'prevent bookings', 'fines-finest-booking' ); ?></label>
+											<?php if ( $ffbooking_sperrt !== $ffbooking_regel ) : ?>
+												<br><span class="description"><?php esc_html_e( 'Changed by you, different from the default setting.', 'fines-finest-booking' ); ?></span>
 											<?php endif; ?>
 										</fieldset>
 									<?php endif; ?>
@@ -2254,7 +2268,7 @@ class FFBooking_Admin {
 										);
 										?>
 										</li>
-										<li><?php esc_html_e( 'Choose "See all event details". Then you can decide all-day entries such as birthdays in the tab "All-day entries". "See only free/busy" works too, but then every all-day entry blocks.', 'fines-finest-booking' ); ?></li>
+										<li><?php esc_html_e( 'Choose "See all event details". Then you can decide all-day entries such as birthdays in the tab "All-day entries". "See only free/busy" works too, but then every all-day entry prevents bookings.', 'fines-finest-booking' ); ?></li>
 										<li><?php esc_html_e( 'Reload the calendar list. The calendar then appears here. Tick it and save.', 'fines-finest-booking' ); ?></li>
 									</ol>
 									<p><a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_do=calendars_refresh' ), 'ffbooking_calendars_refresh' ) ); ?>"><?php esc_html_e( 'Reload calendar list', 'fines-finest-booking' ); ?></a></p>

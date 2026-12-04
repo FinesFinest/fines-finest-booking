@@ -5,7 +5,7 @@ Tags: booking, appointments, google calendar, google meet, gdpr
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,12 @@ The plugin answers every link with the cancellation parameter itself. If the boo
 7. Settings with the setup status: every open step links to the next action.
 
 == Changelog ==
+
+= 1.8.1 =
+* All-day entries tab: the single switch is replaced by two default settings, "Recurring all-day entries prevent bookings" and "One-time all-day entries prevent bookings". Both are ticked by default, which is the behaviour before 1.8.0. Untick the first one so birthdays no longer prevent bookings. Sites that had switched on "Decide all-day entries individually" in 1.8.0 get the first box unticked automatically.
+* Changing a single entry now works without any switch. The column is called "Prevent bookings?" with yes and no.
+* Changing a default setting no longer turns the entries shown on the page into individual choices. Only entries you actually change are stored.
+* Clearer texts in the All-day entries tab and in the hint for private calendars.
 
 = 1.8.0 =
 * Logo: choose your logo from the media library under Settings, Design. It appears at the top of every email and, if you tick the box, above the booking calendar.

@@ -3,10 +3,11 @@
  * Ganztaegige Eintraege einzeln entscheiden.
  *
  * Google meldet ueber freeBusy nur "belegt", ohne zu sagen, ob ein Eintrag ganztaegig ist.
- * Ein Geburtstag im privaten Kalender sperrt dann den ganzen Tag. Ist die Einstellung an,
- * liest das Plugin die Eintraege einzeln: Eintraege mit Uhrzeit sperren wie bisher,
- * ganztaegige nach einer Regel (Serie sperrt nicht, einmalig sperrt) oder nach der
- * Entscheidung im Reiter "Ganztaegige Eintraege". Google selbst bleibt unveraendert.
+ * Ein Geburtstag im privaten Kalender verhindert dann Buchungen am ganzen Tag. Zwei Haken
+ * (Grundeinstellung) legen fest, ob wiederkehrende und einmalige ganztaegige Eintraege
+ * Buchungen verhindern, ab Werk beide an. Weicht etwas davon ab (Haken aus oder einzelner
+ * Eintrag umgestellt), liest das Plugin die Eintraege einzeln. Eintraege mit Uhrzeit
+ * verhindern Buchungen wie bisher. Google selbst bleibt unveraendert.
  *
  * @package FinesFinestBooking
  */
@@ -20,7 +21,7 @@ class FFBooking_Allday {
 
 	/**
 	 * Option mit den Entscheidungen: Schluessel "Kalender|Eintrag" => block oder free.
-	 * Gespeichert wird nur, was von der Regel abweicht. Keine Titel, nur Kennungen.
+	 * Gespeichert wird nur, was von der Grundeinstellung abweicht. Keine Titel, nur Kennungen.
 	 */
 	const CHOICES_OPTION = 'ffbooking_allday_choices';
 
@@ -35,12 +36,39 @@ class FFBooking_Allday {
 	const PER_PAGE = array( 10, 20, 50 );
 
 	/**
-	 * Ist die Einstellung an?
+	 * Grundeinstellung: Verhindern wiederkehrende und einmalige ganztaegige Eintraege Buchungen?
+	 *
+	 * Ab Werk beide ja, wie vor 1.8.0. Wer in 1.8.0 den Schalter "einzeln entscheiden" an hatte
+	 * (allday_smart), bekommt wiederkehrende Eintraege als "verhindern nicht".
+	 *
+	 * @return array Schluessel recurring und single, jeweils bool.
+	 */
+	public static function rules() {
+		$raw = get_option( 'ffbooking_settings', array() );
+		$raw = is_array( $raw ) ? $raw : array();
+
+		if ( isset( $raw['allday_recurring_block'] ) ) {
+			$serie = (bool) (int) $raw['allday_recurring_block'];
+		} else {
+			$serie = empty( $raw['allday_smart'] );
+		}
+		$einmal = isset( $raw['allday_single_block'] ) ? (bool) (int) $raw['allday_single_block'] : true;
+
+		return array(
+			'recurring' => $serie,
+			'single'    => $einmal,
+		);
+	}
+
+	/**
+	 * Muss das Plugin Eintraege einzeln lesen? Nur wenn etwas vom Verhalten ab Werk abweicht.
 	 *
 	 * @return bool
 	 */
 	public static function enabled() {
-		return (bool) (int) ffbooking_get_setting( 'allday_smart', 0 );
+		$rules = self::rules();
+
+		return ! $rules['recurring'] || ! $rules['single'] || (bool) self::choices();
 	}
 
 	/**
@@ -90,13 +118,16 @@ class FFBooking_Allday {
 	}
 
 	/**
-	 * Regel ab Werk: Serien (Geburtstage, Jahrestage) sperren nicht, einmalige Eintraege (Urlaub) schon.
+	 * Grundeinstellung fuer diesen Eintrag.
 	 *
-	 * @param array $event Eintrag.
-	 * @return bool Sperrt der Eintrag?
+	 * @param array      $event Eintrag.
+	 * @param array|null $rules Grundeinstellung, sonst aus den Einstellungen.
+	 * @return bool Verhindert der Eintrag Buchungen?
 	 */
-	public static function default_blocks( $event ) {
-		return ! self::is_recurring( $event );
+	public static function default_blocks( $event, $rules = null ) {
+		$rules = null === $rules ? self::rules() : $rules;
+
+		return self::is_recurring( $event ) ? ! empty( $rules['recurring'] ) : ! empty( $rules['single'] );
 	}
 
 	/**
@@ -105,15 +136,16 @@ class FFBooking_Allday {
 	 * @param string $calendar_id Kalender.
 	 * @param array  $event       Eintrag.
 	 * @param array  $choices     Entscheidungen.
+	 * @param array  $rules       Grundeinstellung.
 	 * @return bool
 	 */
-	public static function blocks( $calendar_id, $event, $choices ) {
+	public static function blocks( $calendar_id, $event, $choices, $rules = null ) {
 		$key = self::key( $calendar_id, $event );
 		if ( isset( $choices[ $key ] ) ) {
 			return 'block' === $choices[ $key ];
 		}
 
-		return self::default_blocks( $event );
+		return self::default_blocks( $event, $rules );
 	}
 
 	/**
@@ -139,10 +171,12 @@ class FFBooking_Allday {
 	 * @param array        $items       Eintraege aus events.list (singleEvents=true).
 	 * @param array        $choices     Entscheidungen.
 	 * @param DateTimeZone $tz          Zeitzone fuer ganztaegige Eintraege.
+	 * @param array|null   $rules       Grundeinstellung, sonst aus den Einstellungen.
 	 * @return array Liste aus [start_ts, end_ts].
 	 */
-	public static function busy_from_events( $calendar_id, $items, $choices, $tz ) {
-		$busy = array();
+	public static function busy_from_events( $calendar_id, $items, $choices, $tz, $rules = null ) {
+		$rules = null === $rules ? self::rules() : $rules;
+		$busy  = array();
 
 		foreach ( (array) $items as $event ) {
 			if ( ! is_array( $event ) ) {
@@ -160,7 +194,7 @@ class FFBooking_Allday {
 			}
 
 			if ( self::is_allday( $event ) ) {
-				if ( ! self::blocks( $calendar_id, $event, $choices ) ) {
+				if ( ! self::blocks( $calendar_id, $event, $choices, $rules ) ) {
 					continue;
 				}
 				$ende = isset( $event['end']['date'] ) ? $event['end']['date'] : $event['start']['date'];
@@ -263,7 +297,6 @@ class FFBooking_Allday {
 				'recurring'   => self::is_recurring( $event ),
 				'rule'        => self::rule_label( $event['recurrence'] ?? array() ),
 				'transparent' => isset( $event['transparency'] ) && 'transparent' === $event['transparency'],
-				'default'     => self::default_blocks( $event ),
 			);
 		}
 
@@ -292,13 +325,27 @@ class FFBooking_Allday {
 	}
 
 	/**
-	 * Sperrt ein Eintrag aus der Liste, mit Entscheidung?
+	 * Grundeinstellung fuer einen Eintrag aus der Liste.
 	 *
-	 * @param array $entry   Eintrag aus entries_from_items().
-	 * @param array $choices Entscheidungen.
+	 * @param array      $entry Eintrag aus entries_from_items().
+	 * @param array|null $rules Grundeinstellung.
 	 * @return bool
 	 */
-	public static function entry_blocks( $entry, $choices ) {
+	public static function entry_default( $entry, $rules = null ) {
+		$rules = null === $rules ? self::rules() : $rules;
+
+		return ! empty( $entry['recurring'] ) ? ! empty( $rules['recurring'] ) : ! empty( $rules['single'] );
+	}
+
+	/**
+	 * Verhindert ein Eintrag aus der Liste Buchungen, mit Entscheidung?
+	 *
+	 * @param array      $entry   Eintrag aus entries_from_items().
+	 * @param array      $choices Entscheidungen.
+	 * @param array|null $rules   Grundeinstellung.
+	 * @return bool
+	 */
+	public static function entry_blocks( $entry, $choices, $rules = null ) {
 		if ( ! empty( $entry['transparent'] ) ) {
 			return false;
 		}
@@ -306,19 +353,21 @@ class FFBooking_Allday {
 			return 'block' === $choices[ $entry['key'] ];
 		}
 
-		return ! empty( $entry['default'] );
+		return self::entry_default( $entry, $rules );
 	}
 
 	/**
-	 * Filtert nach Titel und nach "sperrt" oder "sperrt nicht".
+	 * Filtert nach Titel und nach "verhindert Buchungen" ja oder nein.
 	 *
 	 * @param array  $entries Eintraege.
 	 * @param string $search  Suchtext, Gross- und Kleinschreibung egal.
 	 * @param string $filter  all, block oder free.
 	 * @param array  $choices Entscheidungen.
+	 * @param array  $rules   Grundeinstellung.
 	 * @return array
 	 */
-	public static function filter_entries( $entries, $search, $filter, $choices ) {
+	public static function filter_entries( $entries, $search, $filter, $choices, $rules = null ) {
+		$rules  = null === $rules ? self::rules() : $rules;
 		$search = trim( (string) $search );
 		$out    = array();
 
@@ -326,7 +375,7 @@ class FFBooking_Allday {
 			if ( '' !== $search && false === ( function_exists( 'mb_stripos' ) ? mb_stripos( $entry['title'], $search ) : stripos( $entry['title'], $search ) ) ) {
 				continue;
 			}
-			$sperrt = self::entry_blocks( $entry, $choices );
+			$sperrt = self::entry_blocks( $entry, $choices, $rules );
 			if ( ( 'block' === $filter && ! $sperrt ) || ( 'free' === $filter && $sperrt ) ) {
 				continue;
 			}
@@ -360,13 +409,34 @@ class FFBooking_Allday {
 	}
 
 	/**
+	 * Zeilen, die auf der Seite umgeklickt wurden: gesendeter Wert anders als der gezeigte.
+	 *
+	 * @param array $posted Schluessel => block oder free, wie gesendet.
+	 * @param array $shown  Schluessel => block oder free, wie die Seite es gezeigt hat.
+	 * @return array Bereinigt, nur die geaenderten Zeilen.
+	 */
+	public static function changed_rows( $posted, $shown ) {
+		$out = array();
+		foreach ( (array) $posted as $key => $wert ) {
+			$key  = sanitize_text_field( (string) $key );
+			$wert = sanitize_key( (string) $wert );
+			$vor  = isset( $shown[ $key ] ) ? sanitize_key( (string) $shown[ $key ] ) : '';
+			if ( $wert !== $vor ) {
+				$out[ $key ] = $wert;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
 	 * Neue Entscheidungen aus dem Formular uebernehmen.
 	 *
-	 * Gespeichert wird nur, was von der Regel abweicht. Wer zur Regel zurueckstellt, loescht den Eintrag.
+	 * Gespeichert wird nur, was von der Grundeinstellung abweicht. Wer auf sie zurueckstellt, loescht den Eintrag.
 	 *
 	 * @param array $choices  Bisherige Entscheidungen.
 	 * @param array $posted   Schluessel => block oder free, nur die Zeilen der Seite.
-	 * @param array $defaults Schluessel => Regel (true = sperrt).
+	 * @param array $defaults Schluessel => Grundeinstellung (true = verhindert Buchungen).
 	 * @return array
 	 */
 	public static function merge_choices( $choices, $posted, $defaults ) {

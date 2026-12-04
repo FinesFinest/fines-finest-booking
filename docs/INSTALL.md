@@ -75,7 +75,7 @@ Im **anderen** Google-Konto, also dem, dem der Kalender gehört:
 2. Daneben auf das Dreipunkt-Menü, dann **Einstellungen und Freigabe**.
 3. Links auf **Geteilt mit**, dann **Personen und Gruppen hinzufügen**.
 4. Die Adresse des verbundenen Kontos eintragen, also das Konto, mit dem das Plugin verbunden ist.
-5. Als Berechtigung **„Alle Termindetails anzeigen"** wählen. Dann kannst du ganztägige Einträge wie Geburtstage im Reiter **Ganztägige Einträge** einzeln entscheiden (Abschnitt 3c). **„Nur Verfügbarkeit anzeigen (keine Details)"** reicht auch. Dann weiß das Plugin nur, wann du belegt bist, und jeder ganztägige Eintrag sperrt den ganzen Tag.
+5. Als Berechtigung **„Alle Termindetails anzeigen"** wählen. Dann kannst du ganztägige Einträge wie Geburtstage im Reiter **Ganztägige Einträge** einzeln festlegen (Abschnitt 3c). **„Nur Verfügbarkeit anzeigen (keine Details)"** reicht auch. Dann weiß das Plugin nur, wann du belegt bist, und jeder ganztägige Eintrag verhindert Buchungen am ganzen Tag.
 6. Auf **Senden** klicken. Das verbundene Konto bekommt eine Mail und muss den Link darin einmal anklicken.
 
 Danach erscheint der Kalender in den Plugin-Einstellungen in der Ankreuzliste. Die Liste ist zehn Minuten zwischengespeichert. Mit **Kalenderliste neu laden** unter „Privaten Kalender aus einem anderen Google-Konto dazunehmen“ holst du sie sofort.
@@ -84,17 +84,21 @@ Googles eigene Anleitung dazu: https://support.google.com/calendar/answer/37082?
 
 Ob die niedrigste Berechtigungsstufe für den Abruf über die Kalender-Schnittstelle genügt, steht bei Google nicht ausdrücklich. Die Probe ist einfach: Taucht der Kalender in der Ankreuzliste auf, reicht sie.
 
-## 3c. Ganztägige Einträge einzeln entscheiden
+## 3c. Ganztägige Einträge
 
-Google meldet ganztägige Einträge oft als belegt. Ein Geburtstag im privaten Kalender sperrt dann den ganzen Tag. Unter **Buchungen → Einstellungen → Ganztägige Einträge** entscheidest du das selbst.
+Google markiert ganztägige Einträge als belegt. Ein Geburtstag verhindert dann Buchungen am ganzen Tag. Unter **Buchungen → Einstellungen → Ganztägige Einträge** legst du fest, welche ganztägigen Einträge Buchungen verhindern. Termine mit Uhrzeit verhindern Buchungen zu ihrer Zeit immer. In deinem Google Kalender ändert sich nichts.
 
-- Schalter **Ganztägige Einträge einzeln entscheiden**. Ab Werk aus, dann bleibt alles wie bisher.
-- Ist er an, gilt diese Regel: Einträge, die sich wiederholen (Geburtstage), sperren nicht. Einmalige Einträge (Urlaub, auch über mehrere Tage) sperren. Einträge mit Uhrzeit sperren immer. Was in Google als „verfügbar“ markiert ist, sperrt nie.
-- Die Liste zeigt alle ganztägigen Einträge ab heute aus den geprüften Kalendern. Eine Serie steht nur einmal da, die Entscheidung gilt für alle Wiederholungen.
-- Suche nach Titel, Filter „alle“, „nur sperrt“, „nur sperrt nicht“ und 10, 20 oder 50 Einträge pro Seite.
-- Gespeichert wird nur, was von der Regel abweicht, und nur die Kennung des Eintrags, kein Titel. Dein Google Kalender bleibt unverändert.
-- Kalender, die nur mit „Nur Verfügbarkeit anzeigen“ freigegeben sind, kann das Plugin nicht einzeln lesen. Dort sperrt jeder ganztägige Eintrag weiter, der Reiter nennt diese Kalender.
+**Grundeinstellung.** Gilt für alle ganztägigen Einträge, die du nicht einzeln umstellst.
+- **Wiederkehrende ganztägige Einträge verhindern Buchungen.** Zum Beispiel Geburtstage, die du in Google jährlich wiederholst. Nimm den Haken raus, dann kann an diesen Tagen gebucht werden.
+- **Einmalige ganztägige Einträge verhindern Buchungen.** Zum Beispiel Urlaub oder ein freier Tag, auch über mehrere Tage. Nimm den Haken raus, dann kann an diesen Tagen gebucht werden.
 
+Ab Werk sind beide Haken gesetzt. Dann bleibt alles wie vor Version 1.8.0.
+
+**Einzelne ganztägige Einträge.** Die Liste zeigt alle ganztägigen Einträge ab heute aus den geprüften Kalendern. In der Spalte **Buchung verhindern?** stellst du jeden Eintrag auf ja oder nein. Ein Geburtstag steht nur einmal da, deine Wahl gilt für alle Jahre. Suche nach Titel, Filter „alle“, „nur ja“, „nur nein“ und 10, 20 oder 50 Einträge pro Seite.
+
+Gespeichert wird nur, was du einzeln umgestellt hast, und nur die Kennung des Eintrags, kein Titel. Was in Google als „verfügbar“ markiert ist, verhindert nie Buchungen.
+
+Kalender, die nur mit „Nur Verfügbarkeit anzeigen“ freigegeben sind, kann das Plugin nicht einzeln lesen. Dort verhindert jeder ganztägige Eintrag weiter Buchungen. Der Reiter nennt diese Kalender.
 ---
 
 ## 4. Mails einrichten

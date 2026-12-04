@@ -506,7 +506,7 @@ class FFBooking_Google {
 
 		$version   = (int) get_option( 'ffbooking_busy_cache_version', 1 );
 		$allday    = FFBooking_Allday::enabled();
-		$cache_key = 'ffbooking_busy_' . md5( $version . $from->format( 'c' ) . $to->format( 'c' ) . implode( ',', self::busy_calendar_ids() ) . ( $allday ? '|allday|' . wp_json_encode( FFBooking_Allday::choices() ) : '' ) );
+		$cache_key = 'ffbooking_busy_' . md5( $version . $from->format( 'c' ) . $to->format( 'c' ) . implode( ',', self::busy_calendar_ids() ) . ( $allday ? '|allday|' . wp_json_encode( array( FFBooking_Allday::rules(), FFBooking_Allday::choices() ) ) : '' ) );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
@@ -519,7 +519,7 @@ class FFBooking_Google {
 		$time_max = gmdate( 'Y-m-d\TH:i:s\Z', $to->getTimestamp() );
 
 		foreach ( self::busy_calendar_ids() as $id ) {
-			// Ganztaegige Eintraege einzeln entscheiden: dafuer die Eintraege selbst lesen.
+			// Weicht die Grundeinstellung fuer ganztaegige Eintraege ab: die Eintraege selbst lesen.
 			if ( $allday && self::can_read_details( $id ) ) {
 				$events = self::list_events(
 					$id,
@@ -530,7 +530,7 @@ class FFBooking_Google {
 					)
 				);
 				if ( ! is_wp_error( $events ) ) {
-					$busy = array_merge( $busy, FFBooking_Allday::busy_from_events( $id, $events, FFBooking_Allday::choices(), ffbooking_timezone() ) );
+					$busy = array_merge( $busy, FFBooking_Allday::busy_from_events( $id, $events, FFBooking_Allday::choices(), ffbooking_timezone(), FFBooking_Allday::rules() ) );
 					continue;
 				}
 				// Kein Einblick in Einzelheiten: wie bisher ueber freeBusy, dort zaehlen ganztaegige Eintraege als belegt.

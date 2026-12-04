@@ -13,6 +13,18 @@ use PHPUnit\Framework\TestCase;
 class AlldayTest extends TestCase {
 
 	/**
+	 * Geburtstage frei, Urlaub gesperrt: der Fall, fuer den die Funktion gebaut ist.
+	 */
+	const GEBURTSTAGE_FREI = array(
+		'recurring' => false,
+		'single'    => true,
+	);
+
+	protected function setUp(): void {
+		unset( $GLOBALS['ffbooking_test_options']['ffbooking_settings'], $GLOBALS['ffbooking_test_options']['ffbooking_allday_choices'] );
+	}
+
+	/**
 	 * Berlin.
 	 *
 	 * @return DateTimeZone
@@ -57,12 +69,12 @@ class AlldayTest extends TestCase {
 	}
 
 	public function test_serie_sperrt_nach_regel_nicht() {
-		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $this->geburtstag_instanz() ), array(), $this->tz() );
+		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $this->geburtstag_instanz() ), array(), $this->tz(), self::GEBURTSTAGE_FREI );
 		$this->assertSame( array(), $busy );
 	}
 
 	public function test_einmaliger_mehrtaegiger_eintrag_sperrt_ganze_tage() {
-		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $this->urlaub() ), array(), $this->tz() );
+		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $this->urlaub() ), array(), $this->tz(), self::GEBURTSTAGE_FREI );
 		$this->assertSame( array( array( $this->ts( '2026-12-10 00:00' ), $this->ts( '2026-12-13 00:00' ) ) ), $busy );
 		// Drei volle Tage, Winterzeit: 72 Stunden.
 		$this->assertSame( 72 * 3600, $busy[0][1] - $busy[0][0] );
@@ -74,7 +86,7 @@ class AlldayTest extends TestCase {
 			'start' => array( 'date' => '2027-03-27' ),
 			'end'   => array( 'date' => '2027-03-29' ),
 		);
-		$busy = FFBooking_Allday::busy_from_events( 'p', array( $e ), array(), $this->tz() );
+		$busy = FFBooking_Allday::busy_from_events( 'p', array( $e ), array(), $this->tz(), self::GEBURTSTAGE_FREI );
 		// 28.03.2027 hat nur 23 Stunden.
 		$this->assertSame( 47 * 3600, $busy[0][1] - $busy[0][0] );
 		$this->assertSame( $this->ts( '2027-03-29 00:00' ), $busy[0][1] );
@@ -82,18 +94,18 @@ class AlldayTest extends TestCase {
 
 	public function test_entscheidung_gilt_fuer_ganze_serie() {
 		$choices = array( 'privat|oma' => 'block' );
-		$busy    = FFBooking_Allday::busy_from_events( 'privat', array( $this->geburtstag_instanz() ), $choices, $this->tz() );
+		$busy    = FFBooking_Allday::busy_from_events( 'privat', array( $this->geburtstag_instanz() ), $choices, $this->tz(), self::GEBURTSTAGE_FREI );
 		$this->assertSame( array( array( $this->ts( '2026-12-10 00:00' ), $this->ts( '2026-12-11 00:00' ) ) ), $busy );
 	}
 
 	public function test_entscheidung_gilt_nur_im_eigenen_kalender() {
 		$choices = array( 'anderer|oma' => 'block' );
-		$busy    = FFBooking_Allday::busy_from_events( 'privat', array( $this->geburtstag_instanz() ), $choices, $this->tz() );
+		$busy    = FFBooking_Allday::busy_from_events( 'privat', array( $this->geburtstag_instanz() ), $choices, $this->tz(), self::GEBURTSTAGE_FREI );
 		$this->assertSame( array(), $busy );
 	}
 
 	public function test_urlaub_kann_freigegeben_werden() {
-		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $this->urlaub() ), array( 'privat|urlaub1' => 'free' ), $this->tz() );
+		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $this->urlaub() ), array( 'privat|urlaub1' => 'free' ), $this->tz(), self::GEBURTSTAGE_FREI );
 		$this->assertSame( array(), $busy );
 	}
 
@@ -108,7 +120,7 @@ class AlldayTest extends TestCase {
 		$storniert           = $this->urlaub();
 		$storniert['status'] = 'cancelled';
 		// Auch eine Entscheidung "sperrt" aendert daran nichts.
-		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $frei, $abgesagt, $storniert ), array( 'privat|urlaub1' => 'block' ), $this->tz() );
+		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $frei, $abgesagt, $storniert ), array( 'privat|urlaub1' => 'block' ), $this->tz(), self::GEBURTSTAGE_FREI );
 		$this->assertSame( array(), $busy );
 	}
 
@@ -119,7 +131,7 @@ class AlldayTest extends TestCase {
 			'start'            => array( 'dateTime' => '2026-12-10T09:00:00+01:00' ),
 			'end'              => array( 'dateTime' => '2026-12-10T10:30:00+01:00' ),
 		);
-		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $e ), array( 'privat|jourfixe' => 'free' ), $this->tz() );
+		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $e ), array( 'privat|jourfixe' => 'free' ), $this->tz(), self::GEBURTSTAGE_FREI );
 		$this->assertSame( array( array( $this->ts( '2026-12-10 09:00' ), $this->ts( '2026-12-10 10:30' ) ) ), $busy );
 	}
 
@@ -169,41 +181,44 @@ class AlldayTest extends TestCase {
 	public function test_liste_zeigt_nur_ganztaegige_und_serie_einmal() {
 		$e = FFBooking_Allday::entries_from_items( 'privat', 'Privat', $this->liste_roh(), '2026-12-04' );
 		$this->assertCount( 3, $e );
+		$r = self::GEBURTSTAGE_FREI;
 
 		$this->assertSame( 'privat|oma', $e[0]['key'] );
 		$this->assertSame( '2026-12-10', $e[0]['next'] );
 		$this->assertSame( 'every year', $e[0]['rule'] );
 		$this->assertTrue( $e[0]['recurring'] );
-		$this->assertFalse( $e[0]['default'] );
+		$this->assertFalse( FFBooking_Allday::entry_default( $e[0], $r ) );
+		$this->assertTrue( FFBooking_Allday::entry_default( $e[0], array( 'recurring' => true, 'single' => true ) ) );
 		$this->assertSame( 'Privat', $e[0]['calendar_nm'] );
 
 		$this->assertSame( 'privat|urlaub1', $e[1]['key'] );
 		$this->assertSame( 3, $e[1]['days'] );
 		$this->assertSame( '', $e[1]['rule'] );
-		$this->assertTrue( $e[1]['default'] );
+		$this->assertTrue( FFBooking_Allday::entry_default( $e[1], $r ) );
+		$this->assertFalse( FFBooking_Allday::entry_default( $e[1], array( 'recurring' => true, 'single' => false ) ) );
 
 		$this->assertSame( '(no title)', $e[2]['title'] );
 		$this->assertTrue( $e[2]['transparent'] );
-		$this->assertFalse( FFBooking_Allday::entry_blocks( $e[2], array( 'privat|ohne' => 'block' ) ) );
+		$this->assertFalse( FFBooking_Allday::entry_blocks( $e[2], array( 'privat|ohne' => 'block' ), $r ) );
 	}
 
 	public function test_suche_und_filter() {
 		$e       = FFBooking_Allday::entries_from_items( 'privat', 'Privat', $this->liste_roh(), '2026-12-04' );
 		$choices = array();
 
-		$this->assertCount( 1, FFBooking_Allday::filter_entries( $e, 'oma', 'all', $choices ) );
-		$this->assertCount( 1, FFBooking_Allday::filter_entries( $e, 'SYLT', 'all', $choices ) );
-		$this->assertCount( 0, FFBooking_Allday::filter_entries( $e, 'Hochzeit', 'all', $choices ) );
-		$this->assertCount( 3, FFBooking_Allday::filter_entries( $e, '  ', 'all', $choices ) );
+		$this->assertCount( 1, FFBooking_Allday::filter_entries( $e, 'oma', 'all', $choices, self::GEBURTSTAGE_FREI ) );
+		$this->assertCount( 1, FFBooking_Allday::filter_entries( $e, 'SYLT', 'all', $choices, self::GEBURTSTAGE_FREI ) );
+		$this->assertCount( 0, FFBooking_Allday::filter_entries( $e, 'Hochzeit', 'all', $choices, self::GEBURTSTAGE_FREI ) );
+		$this->assertCount( 3, FFBooking_Allday::filter_entries( $e, '  ', 'all', $choices, self::GEBURTSTAGE_FREI ) );
 
-		$sperrt = FFBooking_Allday::filter_entries( $e, '', 'block', $choices );
+		$sperrt = FFBooking_Allday::filter_entries( $e, '', 'block', $choices, self::GEBURTSTAGE_FREI );
 		$this->assertSame( array( 'privat|urlaub1' ), array_column( $sperrt, 'key' ) );
-		$frei = FFBooking_Allday::filter_entries( $e, '', 'free', $choices );
+		$frei = FFBooking_Allday::filter_entries( $e, '', 'free', $choices, self::GEBURTSTAGE_FREI );
 		$this->assertSame( array( 'privat|oma', 'privat|ohne' ), array_column( $frei, 'key' ) );
 
 		// Nach der Entscheidung "Oma sperrt" wandert sie in den anderen Filter.
 		$choices = array( 'privat|oma' => 'block' );
-		$this->assertSame( array( 'privat|oma', 'privat|urlaub1' ), array_column( FFBooking_Allday::filter_entries( $e, '', 'block', $choices ), 'key' ) );
+		$this->assertSame( array( 'privat|oma', 'privat|urlaub1' ), array_column( FFBooking_Allday::filter_entries( $e, '', 'block', $choices, self::GEBURTSTAGE_FREI ), 'key' ) );
 	}
 
 	public function test_blaettern() {
@@ -249,5 +264,53 @@ class AlldayTest extends TestCase {
 		// Entscheidungen fuer Eintraege, die nicht auf der Seite stehen, bleiben.
 		$c = FFBooking_Allday::merge_choices( array( 'privat|alt' => 'free' ), array( 'privat|urlaub1' => 'free' ), $defaults );
 		$this->assertSame( array( 'privat|alt' => 'free', 'privat|urlaub1' => 'free' ), $c );
+	}
+	public function test_ab_werk_verhindern_alle_ganztaegigen_eintraege_buchungen() {
+		$this->assertSame( array( 'recurring' => true, 'single' => true ), FFBooking_Allday::rules() );
+		$this->assertFalse( FFBooking_Allday::enabled() );
+		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $this->geburtstag_instanz(), $this->urlaub() ), array(), $this->tz() );
+		$this->assertCount( 2, $busy );
+	}
+
+	public function test_beide_haken_aus_nichts_ganztaegiges_verhindert_buchungen() {
+		$busy = FFBooking_Allday::busy_from_events( 'privat', array( $this->geburtstag_instanz(), $this->urlaub() ), array(), $this->tz(), array( 'recurring' => false, 'single' => false ) );
+		$this->assertSame( array(), $busy );
+	}
+
+	public function test_schalter_aus_180_wird_zu_geburtstage_frei() {
+		update_option( 'ffbooking_settings', array( 'allday_smart' => 1 ) );
+		$this->assertSame( self::GEBURTSTAGE_FREI, FFBooking_Allday::rules() );
+		$this->assertTrue( FFBooking_Allday::enabled() );
+
+		update_option( 'ffbooking_settings', array( 'allday_smart' => 0 ) );
+		$this->assertSame( array( 'recurring' => true, 'single' => true ), FFBooking_Allday::rules() );
+
+		// Gespeicherte Haken haben Vorrang vor dem alten Schalter.
+		update_option( 'ffbooking_settings', array( 'allday_smart' => 1, 'allday_recurring_block' => 1, 'allday_single_block' => 0 ) );
+		$this->assertSame( array( 'recurring' => true, 'single' => false ), FFBooking_Allday::rules() );
+	}
+
+	public function test_einzelne_entscheidung_schaltet_einzeln_lesen_ein() {
+		update_option( 'ffbooking_allday_choices', array( 'privat|urlaub1' => 'free' ) );
+		$this->assertTrue( FFBooking_Allday::enabled() );
+	}
+
+	public function test_nur_umgeklickte_zeilen_zaehlen() {
+		$posted = array( 'privat|oma' => 'block', 'privat|urlaub1' => 'free', 'privat|neu' => 'free' );
+		$shown  = array( 'privat|oma' => 'block', 'privat|urlaub1' => 'block' );
+		$this->assertSame( array( 'privat|urlaub1' => 'free', 'privat|neu' => 'free' ), FFBooking_Allday::changed_rows( $posted, $shown ) );
+		$this->assertSame( array(), FFBooking_Allday::changed_rows( $shown, $shown ) );
+	}
+
+	/**
+	 * Haken "wiederkehrende verhindern Buchungen" raus und gleichzeitig speichern:
+	 * Die Zeilen der Seite kommen unveraendert zurueck und duerfen nicht als Entscheidung landen.
+	 */
+	public function test_haken_aendern_ohne_umklicken_speichert_keine_entscheidung() {
+		$shown    = array( 'privat|oma' => 'block', 'privat|urlaub1' => 'block' );
+		$posted   = $shown;
+		$defaults = array( 'privat|oma' => false, 'privat|urlaub1' => true );
+		$c        = FFBooking_Allday::merge_choices( array(), FFBooking_Allday::changed_rows( $posted, $shown ), $defaults );
+		$this->assertSame( array(), $c );
 	}
 }
