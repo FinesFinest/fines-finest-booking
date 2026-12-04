@@ -17,31 +17,48 @@ Ehrliche Grenze, die auch in der Oberfläche steht: Wer Admin-Rechte oder Zugang
 
 ## Ablauf
 
+Fines Entscheidung vom 04.12.2026: Das Google-Projekt gehört der Kund*in (Weg C, siehe Frage 1). Jede Aufgabe bekommt eine eigene Mail mit eigenem Link. So kann die Kund*in Brevo heute erledigen und Google morgen, oder Brevo an jemand anderen weitergeben, der das Konto betreut.
+
+| Link | Wofür | Voraussetzung |
+|---|---|---|
+| 1 Google | Google-Projekt anlegen, Client-ID und Secret eintragen, Kalender verbinden | keine |
+| 2 Brevo | Brevo-Schlüssel eintragen | keine |
+| 3 Ganztägige Einträge | entscheiden, welche ganztägigen Einträge Buchungen verhindern | Google ist verbunden |
+
 ### Bei der Webdesigner*in (Backend, braucht `manage_options`)
 
-Neuer Kasten „Einrichtung per Link“ in den Einstellungen, oben im Einrichtungsstand, sobald Google oder Brevo fehlt.
+Neuer Reiter „Einrichtung per Link“ in den Einstellungen. Der Einrichtungsstand verweist darauf, sobald Google oder Brevo fehlt.
 
-1. Felder: Name der Kund*in, Mailadresse der Kund*in, Häkchen „Google-Kalender verbinden“ und „Brevo-Schlüssel eintragen“, Auswahl „Google-Projekt“:
-   - „Client-ID und Secret sind schon eingetragen“ (die Kund*in klickt nur noch „Mit Google verbinden“),
-   - „Die Kund*in legt das Google-Projekt selbst an“ (der Link führt durch den Assistenten, siehe Frage 2).
-   Gültigkeit: 24 Stunden, 3 Tage oder 7 Tage (Vorschlag: 7 Tage ab Werk, siehe offene Fragen).
-   Feld „Persönliche Nachricht“ (optional) und Haken „Hinweis auf Fines Finest Booking zeigen“ (siehe Abschnitt zu Fines Ergänzung). Daneben eine Vorschau der Mail mit dem festen Grundtext.
-2. Knopf „Link erstellen“. Das Plugin zeigt den Link genau einmal zum Kopieren und bietet „Per Mail schicken“ an. Danach steht nur noch „Link erstellt am …, gültig bis …, für …“ da. Wer den Link verloren hat, erstellt einen neuen, der alte wird dabei ungültig.
-3. Statuszeilen, solange der Link läuft: „Noch nicht geöffnet“, „Geöffnet am …“, „Google: verbunden als …“, „Brevo: Schlüssel gespeichert, endet auf …4f2a“, „Gesperrt nach zu vielen Fehlversuchen“. Knopf „Link widerrufen“.
-4. Ist alles erledigt, bekommt die Webdesigner*in eine Mail „Einrichtung abgeschlossen“ (an die eigene Adresse des Kontos, das den Link erstellt hat). Darin der Hinweis, dass noch die Brevo-Liste zu wählen ist. Die Liste wählt die Webdesigner*in im Backend, das geht mit dem gespeicherten Schlüssel, ohne ihn zu sehen.
+1. Einmal eintragen: Name und Mailadresse der Kund*in, optional eine persönliche Nachricht (siehe Abschnitt „Was fest ist und was anpassbar“).
+2. Je Link eine Zeile mit Knopf „Link schicken“ und „Link kopieren“, Gültigkeit 24 Stunden, 3 Tage oder 7 Tage (Vorschlag ab Werk: 7 Tage). Link 3 ist erst aktiv, wenn Google verbunden ist. Daneben je Zeile eine Vorschau der Mail mit dem festen Grundtext.
+3. Der Link steht genau einmal zum Kopieren da. Wer ihn verloren hat, schickt einen neuen, der alte wird dabei ungültig.
+4. Statuszeilen je Link: „Noch nicht geöffnet“, „Geöffnet am …“, „Erledigt am …“, „Abgelaufen“, „Gesperrt“. Bei Google zusätzlich „Verbunden als …“, bei Brevo „Schlüssel gespeichert, endet auf …4f2a“, bei Link 3 „12 Einträge entschieden“. Knopf „Link widerrufen“ je Zeile.
+5. Ist ein Link erledigt, bekommt die Webdesigner*in eine Mail („Google ist verbunden“, „Brevo-Schlüssel ist gespeichert, wähl jetzt die Liste“, „Ganztägige Einträge sind entschieden“). Die Brevo-Liste wählt die Webdesigner*in im Backend, das geht mit dem gespeicherten Schlüssel, ohne ihn zu sehen.
 
-Es gibt immer nur einen aktiven Link je Website. Das hält Speicher und Oberfläche einfach.
+Je Link gibt es höchstens einen aktiven Link je Website.
 
 ### Bei der Kund*in (Website-Seite ohne Anmeldung)
 
-Adresse: `https://website-der-kundin.de/?ffbooking_setup=<Schlüssel>`. Eine eigene schlichte Seite des Plugins im Design der Buchung (wie die eigene Absage-Seite seit 1.2), nicht in wp-admin. Grund: Viele Sicherheits-Plugins sperren wp-admin für Besucher*innen ohne Anmeldung.
+Adresse: `https://website-der-kundin.de/?ffbooking_setup=<Schlüssel>`. Eine eigene schlichte Seite des Plugins im Design der Buchung (wie die eigene Absage-Seite), nicht in wp-admin. Grund: Viele Sicherheits-Plugins sperren wp-admin für Besucher*innen ohne Anmeldung.
 
-1. Beim ersten Aufruf setzt das Plugin ein Sitzungs-Cookie mit dem Schlüssel und leitet auf `?ffbooking_setup=1` um. Der Schlüssel verschwindet damit aus Adressleiste, Verlauf und Server-Logs der folgenden Aufrufe.
-2. Begrüßung mit dem Namen der Website und der Webdesigner*in, darunter die Schritte als Karten mit Zustand (offen, erledigt, Problem).
-3. Schritt „Mit Google verbinden“: Knopf, Google-Anmeldung im Konto der Kund*in, Rückkehr auf dieselbe Seite. Klappt es, steht dort „Verbunden als …“. Klappt es nicht, steht dort sofort, was los ist, mit den Erklärungen, die `FFBooking_Google_Check` schon kennt (abgewählter Haken, falsche Weiterleitungs-URI, abgelaufene Anmeldung).
-4. Nur im Modus „Kund*in legt das Google-Projekt selbst an“: davor die Schritte 1 bis 7 des Assistenten mit Links in die Cloud Console, Kopierzeilen und den zwei Feldern für Client-ID und Secret samt „Bei Google prüfen“.
-5. Schritt „Brevo-Schlüssel eintragen“: Anleitung mit direktem Link zur Schlüsselseite in Brevo, ein Feld, Knopf „Prüfen und speichern“. Das Plugin fragt Brevo (`GET /v3/account`, wie der heutige Brevo-Test), bevor es speichert. Lehnt Brevo ab, steht der Grund sofort da, gespeichert wird nichts.
-6. Sind alle gewählten Schritte grün: „Fertig“-Seite, Link verbraucht, Mail an die Webdesigner*in.
+Für alle drei Links gleich: Beim ersten Aufruf setzt das Plugin ein Sitzungs-Cookie mit dem Schlüssel und leitet auf `?ffbooking_setup=1` um. Der Schlüssel verschwindet damit aus Adressleiste, Verlauf und Server-Logs. Oben steht die persönliche Nachricht der Webdesigner*in, falls es eine gibt, darunter die Schritte als Karten mit Zustand (offen, erledigt, Problem). Jeder Fehler steht sofort auf der Seite.
+
+Link 1 Google, so läuft es für die Kund*in (etwa 10 bis 15 Minuten, am Computer, nicht am Handy):
+
+1. In Google anmelden, mit dem Konto, in dessen Kalender die Termine landen sollen. Knopf „Projekt anlegen“ öffnet die Cloud Console, Name eintragen, „Erstellen“.
+2. Knopf „Kalender-Schnittstelle einschalten“, dort „Aktivieren“.
+3. Knopf „Anmeldung einrichten“: im privaten Modus („Personal“), falls er sich im Probelauf bewährt. Sonst wie heute „External“ plus Veröffentlichen (Schritt 3 und 7 des Assistenten).
+4. Knopf „Zugang erstellen“: Typ Webanwendung, Weiterleitungs-URI per Kopierknopf einfügen, „Erstellen“.
+5. Client-ID und Secret in die zwei Felder der Seite kopieren. Das Plugin prüft sie sofort bei Google.
+6. „Mit Google verbinden“, Haken anlassen, fertig.
+
+Das ist der Assistent aus `class-ffb-google-wizard.php` mit denselben Texten, nur auf der Einladungsseite statt im Backend (siehe Frage 2). Client-ID und Secret gehen direkt von der Kund*in in die Einstellungen, niemand muss sie weitergeben.
+
+Link 2 Brevo: Anleitung mit direktem Link zur Schlüsselseite in Brevo, ein Feld, „Prüfen und speichern“. Das Plugin fragt Brevo (`GET /v3/account`, wie der heutige Brevo-Test), bevor es speichert. Lehnt Brevo ab, steht der Grund sofort da, gespeichert wird nichts.
+
+Link 3 Ganztägige Einträge: siehe eigener Abschnitt weiter unten.
+
+Wenn die Kund*in nicht allein klarkommt: Die Webdesigner*in begleitet sie per Bildschirmfreigabe, die Kund*in klickt selbst. Das Projekt liegt trotzdem in ihrem Konto. Diesen Satz sagt auch der Grundtext der Mail („Wenn du hängst, melde dich bei %s, ihr macht es zusammen am Bildschirm.“).
 
 ## Sicherheit
 
@@ -51,7 +68,7 @@ Adresse: `https://website-der-kundin.de/?ffbooking_setup=<Schlüssel>`. Eine eig
 | Zufälliger Schlüssel | 32 Byte aus `random_bytes()`, als Hex 64 Zeichen. Nicht erratbar. |
 | Nur Hash gespeichert | Gespeichert wird `hash_hmac( 'sha256', Schlüssel, ffbooking_secret )`. Vergleich mit `hash_equals()`. Ein Datenbank-Auszug verrät den Link nicht. Kein `wp_salt()` (Vorgabe aus der zweiten Prüfmail von wordpress.org). |
 | Zeitlich begrenzt | Ablaufzeit im Datensatz, Prüfung bei jedem Aufruf. Der tägliche Lauf `ffbooking_cleanup` löscht abgelaufene Links. |
-| Einmalig | Sind alle gewählten Schritte erledigt, wird der Link verbraucht (Datensatz bleibt nur als Status ohne Hash). Ein neuer Link macht den alten ungültig. |
+| Einmalig | Ist die Aufgabe eines Links erledigt, wird er verbraucht (Datensatz bleibt nur als Status ohne Hash). Link 3 erst mit „Fertig“ oder Ablauf. Ein neuer Link derselben Art macht den alten ungültig. Jeder Link kann nur seine eigene Aufgabe. |
 | Widerrufbar | Knopf „Link widerrufen“ im Backend (Nonce, `manage_options`). |
 | Sperre nach Fehlversuchen | Falscher oder abgelaufener Schlüssel: Zähler je IP (HMAC der IP wie beim Buchungs-Rate-Limit), ab 10 Fehlversuchen in einer Stunde Sperre für eine Stunde. Brevo-Schlüssel: nach 5 abgelehnten Schlüsseln wird der Link gesperrt und die Webdesigner*in bekommt eine Mail. Google-Abbrüche zählen nicht, die sind meist harmlos. |
 | Schutz der Formulare | Kein WordPress-Nonce (Besucher*innen ohne Anmeldung teilen sich Nonces). Stattdessen ein HMAC-Formular-Token aus Link und Cookie, wie beim Buchungsformular. Cookie mit `HttpOnly`, `SameSite=Lax` (Lax ist nötig, weil Google per Weiterleitung zurückkommt). |
@@ -60,11 +77,20 @@ Adresse: `https://website-der-kundin.de/?ffbooking_setup=<Schlüssel>`. Eine eig
 | Nichts verraten | `noindex`, `nocache_headers()`, `Referrer-Policy: no-referrer` (der Link geht nicht als Referrer an Google oder Brevo), `X-Frame-Options: DENY`. Gespeicherte Schlüssel kommen nie zurück in die Seite. |
 | Fehler sichtbar | Jeder Fehler steht sofort auf der Seite, in einfachen Worten, mit dem nächsten Schritt. Kein stilles Scheitern, auch nicht beim Mailversand: Scheitert die Mail an die Webdesigner*in, steht der Status trotzdem im Backend. |
 
-Dazu im Backend, auch ohne Einladung sinnvoll: Die Felder für Client-Secret und Brevo-Schlüssel stehen heute als Klartext im `value` der Seite (Typ password, aber im Quelltext lesbar). Neu: gespeicherte Werte werden nicht mehr ausgegeben. Das Feld zeigt „Gespeichert, endet auf …4f2a“, leer lassen heißt „bleibt“, Knopf „Ersetzen“ öffnet das Feld. Sonst wäre „niemand sieht den Schlüssel“ nach einem Rechtsklick auf „Seitenquelltext“ erledigt.
+### Geheime Felder im Backend (auch ohne Einladung, Fine 04.12.2026: ja)
+
+Heute: Client-Secret und Brevo-Schlüssel stehen im `value` der Einstellungsseite (Feld vom Typ password, im Quelltext lesbar). Sichtbar ist das nur für angemeldete Personen mit Admin-Rechten (`manage_options`) auf genau dieser Website. Besucher*innen sehen es nicht, andere Websites mit dem Plugin auch nicht, jede Installation hat ihre eigene Datenbank.
+
+Neu, in drei Schichten:
+1. Maskieren (fest): Gespeicherte Werte kommen nie mehr in die Seite. Das Feld zeigt „Gespeichert, endet auf …4f2a“, leer lassen heißt „bleibt“, Knopf „Ersetzen“ öffnet ein leeres Feld. Die Prüfknöpfe arbeiten weiter mit dem gespeicherten Wert auf dem Server. So machen es übliche Plugins mit API-Schlüsseln.
+2. Verschlüsselt speichern: Secret, Brevo-Schlüssel und Google-Refresh-Token liegen verschlüsselt in der Datenbank (`sodium_crypto_secretbox`, in PHP ab 7.2 eingebaut, WordPress bringt seit 5.2 einen Ersatz mit). Der Schlüssel dafür steht in `wp-config.php`, wenn dort `FFBOOKING_ENCRYPTION_KEY` gesetzt ist, sonst in `ffbooking_secret`. Hilft gegen einen gestohlenen Datenbank-Auszug oder ein Backup in falschen Händen, aber nur mit Schlüssel in `wp-config.php` wirklich. Wer volle Admin-Rechte hat, kann Code ausführen und kommt immer an alles, das kann kein Plugin verhindern.
+3. Optional Konstanten in `wp-config.php`: `FFBOOKING_BREVO_API_KEY`, `FFBOOKING_GOOGLE_CLIENT_SECRET`. Sind sie gesetzt, nimmt das Plugin diese Werte, das Feld zeigt „Steht in wp-config.php“. Für Agenturen, die Schlüssel nicht in der Datenbank haben wollen.
+
+Migration beim Update: vorhandene Klartextwerte beim ersten Laden verschlüsseln, ohne Erhöhung von `FFBOOKING_DB_VERSION` (eigene Merk-Option `ffbooking_secrets_encrypted`). Fällt die Entschlüsselung aus (Schlüssel in `wp-config.php` geändert), meldet das Plugin das wie eine gestörte Google-Verbindung, statt still zu scheitern.
 
 ## Frage 1: Muss jede Kund*in ein eigenes Google-Projekt anlegen?
 
-Kurz: Ein gemeinsames Projekt der Webdesigner*in für viele Websites ist keine gute Idee. Ein Projekt je Website bleibt richtig. Neu ist, dass die Kund*in es mit dem „privaten Modus“ von Google deutlich leichter anlegen kann als bisher.
+Kurz: Ein gemeinsames Projekt der Webdesigner*in für viele Websites ist keine gute Idee. Sauber ist ein Projekt im eigenen Google-Konto der Kund*in, das bleibt auch bei einem Wechsel der Webdesigner*in ihres. Neu ist, dass sie es mit dem „privaten Modus“ von Google wohl deutlich leichter anlegen kann als bisher.
 
 Recherchiert am 04.12.2026 auf den Seiten von Google. Was dort nicht steht, steht hier als „nicht belegt“.
 
@@ -84,11 +110,15 @@ Recherchiert am 04.12.2026 auf den Seiten von Google. Was dort nicht steht, steh
 
 | Weg | Ergebnis |
 |---|---|
-| A: Ein Projekt der Webdesigner*in für alle Kund*innen | Nicht empfohlen. Ab mehr als 100 Kund*innen Prüfung nötig, dann höchstens 10 Domains je Projekt, jede Domain in der Search Console bestätigen, neue Prüfung je neuer Website. Ohne Prüfung Warnseite und 100 Nutzer*innen für immer. Dazu müsste dasselbe Secret in jeder Kund*innen-Datenbank liegen, ein gehackter Shop gefährdet alle. Und Fine hatte am 27.11.2026 mit derselben Abwägung für ihre eigene zentrale App schon Nein gesagt. |
-| B: Ein Projekt je Kund*in im Konto der Webdesigner*in | Möglich, Fall „weniger als 100 bekannte Nutzer*innen“. Die Kund*in sieht die Warnseite „nicht überprüft“ und muss über „Erweitert“ weiter. Der private Modus geht hier nicht, weil die Kund*in nicht die Person ist, die das Projekt angelegt hat. Abhängigkeit: Löscht die Webdesigner*in das Projekt oder bleibt es sechs Monate ungenutzt, endet die Verbindung. Empfehlung im Plugin-Text: die Kund*in als zweite Inhaberin des Projekts eintragen. Für die Kund*in am bequemsten, sie klickt nur „Mit Google verbinden“. |
-| C: Die Kund*in legt das Projekt selbst an, geführt durch den Link | Empfohlen. Mit dem privaten Modus gibt es weder Warnseite noch Veröffentlichen noch Sieben-Tage-Falle. Alles liegt im Konto der Kund*in, die Webdesigner*in braucht keinen Zugang. Dauert etwa 10 Minuten. |
+| A: Ein Projekt der Webdesigner*in für alle Kund*innen | Nein. Ab mehr als 100 Kund*innen Prüfung nötig, dann höchstens 10 Domains je Projekt, jede Domain in der Search Console bestätigen, neue Prüfung je neuer Website. Ohne Prüfung Warnseite und 100 Nutzer*innen für immer. Dazu müsste dasselbe Secret in jeder Kund*innen-Datenbank liegen, ein gehackter Shop gefährdet alle. Fine hatte am 27.11.2026 mit derselben Abwägung für ihre eigene zentrale App schon Nein gesagt. |
+| B: Ein Projekt je Kund*in im Konto der Webdesigner*in | Geht technisch, ist aber nicht sauber. Wechselt die Kund*in die Webdesigner*in, hängt ihr Kalender weiter am Konto der alten. Löscht diese das Projekt oder bleibt es sechs Monate ungenutzt, endet die Verbindung. Die Kund*in sieht die Warnseite „nicht überprüft“, der private Modus geht nicht. Fines Entscheidung vom 04.12.2026: nicht anbieten. |
+| C: Die Kund*in legt das Projekt in ihrem eigenen Google-Konto an, geführt durch Link 1 | Gewählt. Das Projekt gehört ihr, ein Wechsel der Webdesigner*in ändert nichts. Mit dem privaten Modus gibt es weder Warnseite noch Veröffentlichen noch Sieben-Tage-Falle. Die Webdesigner*in braucht keinen Zugang zum Google-Konto. Dauert etwa 10 bis 15 Minuten. |
 
-Folge für den bestehenden Assistenten, auch ohne Einladung: Schritt 3 („External“) und Schritt 7 („App veröffentlichen“) könnten mit dem privaten Modus entfallen, die Warnseite in Schritt 8 auch. Das gilt aber nur, wenn das Google-Konto, das das Projekt anlegt, auch das Konto mit dem Kalender ist. Vor dem Bau einmal mit einem Testkonto in der Konsole durchspielen (die Seite https://support.google.com/cloud/answer/15544987 ist die einzige Quelle, gesehen habe ich den Modus noch nicht). Das ist ein eigener Punkt neben dem Einladungslink, siehe offene Fragen.
+Offen bei Weg C, vor dem Bau im Probelauf mit einem frischen Google-Konto klären (BP-17 hat dieselbe Frage):
+- Verlangt Google beim ersten Projekt ein Rechnungskonto mit Zahlungsmittel? Fines eigenes Projekt hängt an einem, Google hat es damals verlangt. Wenn ja, muss die Kund*in eine Karte hinterlegen, auch wenn die Calendar API nichts kostet. Das gehört dann ehrlich in den Grundtext.
+- Geht der private Modus auch mit einem Google-Workspace-Konto der Kund*in, oder nur mit einem privaten Gmail-Konto? Die Quelle sagt dazu nichts.
+
+Folge für den bestehenden Assistenten, auch ohne Einladung: Schritt 3 („External“) und Schritt 7 („App veröffentlichen“) könnten mit dem privaten Modus entfallen, die Warnseite in Schritt 8 auch. Das gilt nur, wenn das Google-Konto, das das Projekt anlegt, auch das Konto mit dem Kalender ist. Quelle ist allein https://support.google.com/cloud/answer/15544987, gesehen habe ich den Modus noch nicht.
 
 Deep-Links der Konsole laut Google: `/auth/overview`, `/auth/clients`, `/auth/branding`, `/auth/audience`, `/auth/scopes`, `/auth/overview/personal`. `/auth/clients/create`, den der Assistent heute nutzt, ist nicht dokumentiert. Er funktioniert, kann aber ohne Ankündigung wegfallen.
 
@@ -119,7 +149,7 @@ Geprüft gegen die Detailed Plugin Guidelines und die drei Prüfmails vom Novemb
 
 ## Fines Ergänzung vom 04.12.2026: Beschreibung für die Kund*in und Hinweis auf Fines Finest
 
-Fines Wunsch: Die Kund*in braucht eine Beschreibung, was sie tun soll. Das Plugin bringt einen fertigen Text mit (Mail und Erklärung auf der Einladungsseite). Die Webdesigner*in kann ihn anpassen oder ergänzen, der Grundtext bleibt immer dabei. Fest und nicht entfernbar soll sein: Fines Logo in der Mail und auf der Einladungsseite, klar erkennbar als Plugin von Fines Finest.
+Fines Wunsch: Die Kund*in braucht eine Beschreibung, was sie tun soll. Das Plugin bringt einen fertigen Text mit (Mail und Erklärung auf der Einladungsseite). Die Webdesigner*in kann ihn anpassen oder ergänzen, der Grundtext bleibt immer dabei. Den Wunsch nach einem festen Logo von Fines Finest hat Fine am 04.12.2026 fallen lassen (siehe unten).
 
 ### Was fest ist und was anpassbar
 
@@ -134,26 +164,23 @@ Fines Wunsch: Die Kund*in braucht eine Beschreibung, was sie tun soll. Das Plugi
 
 Die persönliche Nachricht steht im Link-Datensatz und erscheint auf der Seite als reiner Text. Sie kann keine Links verstecken, weil sie nicht als HTML ausgegeben wird. Das schützt die Kund*in auch dann, wenn jemand Fremdes an den Backend-Zugang kommt.
 
-### Logo und Hinweis auf Fines Finest: Regeln von wordpress.org
+### Logo und Hinweis auf Fines Finest: entfällt
 
-Quelle: Detailed Plugin Guidelines, https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/ (Stand der Seite 11.03.2026, gelesen am 04.12.2026).
+Guideline 10 von wordpress.org erlaubt Hinweise auf den Entwickler in Mails und auf der Website nur, wenn die Nutzer*in sie selbst einschaltet, ab Werk aus („must be optional and default to not show on users' front-facing websites“, https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/, Stand der Seite 11.03.2026). Ein festes Logo ginge also nicht. Fines Entscheidung vom 04.12.2026: Einen Haken setzt niemand freiwillig, deshalb entfällt der Hinweis ganz. Mail und Einladungsseite tragen nur den Namen und das Logo der Website der Kund*in (`ffbooking_logo_url()`, wie heute in den Buchungsmails).
 
-- Guideline 10 verbietet Credits und Links auf der öffentlichen Website ohne ausdrückliche Zustimmung: „Powered By“-Hinweise müssen optional sein und ab Werk aus („default to not show on users' front-facing websites“). Die Nutzer*in muss sie selbst einschalten, über eine klare Auswahl in den Einstellungen. Ein Plugin darf nicht verlangen, dass ein Credit erscheint, damit es funktioniert.
-- Guideline 11 erlaubt Links zur eigenen Website und mitgelieferte Bilder im Backend des Plugins, in Maßen und auf der eigenen Einstellungsseite.
-- Ob Mails des Plugins unter Guideline 10 fallen, steht dort nicht. Ob eine Seite zählt, die nur eine Person mit Link sieht, steht dort auch nicht.
+## Ganztägige Einträge per Link (Link 3)
 
-Einordnung: Die Einladungsseite liegt auf der öffentlichen Adresse der Website der Kund*in. Die Mail geht im Namen dieser Website raus. Beide sehen für die Prüfenden sehr wahrscheinlich wie „Ausgabe auf der Website der Nutzer*in“ aus. Ein fest eingebautes, nicht abschaltbares Logo mit Hinweis auf Fines Finest widerspricht damit Guideline 10. Das Plugin-Team prüft bei Updates nicht jede Version, ein Hinweis von außen reicht aber für eine Schließung. Dazu kommt die GPL: Jede*r darf den Code ändern und das Logo herausnehmen. „Nicht entfernbar“ lässt sich technisch nicht durchsetzen, nur über die Einstellung des Plugins.
+Anlass: Seit 1.8.0 entscheidet der Reiter „Ganztägige Einträge“, ob ein Geburtstag oder Urlaub im Kalender Buchungen verhindert. Richtet die Webdesigner*in die Buchung ein, kennt sie die Einträge der Kund*in nicht und soll sie oft auch nicht sehen. Entscheiden kann nur die Kund*in.
 
-Was regelkonform geht:
-1. Im Backend fest: Im Kasten „Einrichtung per Link“ und in der Vorschau der Mail steht Fines Logo mit „Fines Finest Booking von Fines Finest“ und Link auf fines-finest.com. Das deckt Guideline 11.
-2. In Mail und Einladungsseite: Haken „Hinweis auf Fines Finest Booking zeigen“ beim Erstellen des Links, ab Werk aus. Mit Haken erscheinen unten klein Fines Logo und „Eingerichtet mit Fines Finest Booking“. Ohne Haken steht dort nur der Name der Website. Der Haken kann gern freundlich darum bitten („Du hilfst mir damit, das Plugin bekannter zu machen.“), ohne Druck.
-3. Der Name des Plugins darf als Sachinformation im Grundtext stehen, ohne Logo und ohne Link, etwa „Dein Buchungskalender läuft mit dem Plugin Fines Finest Booking.“ Auch das würde ich unter den Haken legen, sicher ist nur die Variante ab Werk aus.
+So läuft es:
+- Link 3 lässt sich erst schicken, wenn Google verbunden ist. Gern direkt nach Link 1, die Fertig-Seite von Link 1 bietet ihn auch selbst an („Willst du gleich festlegen, welche ganztägigen Einträge Buchungen verhindern?“), dann braucht es keine zweite Mail.
+- Die Seite zeigt dasselbe wie der Reiter im Backend: die zwei Haken der Grundeinstellung und die Liste mit „Buchung verhindern?“ ja oder nein, Suche und Seiten. Technisch derselbe Code (`FFBooking_Allday`, `render_allday_panel()`), aufgerufen mit dem Zusammenhang „Einladung“ statt „Backend“.
+- Gespeichert wird wie im Backend: die zwei Haken in `ffbooking_settings` und die Abweichungen in `ffbooking_allday_choices`, nur Kennungen, keine Titel.
+- Gültigkeit ab Werk 14 Tage statt 7, weil neue Einträge dazukommen. Der Link wird nicht nach dem ersten Speichern verbraucht, sondern erst, wenn die Kund*in „Fertig“ klickt oder die Zeit abläuft. Die Webdesigner*in kann ihn jederzeit neu schicken, etwa vor der Urlaubszeit.
 
-Das Logo liegt im Plugin als Datei (`assets/ffb-fines-finest.svg` oder als PNG in zwei Größen), kein Abruf von fines-finest.com. In der Mail wird es über die Adresse der Website eingebunden (`FFBOOKING_URL`), wie heute das Logo der Website. Bildrechte: Das Logo wandert damit unter die GPL-Verteilung des Plugins. Die Marke Fines Finest bleibt geschützt, die Datei aber darf jede*r weitergeben.
+Datenschutz: Die Seite zeigt Titel und Daten aus dem Kalender der Kund*in. Darum gilt für Link 3 dasselbe wie für die anderen (Hash, Cookie, Ablauf, Sperre), und die Liste kommt nie in die Mail. Die Webdesigner*in sieht im Backend die Liste weiter wie heute, weil sie Admin ist. Wer das nicht will, bräuchte eine eigene Rolle für die Kund*in, das ist nicht Teil dieses Plans.
 
-Abweichung nur für die GitHub-Fassung (fines-finest.com und alle, die über GitHub aktualisieren) ist technisch möglich, sie unterliegt den Regeln des Verzeichnisses nicht. Das wäre aber eine zweite Verhaltensweise im selben Code und widerspricht dem Umstieg auf die Verzeichnis-Fassung (BP-52). Empfehlung: nicht machen.
-
-Offene Frage an Fine dazu: Die Regeln von wordpress.org sprechen gegen ein festes Logo in Mail und Einladungsseite. Reicht dir „fest im Backend, in Mail und Seite per Haken ab Werk aus“?
+Grenze, die die Seite erklärt (wie BP-50 bei Fine): Kalender, die nur mit „Nur Verfügbarkeit anzeigen“ freigegeben sind, liefern keine Einträge. Dort verhindert jeder ganztägige Eintrag weiter Buchungen. Die Seite sagt, welcher Kalender das ist und was die Kund*in in Google umstellen müsste.
 
 ## Frage 4: Texte, Optionen, Datenbank
 
@@ -172,14 +199,15 @@ Backend
 - Status: „Noch nicht geöffnet“, „Geöffnet am %s“, „Erledigt am %s“, „Abgelaufen“, „Gesperrt nach zu vielen Fehlversuchen“
 - Knopf: „Link widerrufen“, Rückfrage: „Der Link funktioniert danach nicht mehr. Bereits gespeicherte Daten bleiben.“
 
-Mail an die Kund*in
-- Betreff: „Bitte richte deinen Buchungskalender auf %s ein“
-- Text: „Hallo %1$s, ich habe den Buchungskalender auf deiner Website vorbereitet. Zwei Schritte kannst nur du machen: deinen Google-Kalender verbinden und deinen Brevo-Schlüssel eintragen. Das dauert etwa fünf Minuten. Der Link gilt bis %2$s und nur für dich. Leite ihn bitte nicht weiter.“ Knopf „Einrichtung starten“. Absender ist die Website, Antwort-an die Webdesigner*in.
+Mails an die Kund*in (Absender ist die Website, Antwort-an die Webdesigner*in, oben das Logo der Website, falls eingestellt)
+- Link 1, Betreff: „Verbinde deinen Google-Kalender mit %s“. Text: „Hallo %1$s, ich habe den Buchungskalender auf deiner Website vorbereitet. Damit Buchungen in deinem Google-Kalender landen, legst du in deinem Google-Konto einmal einen Zugang an. Die Seite hinter dem Link führt dich Schritt für Schritt durch. Das dauert etwa 15 Minuten, am besten am Computer. Der Zugang gehört dir, nicht mir. Wenn du hängst, melde dich, dann machen wir es zusammen am Bildschirm. Der Link gilt bis %2$s und nur für dich. Leite ihn bitte nicht weiter.“ Knopf „Google verbinden“.
+- Link 2, Betreff: „Trag deinen Brevo-Schlüssel für %s ein“. Text: „Hallo %1$s, damit Buchungen als Kontakte in deinem Brevo-Konto landen, braucht die Website einen Schlüssel aus Brevo. Die Seite hinter dem Link zeigt dir, wo du ihn findest. Das dauert etwa fünf Minuten. Den Schlüssel bekommt niemand zu sehen, auch ich nicht. Der Link gilt bis %2$s und nur für dich.“ Knopf „Brevo-Schlüssel eintragen“.
+- Link 3, Betreff: „Welche ganztägigen Einträge sollen Buchungen verhindern?“. Text: „Hallo %1$s, in deinem Kalender stehen ganztägige Einträge, zum Beispiel Geburtstage oder Urlaub. Du entscheidest, an welchen Tagen trotzdem gebucht werden darf. Der Link gilt bis %2$s.“ Knopf „Einträge ansehen“.
 
 Einladungsseite
 - Titel: „Buchungskalender einrichten“
 - Google: „Melde dich mit dem Google-Konto an, in dessen Kalender die Termine landen sollen. Google fragt, ob die Website deinen Kalender lesen und Termine eintragen darf. Lass beide Haken an.“
-- Hinweis zur Warnseite: „Google zeigt vielleicht „Google hat diese App nicht überprüft“. Das ist hier normal, weil die App nur für deine Website da ist. Klick auf „Erweitert“ und dann auf „Weiter zu …“.“
+- Hinweis zur Warnseite (nur, falls der private Modus nicht geht): „Google zeigt vielleicht „Google hat diese App nicht überprüft“. Das ist hier normal, weil die App nur für deine Website da ist. Klick auf „Erweitert“ und dann auf „Weiter zu …“.“
 - Brevo: „Den Schlüssel findest du in Brevo unter Einstellungen, SMTP & API, Reiter API-Schlüssel. Klick auf „API-Schlüssel generieren“, nenn ihn zum Beispiel „Website Buchung“ und kopier ihn hier hinein. Brevo zeigt den Schlüssel nur einmal.“
 - Knopf: „Prüfen und speichern“
 - Erfolg: „Passt. Brevo hat den Schlüssel angenommen.“
@@ -188,50 +216,56 @@ Einladungsseite
 - Abgelaufen: „Dieser Link ist abgelaufen oder schon benutzt. Bitte %s um einen neuen.“
 - Gesperrt: „Zu viele Versuche. Probier es in einer Stunde noch mal.“
 
-Mail an die Webdesigner*in
-- Betreff: „%s: Einrichtung abgeschlossen“
-- Text: „%1$s hat die Einrichtung abgeschlossen. Google-Kalender: verbunden als %2$s. Brevo: Schlüssel gespeichert. Wähl jetzt noch die Brevo-Liste aus.“ Link in die Einstellungen.
+Mails an die Webdesigner*in, je erledigtem Link eine
+- „%s: Google-Kalender ist verbunden“, Text „%1$s hat Google verbunden, Konto %2$s.“
+- „%s: Brevo-Schlüssel ist gespeichert“, Text „%s hat den Brevo-Schlüssel eingetragen. Wähl jetzt noch die Liste aus.“ Link in die Einstellungen.
+- „%s: Ganztägige Einträge sind entschieden“.
 
-Rund 60 neue Texte. Vor dem Bau gegen das Glossar von translate.wordpress.org abgleichen („E-Mail“ statt „Mail“, „Button“ statt „Knopf“ in der Verzeichnis-Übersetzung), siehe Projektstand.
+Rund 90 neue Texte. Vor dem Bau gegen das Glossar von translate.wordpress.org abgleichen („E-Mail“ statt „Mail“, „Button“ statt „Knopf“ in der Verzeichnis-Übersetzung), siehe Projektstand.
 
 ### Optionen und Speicher
 
-- Neue Option `ffbooking_invite` (autoload aus): `hash`, `created`, `created_by` (Benutzer-ID), `expires`, `name`, `email`, `steps` (google, google_project, brevo), `state` je Schritt, `opened`, `done`, `oauth_state`, `oauth_state_expires`, `brevo_fails`, `locked`, `mailed`.
+- Neue Option `ffbooking_invites` (autoload aus), ein Eintrag je Art `google`, `brevo`, `allday` mit: `hash`, `created`, `created_by` (Benutzer-ID), `expires`, `state`, `opened`, `done`, `fails`, `locked`, `mailed`, bei Google zusätzlich `oauth_state` und `oauth_state_expires`. Dazu einmal `name`, `email`, `message` der Kund*in.
+- `ffbooking_secrets_encrypted` (Merker der Verschlüsselung, siehe „Geheime Felder“).
 - Transients für die Sperre je IP: `ffbooking_rl_invite_<hmac>` (wie die bestehenden `ffbooking_rl_*`).
 - Cookie `ffbooking_setup` (nur Einladungsseite).
 - Keine neue Einstellung in `ffbooking_settings`. Die Gültigkeit wird beim Erstellen gewählt.
-- `uninstall.php` löscht `ffbooking_invite` mit, Liste der Optionen im Projektstand ergänzen.
+- `uninstall.php` löscht `ffbooking_invites` und `ffbooking_secrets_encrypted` mit, Liste der Optionen im Projektstand ergänzen.
 
 ### Datenbank
 
-Keine Erhöhung von `FFBOOKING_DB_VERSION` nötig. Es gibt keine neue Tabelle und keine neue Spalte, nur eine Option. Optionen braucht dbDelta nicht. Version des Plugins: 1.9.0 (neue Funktion).
+Keine Erhöhung von `FFBOOKING_DB_VERSION` nötig. Es gibt keine neue Tabelle und keine neue Spalte, nur Optionen. Optionen braucht dbDelta nicht. Version des Plugins: 1.9.0 (neue Funktion).
 
 ## Aufwand
 
 | Teil | Std. |
 |---|---|
-| Link-Datensatz, Hash, Ablauf, Sperre, Widerruf, Cleanup | 2,5 |
-| Kasten im Backend mit Status, Mail an die Kund*in | 2 |
-| Einladungsseite mit Cookie, Formular-Token, Google-Schritt, OAuth-Rückkehr | 4 |
-| Brevo-Schritt mit Prüfung, Mail „Einrichtung abgeschlossen“ | 1,5 |
-| Persönliche Nachricht, Logo-Datei, Haken für den Hinweis auf Fines Finest | 1,5 |
-| Geheime Felder im Backend maskieren | 1 |
-| Assistent für beide Zusammenhänge umbauen, zweite Weiterleitungs-URI prüfen | 3 |
-| PHPUnit-Tests, Sicherheitsdurchgang | 2,5 |
-| Übersetzung, readme (External services, FAQ), INSTALL.md, Changelog | 1,5 |
-| Durchlauf auf der Testseite mit echtem Google-Testprojekt und echtem Brevo-Testschlüssel | 2 |
-| Summe | etwa 21,5 |
+| Link-Datensätze je Art, Hash, Ablauf, Sperre, Widerruf, Cleanup | 3 |
+| Reiter im Backend mit drei Zeilen, Status, drei Mails an die Kund*in, persönliche Nachricht | 3 |
+| Einladungsseite mit Cookie, Formular-Token, OAuth-Rückkehr | 3,5 |
+| Link 1: Assistent für Backend und Einladung umbauen, zweite Weiterleitungs-URI prüfen | 3 |
+| Probelauf privater Modus und Rechnungskonto mit frischem Google-Konto, Assistent anpassen | 2 |
+| Link 2: Brevo-Schritt mit Prüfung | 1 |
+| Link 3: Ganztägige Einträge auf der Einladungsseite, Grenze „Nur Verfügbarkeit“ | 3 |
+| Mails an die Webdesigner*in je erledigtem Link | 1 |
+| Geheime Felder: maskieren, verschlüsseln, Konstanten, Migration | 3 |
+| PHPUnit-Tests, Sicherheitsdurchgang | 3 |
+| Übersetzung, readme (External services, FAQ), INSTALL.md, Changelog | 2 |
+| Durchlauf auf der Testseite mit echtem Google-Testprojekt und echtem Brevo-Testschlüssel | 2,5 |
+| Summe | etwa 31 |
 
-Teilbar: Stufe 1 ohne den Projekt-Modus (Kund*in verbindet nur, Client-ID und Secret trägt die Webdesigner*in ein, Weg B) etwa 16,5 Stunden. Stufe 2 mit dem Assistenten auf der Einladungsseite (Weg C) etwa 5 Stunden mehr. Der private Modus im Assistenten ist darin nicht enthalten: Probelauf in der Konsole plus Umbau etwa 2 Stunden extra.
+Vorschlag zur Reihenfolge, jede Stufe ist eine eigene Version:
+1. 1.9.0: geheime Felder maskieren und verschlüsseln (etwa 4 Std. mit Tests). Klein, unabhängig, sofort nützlich.
+2. 1.10.0: Link 1 und Link 2 (etwa 21 Std.). Vorher der Probelauf mit einem frischen Google-Konto.
+3. 1.11.0: Link 3 (etwa 6 Std.).
 
 ## Offene Fragen an Fine
 
-1. Bauen, und wenn ja: gleich beide Stufen oder erst Stufe 1?
-2. Gültigkeit ab Werk: 7 Tage (Vorschlag, Kund*innen brauchen oft ein paar Tage) oder kürzer?
-3. Weg B (Projekt je Kund*in im Konto der Webdesigner*in) im Plugin unterstützen, mit Hinweis auf Warnseite und zweite Inhaberin? Oder nur Weg C anbieten?
-3a. Den privaten Modus von Google im Assistenten erst mit einem Testkonto ausprobieren und dann einbauen (spart Warnseite und Veröffentlichen)? Vorschlag: ja, vor Stufe 2.
-4. Maskieren der geheimen Felder im Backend auch ohne Einladung? Vorschlag: ja, gleich mit.
-5. Name in der Oberfläche: „Einrichtung per Link“ oder „Kund*in einladen“?
-6. Logo und Hinweis auf Fines Finest: Die Regeln von wordpress.org (Guideline 10) sprechen gegen ein festes Logo in Mail und Einladungsseite. Reicht „fest im Backend, in Mail und Seite per Haken, ab Werk aus“?
+Entschieden am 04.12.2026: Das Google-Projekt gehört der Kund*in (Weg C, Weg B wird nicht angeboten). Eine Mail je Aufgabe. Kein Logo und kein Hinweis auf Fines Finest in Mail und Einladungsseite. Ganztägige Einträge kann die Kund*in per Link selbst entscheiden. Geheime Felder werden gesichert.
+
+1. Reihenfolge wie oben in drei Versionen, und darf gebaut werden?
+2. Gültigkeit ab Werk: 7 Tage für Link 1 und 2, 14 Tage für Link 3?
+3. Name in der Oberfläche: „Einrichtung per Link“ oder „Kund*in einladen“?
+4. Probelauf mit einem frischen Google-Konto (privater Modus, Rechnungskonto): Gibt es ein Konto, das noch nie in der Cloud Console war? fine@fines-finest.com hat laut Projektstand noch kein Projekt (BP-17), passt also.
 
 Vor dem Bau außerdem prüfen: Brevo kann API-Aufrufe von unbekannten IP-Adressen sperren (Einstellung „Autorisierte IPs“). Dann lehnt Brevo einen richtigen Schlüssel ab. Die Fehlermeldung auf der Einladungsseite muss diesen Fall erkennen und erklären. Belegt ist das hier noch nicht, die Antwort von Brevo im Testkonto ansehen.
