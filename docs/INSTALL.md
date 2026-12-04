@@ -53,6 +53,8 @@ Wenn die Prüfung grün ist, erscheint **Mit Google verbinden**. Klicken, Konto 
 
 Später prüft **Verbindung prüfen** im Assistenten, ob der Zugriff noch funktioniert: Token, Kalender-Schnittstelle und Zielkalender. Dabei ändert das Plugin nichts. Beendet Google die Verbindung von sich aus, zeigt die Einstellungsseite oben einen Hinweis mit der Ursache.
 
+**Geheime Felder (ab 1.9.0).** Client-Secret und Brevo-Schlüssel zeigt die Seite nach dem Speichern nicht mehr an, auch nicht im Quelltext. Du siehst nur die letzten vier Zeichen. Feld leer lassen behält den Wert, ein neuer Wert ersetzt ihn, der Haken **Gespeicherten Wert löschen** entfernt ihn. Gespeichert wird alles verschlüsselt, auch die Google-Token. Wer mehr Schutz will, trägt in `wp-config.php` einen eigenen Schlüssel ein: `define( 'FFBOOKING_ENCRYPTION_KEY', 'langer zufälliger Wert' );`. Den Schlüssel danach nicht mehr ändern, sonst lassen sich die Werte nicht mehr lesen. Dann meldet das Plugin oben im Backend, welche Werte neu eingetragen werden müssen. Die Zugangsdaten selbst gehen auch als Konstante: `FFBOOKING_GOOGLE_CLIENT_SECRET` und `FFBOOKING_BREVO_API_KEY`. Dann stehen sie gar nicht in der Datenbank, und das Feld ist gesperrt.
+
 **Zielkalender**: Hier landen die gebuchten Termine. Nach dem Verbinden ist das ein Auswahlfeld, angeboten werden nur Kalender, in die du schreiben darfst.
 
 **Weitere Kalender prüfen**: Kalender, die nur blocken sollen. Zum Ankreuzen, siehe Abschnitt 3b.

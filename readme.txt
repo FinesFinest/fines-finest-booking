@@ -5,7 +5,7 @@ Tags: booking, appointments, google calendar, google meet, gdpr
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.1
+Stable tag: 1.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,14 @@ The spam filter of the receiving mailbox decides, not the plugin. Send through a
 
 The plugin answers every link with the cancellation parameter itself. If the booking page is missing, renamed or password protected, it shows its own lean cancellation page.
 
+= How are the client secret and the Brevo API key protected? =
+
+The settings page never shows them, not even in the page source. They are stored encrypted, together with the Google tokens. By default the key is a random value the plugin keeps in your database. For stronger protection add your own key to wp-config.php:
+
+`define( 'FFBOOKING_ENCRYPTION_KEY', 'a long random value' );`
+
+The plugin re-encrypts the stored values on the next page load. Keep the key: if it changes or disappears, the values can no longer be read and you enter them again. You can also put the credentials themselves into wp-config.php with `FFBOOKING_GOOGLE_CLIENT_SECRET` and `FFBOOKING_BREVO_API_KEY`. Then they are not stored in the database at all. Administrators of your site can always reach them, no plugin can prevent that.
+
 == Screenshots ==
 
 1. Day picker: visitors see the next bookable days with the number of free slots.
@@ -90,6 +98,12 @@ The plugin answers every link with the cancellation parameter itself. If the boo
 7. Settings with the setup status: every open step links to the next action.
 
 == Changelog ==
+
+= 1.9.0 =
+* The Google client secret and the Brevo API key no longer appear on the settings page or in its page source. The field stays empty and shows the last four characters of the saved value. Leave it empty to keep the value, type a new one to replace it, or tick "Delete the saved value".
+* The client secret, the Brevo API key and the Google tokens are now stored encrypted. Existing values are encrypted automatically after the update. Nothing to do.
+* Optional: define FFBOOKING_ENCRYPTION_KEY in wp-config.php to keep the key out of the database. FFBOOKING_GOOGLE_CLIENT_SECRET and FFBOOKING_BREVO_API_KEY replace the fields completely.
+* If stored credentials can no longer be decrypted, for example after the key in wp-config.php changed, a notice names them and says what to do.
 
 = 1.8.1 =
 * All-day entries tab: the single switch is replaced by two default settings, "Recurring all-day entries prevent bookings" and "One-time all-day entries prevent bookings". Both are ticked by default, which is the behaviour before 1.8.0. Untick the first one so birthdays no longer prevent bookings. Sites that had switched on "Decide all-day entries individually" in 1.8.0 get the first box unticked automatically.

@@ -11,6 +11,13 @@
 
 date_default_timezone_set( 'UTC' ); // WordPress rechnet intern in UTC.
 
+// Ohne die PHP-Erweiterung sodium laedt WordPress seinen Ersatz sodium_compat. Lokal den Pfad zu
+// wp-includes/sodium_compat/autoload.php in FFBOOKING_SODIUM_COMPAT angeben, sonst werden die
+// Tests der Verschluesselung uebersprungen.
+if ( ! function_exists( 'sodium_crypto_secretbox' ) && getenv( 'FFBOOKING_SODIUM_COMPAT' ) && is_file( getenv( 'FFBOOKING_SODIUM_COMPAT' ) ) ) {
+	require_once getenv( 'FFBOOKING_SODIUM_COMPAT' );
+}
+
 define( 'ABSPATH', dirname( __DIR__ ) . '/' );
 define( 'MINUTE_IN_SECONDS', 60 );
 define( 'HOUR_IN_SECONDS', 3600 );
@@ -319,3 +326,4 @@ require_once ABSPATH . 'includes/class-ffb-shortcode.php';
 require_once ABSPATH . 'includes/class-ffb-css.php';
 require_once ABSPATH . 'includes/class-ffb-rest.php';
 require_once ABSPATH . 'includes/class-ffb-campaign.php';
+require_once ABSPATH . 'includes/class-ffb-secrets.php';

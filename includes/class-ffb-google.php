@@ -31,12 +31,31 @@ class FFBooking_Google {
 	}
 
 	/**
+	 * Gespeicherte Token, entschluesselt.
+	 *
+	 * @return array
+	 */
+	public static function tokens() {
+		return FFBooking_Secrets::open_tokens( get_option( self::OPTION, array() ) );
+	}
+
+	/**
+	 * Speichert Token verschluesselt.
+	 *
+	 * @param array $tokens Token im Klartext.
+	 */
+	protected static function save_tokens( $tokens ) {
+		update_option( self::OPTION, FFBooking_Secrets::seal_tokens( $tokens ), false );
+		FFBooking_Secrets::clear_problem( 'google_tokens' );
+	}
+
+	/**
 	 * Ist eine Verbindung eingerichtet?
 	 *
 	 * @return bool
 	 */
 	public static function is_connected() {
-		$tokens = get_option( self::OPTION, array() );
+		$tokens = self::tokens();
 
 		return ! empty( $tokens['refresh_token'] );
 	}
@@ -47,7 +66,7 @@ class FFBooking_Google {
 	 * @return string
 	 */
 	public static function connected_account() {
-		$tokens = get_option( self::OPTION, array() );
+		$tokens = self::tokens();
 
 		return isset( $tokens['account'] ) ? (string) $tokens['account'] : '';
 	}
@@ -139,14 +158,14 @@ class FFBooking_Google {
 			'account'       => '',
 		);
 
-		update_option( self::OPTION, $tokens, false );
+		self::save_tokens( $tokens );
 		FFBooking_Google_Check::forget();
 		FFBooking_Google_Alert::record_success();
 
 		$profile = self::request( 'GET', '/calendars/primary' );
 		if ( ! is_wp_error( $profile ) && ! empty( $profile['id'] ) ) {
 			$tokens['account'] = $profile['id'];
-			update_option( self::OPTION, $tokens, false );
+			self::save_tokens( $tokens );
 		}
 
 		update_option( 'ffbooking_busy_cache_version', (int) get_option( 'ffbooking_busy_cache_version', 1 ) + 1, false );
@@ -158,7 +177,7 @@ class FFBooking_Google {
 	 * Trennt die Verbindung.
 	 */
 	public static function disconnect() {
-		$tokens = get_option( self::OPTION, array() );
+		$tokens = self::tokens();
 
 		if ( ! empty( $tokens['refresh_token'] ) ) {
 			wp_remote_post(
@@ -171,6 +190,7 @@ class FFBooking_Google {
 		}
 
 		delete_option( self::OPTION );
+		FFBooking_Secrets::clear_problem( 'google_tokens' );
 		FFBooking_Google_Check::forget();
 		update_option( 'ffbooking_busy_cache_version', (int) get_option( 'ffbooking_busy_cache_version', 1 ) + 1, false );
 	}
@@ -181,7 +201,7 @@ class FFBooking_Google {
 	 * @return string|WP_Error
 	 */
 	protected static function access_token() {
-		$tokens = get_option( self::OPTION, array() );
+		$tokens = self::tokens();
 
 		if ( empty( $tokens['refresh_token'] ) ) {
 			return new WP_Error( 'ffbooking_not_connected', __( 'Google Calendar is not connected.', 'fines-finest-booking' ) );
@@ -221,7 +241,7 @@ class FFBooking_Google {
 
 		$tokens['access_token'] = $body['access_token'];
 		$tokens['expires_at']   = time() + (int) ( $body['expires_in'] ?? 3500 ) - 60;
-		update_option( self::OPTION, $tokens, false );
+		self::save_tokens( $tokens );
 		delete_option( FFBooking_Google_Check::PROBLEM_OPTION );
 		FFBooking_Google_Alert::record_success();
 

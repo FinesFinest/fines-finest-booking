@@ -41,6 +41,7 @@ class FFBooking_Admin {
 		add_action( 'wp_ajax_ffbooking_preview_slots', array( __CLASS__, 'ajax_preview_slots' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'activation_notice' ) );
 		add_action( 'admin_notices', array( 'FFBooking_Install', 'admin_notices' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'secrets_notice' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FFBOOKING_FILE ), array( __CLASS__, 'plugin_links' ) );
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'plugin_row_meta' ), 10, 2 );
 	}
@@ -522,7 +523,9 @@ class FFBooking_Admin {
 				$clean[ $key ] = FFBooking_Css::color( $value, $defaults[ $key ] );
 			} elseif ( in_array( $key, array( 'font_display', 'font_body' ), true ) ) {
 				$clean[ $key ] = FFBooking_Css::font( $value );
-			} elseif ( in_array( $key, array( 'google_client_id', 'google_client_secret' ), true ) ) {
+			} elseif ( array_key_exists( $key, FFBooking_Secrets::setting_keys() ) ) {
+				$clean[ $key ] = self::secret_from_input( $key, $value, $input, $clean );
+			} elseif ( 'google_client_id' === $key ) {
 				// Beim Kopieren aus der Cloud-Konsole kommen oft Leerzeichen oder ein Zeilenumbruch mit.
 				$clean[ $key ] = FFBooking_Google_Check::clean( sanitize_text_field( $value ) );
 			} else {
@@ -534,6 +537,94 @@ class FFBooking_Admin {
 
 		wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_notice=saved' ) );
 		exit;
+	}
+
+	/**
+	 * Neuer gespeicherter Wert eines geheimen Feldes.
+	 *
+	 * Das Feld kommt immer leer auf die Seite. Leer heisst darum "bleibt", ein Haken loescht,
+	 * ein neuer Wert ersetzt und wird verschluesselt. Steht der Wert in wp-config.php, aendert
+	 * das Formular nichts.
+	 *
+	 * @param string $key     Einstellung.
+	 * @param mixed  $value   Eingabe.
+	 * @param array  $input   Alle Eingaben.
+	 * @param array  $current Bisher gespeicherte Einstellungen.
+	 * @return string
+	 */
+	protected static function secret_from_input( $key, $value, $input, $current ) {
+		$bisher = isset( $current[ $key ] ) ? (string) $current[ $key ] : '';
+
+		if ( FFBooking_Secrets::from_config( $key ) ) {
+			return $bisher;
+		}
+		if ( ! empty( $input[ $key . '_delete' ] ) ) {
+			FFBooking_Secrets::clear_problem( $key );
+			return '';
+		}
+
+		$wert = sanitize_text_field( is_string( $value ) ? $value : '' );
+		if ( 'google_client_secret' === $key ) {
+			// Beim Kopieren aus der Cloud-Konsole kommen oft Leerzeichen oder ein Zeilenumbruch mit.
+			$wert = FFBooking_Google_Check::clean( $wert );
+		} else {
+			$wert = trim( $wert );
+		}
+		if ( '' === $wert ) {
+			return $bisher;
+		}
+
+		FFBooking_Secrets::clear_problem( $key );
+
+		return FFBooking_Secrets::encrypt( $wert );
+	}
+
+	/**
+	 * Geheimes Feld: kommt nie mit dem gespeicherten Wert auf die Seite.
+	 *
+	 * @param string $id  HTML-ID.
+	 * @param string $key Einstellung.
+	 */
+	protected static function render_secret_field( $id, $key ) {
+		$map = FFBooking_Secrets::setting_keys();
+
+		if ( FFBooking_Secrets::from_config( $key ) ) {
+			?>
+			<input id="<?php echo esc_attr( $id ); ?>" type="password" class="large-text" value="" disabled>
+			<p class="description">
+			<?php
+			echo wp_kses(
+				sprintf(
+					/* translators: %s: name of the PHP constant in code formatting */
+					__( 'Set in wp-config.php as %s. Change it there.', 'fines-finest-booking' ),
+					'<code>' . esc_html( $map[ $key ] ) . '</code>'
+				),
+				array( 'code' => array() )
+			);
+			?>
+			</p>
+			<?php
+			return;
+		}
+
+		$gespeichert = FFBooking_Secrets::has( $key );
+		$ende        = $gespeichert ? FFBooking_Secrets::hint( $key ) : '';
+		?>
+		<input id="<?php echo esc_attr( $id ); ?>" name="ffb[<?php echo esc_attr( $key ); ?>]" type="password" class="large-text" autocomplete="new-password" value="" placeholder="<?php echo esc_attr( $gespeichert ? __( 'Saved. Leave empty to keep it.', 'fines-finest-booking' ) : '' ); ?>">
+		<?php if ( $gespeichert ) : ?>
+			<p class="description">
+				<?php
+				if ( '' !== $ende ) {
+					/* translators: %s: last four characters of the stored value */
+					echo esc_html( sprintf( __( 'Saved, ends in …%s. The plugin never shows the full value again. To replace it, enter the new one.', 'fines-finest-booking' ), $ende ) );
+				} else {
+					esc_html_e( 'Saved. The plugin never shows the full value again. To replace it, enter the new one.', 'fines-finest-booking' );
+				}
+				?>
+			</p>
+			<p><label><input type="checkbox" name="ffb[<?php echo esc_attr( $key ); ?>_delete]" value="1"> <?php esc_html_e( 'Delete the saved value', 'fines-finest-booking' ); ?></label></p>
+		<?php endif; ?>
+		<?php
 	}
 
 	/**
@@ -1387,6 +1478,38 @@ class FFBooking_Admin {
 	}
 
 	/**
+	 * Hinweis, wenn sich gespeicherte Zugangsdaten nicht entschluesseln lassen oder die
+	 * Konstante fuer den Schluessel zu kurz ist. Verschwindet von selbst, sobald es behoben ist.
+	 */
+	public static function secrets_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$id     = $screen ? (string) $screen->id : '';
+		if ( 'dashboard' !== $id && 'plugins' !== $id && false === strpos( $id, 'ffbooking' ) ) {
+			return;
+		}
+
+		$texte = array();
+		$text  = FFBooking_Secrets::problem_text();
+		if ( '' !== $text ) {
+			$texte[] = $text;
+		}
+		if ( FFBooking_Secrets::config_key_too_short() ) {
+			$texte[] = __( 'FFBOOKING_ENCRYPTION_KEY in wp-config.php is shorter than 16 characters. The plugin ignores it and keeps using its own key. Use a long random value.', 'fines-finest-booking' );
+		}
+		foreach ( $texte as $text ) {
+			?>
+			<div class="notice notice-error">
+				<p><strong>Fines Finest Booking:</strong> <?php echo esc_html( $text ); ?></p>
+			</div>
+			<?php
+		}
+	}
+
+
+	/**
 	 * Zeigt Hinweise oben auf der Seite.
 	 */
 	protected static function notices() {
@@ -2168,7 +2291,7 @@ class FFBooking_Admin {
 					</tr>
 					<tr>
 						<th scope="row"><label for="ffb-cs"><?php esc_html_e( 'Client secret', 'fines-finest-booking' ); ?></label></th>
-						<td><input id="ffb-cs" name="ffb[google_client_secret]" type="password" class="large-text" autocomplete="new-password" value="<?php echo esc_attr( ffbooking_get_setting( 'google_client_secret' ) ); ?>"></td>
+						<td><?php self::render_secret_field( 'ffb-cs', 'google_client_secret' ); ?></td>
 					</tr>
 					<?php
 					$ffbooking_kalender = $connected ? FFBooking_Google::get_calendars() : null;
@@ -2412,8 +2535,8 @@ class FFBooking_Admin {
 					<tr>
 						<th scope="row"><label for="ffb-brevo"><?php esc_html_e( 'API key', 'fines-finest-booking' ); ?></label></th>
 						<td>
-							<input id="ffb-brevo" name="ffb[brevo_api_key]" type="password" class="large-text" autocomplete="new-password" value="<?php echo esc_attr( ffbooking_get_setting( 'brevo_api_key' ) ); ?>">
-							<p class="description"><?php esc_html_e( 'In Brevo: Settings, then SMTP & API, then API keys. Leave empty to switch the integration off.', 'fines-finest-booking' ); ?></p>
+							<?php self::render_secret_field( 'ffb-brevo', 'brevo_api_key' ); ?>
+							<p class="description"><?php esc_html_e( 'In Brevo: Settings, then SMTP & API, then API keys. To switch the integration off, delete the saved key.', 'fines-finest-booking' ); ?></p>
 						</td>
 					</tr>
 					<tr>

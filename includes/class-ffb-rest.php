@@ -108,6 +108,15 @@ class FFBooking_Rest {
 	 * @return string
 	 */
 	protected static function secret() {
+		return self::plugin_secret();
+	}
+
+	/**
+	 * Geheimnis des Plugins fuer andere Klassen, etwa die Verschluesselung der Zugangsdaten.
+	 *
+	 * @return string
+	 */
+	public static function plugin_secret() {
 		$secret = get_option( 'ffbooking_secret' );
 		if ( is_string( $secret ) && strlen( $secret ) >= 32 ) {
 			return $secret;

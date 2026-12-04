@@ -3,7 +3,7 @@
  * Plugin Name:       Fines Finest Booking
  * Plugin URI:        https://github.com/FinesFinest/fines-finest-booking
  * Description:       Appointment booking in your own design, with Google Calendar sync, Google Meet, confirmation emails and Brevo. All data stays in your own WordPress database.
- * Version:           1.8.1
+ * Version:           1.9.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Fines Finest
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FFBOOKING_VERSION', '1.8.1' );
+define( 'FFBOOKING_VERSION', '1.9.0' );
 define( 'FFBOOKING_FILE', __FILE__ );
 define( 'FFBOOKING_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FFBOOKING_URL', plugin_dir_url( __FILE__ ) );
@@ -48,6 +48,7 @@ require_once FFBOOKING_DIR . 'includes/class-ffb-privacy.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-admin.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-css.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-campaign.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-secrets.php';
 
 // Der Updater der selbst gehosteten Fassung fehlt in der Fassung fuer das WordPress-Verzeichnis,
 // dort liefert wordpress.org die Updates. Seine Oberflaeche bringt er ueber die ffbooking_-Hooks selbst mit.
@@ -62,6 +63,9 @@ register_deactivation_hook( __FILE__, array( 'FFBooking_Install', 'deactivate' )
  * Startet das Plugin.
  */
 function ffbooking_init() {
+	// Zugangsdaten aus aelteren Versionen verschluesseln, bevor irgendetwas sie liest.
+	FFBooking_Secrets::maybe_migrate();
+
 	// Ohne Tabellen keine Abfragen: REST, Cron und Datenschutz-Werkzeuge starten erst, wenn das Schema steht.
 	// Der Shortcode bleibt angemeldet und zeigt dann einen Hinweis, das Backend nennt den Grund.
 	if ( FFBooking_Install::maybe_upgrade() ) {
@@ -204,6 +208,12 @@ function ffbooking_default_settings() {
  * @return mixed
  */
 function ffbooking_get_setting( $key, $default = null ) {
+	// Geheime Werte liegen verschluesselt oder als Konstante in wp-config.php.
+	if ( array_key_exists( $key, FFBooking_Secrets::setting_keys() ) ) {
+		$wert = FFBooking_Secrets::setting( $key );
+		return ( '' === $wert && null !== $default ) ? $default : $wert;
+	}
+
 	$settings = get_option( 'ffbooking_settings', array() );
 	$defaults = ffbooking_default_settings();
 
