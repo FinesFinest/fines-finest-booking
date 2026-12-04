@@ -1,6 +1,6 @@
 # Plan: Buchungs-E-Mails bearbeiten, Brevo-Vorlagen und Bedienung
 
-Stand: 04.12.2026 · Status: Plan, nichts gebaut, wartet auf Fines Freigabe (BP-56) · Basis: Branch `claude/eager-goldberg-d0907f` bis Commit f9f0da7 (1.9.0 mit geheimen Feldern und Einrichtung per Link) · Geschrieben auf Branch `claude/plan-mails-ux-190-d86f23`
+Stand: 04.12.2026 · Status: Plan, nichts gebaut, alle Fragen entschieden, wartet auf Fines Freigabe (BP-56) · Basis: Branch `claude/eager-goldberg-d0907f` bis Commit f9f0da7 (1.9.0 mit geheimen Feldern und Einrichtung per Link) · Geschrieben auf Branch `claude/plan-mails-ux-190-d86f23`
 
 ## Fines Entscheidungen vom 04.12.2026
 
@@ -13,12 +13,18 @@ Stand: 04.12.2026 · Status: Plan, nichts gebaut, wartet auf Fines Freigabe (BP-
 - Alles kommt zusammen in 1.9.0. Live bleibt bis dahin 1.8.1.
 - Zusätzlich in 1.9.0: Kalender-Knöpfe in der Bestätigung, „Termin verschieben“ für Endkund*innen, Absage durch die Betreiber*in mit kurzer Nachricht.
 
+Nachgefragt und entschieden (Fine, 04.12.2026, zweite Runde):
+- Erinnerungszeitpunkt je Termintyp frei wählbar in Stunden und Minuten vor dem Termin, ohne vorgegebene Auswahl. Ab Werk 24 Std. 0 Min. wie heute. Ausschalten über den Haken „Diese E-Mail verschicken“.
+- Beim Verschieben darf die Endkund*in auch den Termintyp wechseln.
+- Startvorlagen in Brevo bekommen neutrale Namen („Buchung: Bestätigung“ usw.), ohne Hinweis auf Fines Finest.
+- Getestet wird mit Fines eigenem Brevo-Konto (Fines Finest).
+
 ## Wer bekommt wann welche E-Mail
 
 | E-Mail | An | Wann | Heute | Neu |
 |---|---|---|---|---|
 | Bestätigung | Endkund*in | sofort nach der Buchung | fester Text, Kalenderdatei | Textbausteine oder Brevo-Vorlage, Kalender-Knöpfe, Link „Verschieben“ |
-| Erinnerung | Endkund*in | etwa 24 Std. vorher (nicht bei Buchung unter 25 Std.) | fester Text | Textbausteine oder Brevo-Vorlage, Link „Verschieben“ |
+| Erinnerung | Endkund*in | etwa 24 Std. vorher (nicht bei Buchung unter 25 Std.) | fester Text | Zeitpunkt je Termintyp in Std. und Min., Textbausteine oder Brevo-Vorlage, Link „Verschieben“ |
 | Verschoben | Endkund*in | nach dem Verschieben | gibt es nicht | neue Mail mit neuer Kalenderdatei (alte wird abgesagt) |
 | Absage | Endkund*in | nach Absage durch Endkund*in oder Betreiber*in | fester Text | Textbausteine oder Brevo-Vorlage, bei Absage durch die Betreiber*in mit deren Nachricht |
 | Neue Buchung | Betreiber*in | sofort | fester Text, Reply-To auf die Endkund*in | Textbausteine oder Brevo-Vorlage |
@@ -96,6 +102,13 @@ Startvorlage: Der Knopf „Startvorlage in Brevo anlegen“ legt je Mail eine Vo
 
 Hinweis im Reiter, ehrlich formuliert: Bei Brevo zählt Brevo Öffnungen und Klicks, auch bei Buchungsmails. Abschalten geht nur im Enterprise-Tarif. Das gilt auch für Plugin-Mails, wenn Fluent SMTP oder ein anderes Plugin sie über Brevo schickt. Der Absage-Link bleibt sicher, weil die Absage erst nach einem Klick auf „Ja, Termin absagen“ passiert. Ein Link-Scanner, der die Adresse öffnet, sagt nichts ab.
 
+## Erinnerungszeitpunkt je Termintyp
+
+- Neues Feld beim Termintyp „Erinnerung … Std. … Min. vor dem Termin“, frei eintragbar, ab Werk 24 Std. 0 Min. Höchstens 30 Tage, mindestens 5 Minuten.
+- Die Regel „keine Erinnerung, wenn kurz vorher gebucht“ rechnet mit dem eingestellten Wert plus einer Stunde statt fest mit 25 Stunden.
+- Der Cron läuft heute stündlich. Bei kurzen Abständen (unter 2 Std.) läuft er alle 15 Minuten, sonst käme eine Erinnerung „10 Minuten vorher“ bis zu einer Stunde zu spät. Auf ruhigen Seiten ohne echten Cronjob kann WP-Cron trotzdem zu spät laufen, das sagt ein Hinweis beim Feld.
+- Bestehende Buchungen behalten ihren Zeitpunkt nicht fest: Ändert man den Wert, gilt er für alle noch nicht erinnerten Termine dieses Typs.
+
 ## Sprache je Termintyp
 
 - Neues Feld beim Termintyp „Sprache der E-Mails“: wie die Website (ab Werk), Deutsch, Englisch.
@@ -120,7 +133,8 @@ Unter dem Termin-Block zwei Textlinks „In Google Kalender eintragen“ und „
 ### Termin verschieben
 
 - Neben „Absagen“ steht in Bestätigung und Erinnerung „Termin verschieben“. Der Link nutzt dasselbe Token wie die Absage, Parameter `ffbooking_reschedule`.
-- Die Seite zeigt den gebuchten Termin und darunter den Kalender desselben Termintyps. Name, E-Mail und Antworten sind schon ausgefüllt und werden nicht neu abgefragt.
+- Die Seite zeigt den gebuchten Termin und darunter den Kalender desselben Termintyps. Darüber steht „Anderen Termintyp wählen“ mit den Termintypen, die auf derselben Seite buchbar sind (Fines Entscheidung: Wechsel erlaubt). Name, E-Mail und Telefon sind schon ausgefüllt. Bleibt der Termintyp, werden auch die Antworten übernommen. Wechselt er, fragt die Seite die Fragen des neuen Termintyps neu ab, gleiche Fragen sind vorausgefüllt.
+- Beim Wechsel des Termintyps: neuer Kalendertitel, neue Dauer, Puffer und Vor- und Nachbereitung des neuen Typs, Brevo-Attribut FFB_TERMINTYP wird aktualisiert, die Mails nennen alten und neuen Termintyp (`{alter_termin}` enthält dann beides). Ein Haken beim Termintyp „Wechsel zu diesem Termintyp beim Verschieben erlauben“ (ab Werk an), damit etwa ein bezahlter Termintyp nicht über Verschieben erreichbar ist.
 - Beim Bestätigen: neuer Slot unter derselben Sperre wie eine Buchung (`GET_LOCK`), Google-Termin wird auf die neue Zeit verschoben (gleicher Termin, gleicher Meet-Link), Puffer-Einträge wandern mit, Erinnerung wird neu geplant, Brevo-Attribut FFB_TERMIN_AM wird aktualisiert.
 - Mails: „Verschoben“ an die Endkund*in mit neuer Kalenderdatei (gleiche UID, höhere SEQUENCE, damit Kalenderprogramme den Termin ersetzen) und an die Betreiber*in.
 - Grenzen: Verschieben nur bis zur Vorlaufzeit des Termintyps vor dem alten Termin. Danach zeigt die Seite „Zum Verschieben ist es zu kurzfristig, bitte melde dich direkt“ mit der Absenderadresse. Ein Haken beim Termintyp „Verschieben erlauben“ (ab Werk an).
@@ -145,7 +159,7 @@ Betreiber*in der Website (bekommt die Buchungen, will nichts im WP-Admin tun):
 Endkund*in (bucht und bekommt Mails):
 - Gut: klare Bestätigung, Kalenderdatei, Absage ohne Konto, Absage-Seite im Design der Website.
 - Verbessern in 1.9.0: Kalender-Knöpfe, Verschieben statt Absagen und neu Buchen, Mails in der Sprache des Termintyps, Fußzeile mit Kontakt.
-- Später: Erinnerung zu einem zweiten Zeitpunkt (etwa 1 Std. vorher), Uhrzeit in der Zeitzone der Endkund*in, wenn sie von der Website abweicht.
+- Später: eine zweite Erinnerung (etwa zusätzlich 1 Std. vorher), Uhrzeit in der Zeitzone der Endkund*in, wenn sie von der Website abweicht.
 
 ## Regeln von wordpress.org und Datenschutz
 
@@ -167,11 +181,13 @@ Endkund*in (bucht und bekommt Mails):
 | Fußzeile, Schrift, Ecken | 3 |
 | Kalender-Knöpfe | 1,5 |
 | Termin verschieben (Seite, Google, Mails, Grenzen) | 7 |
+| Verschieben mit Wechsel des Termintyps | 3 |
+| Erinnerungszeitpunkt je Termintyp in Std. und Min. | 1,5 |
 | Absage durch Betreiber*in mit Nachricht | 2 |
 | Tests, Übersetzung (geschätzt 150 neue Texte), readme, INSTALL, Plugin Check, Klicktest | 6,5 |
-| Summe | 48 |
+| Summe | 52,5 |
 
-Die Schätzung in der Fragerunde (30 Std.) galt nur für die Mails ohne Verschieben und ohne die Extras.
+Die Schätzung in der ersten Fragerunde (30 Std.) galt nur für die Mails ohne Verschieben und ohne die Extras. Die zweite Runde brachte 4,5 Std. dazu (Wechsel des Termintyps, Erinnerungszeitpunkt).
 
 ## Reihenfolge beim Bau
 
@@ -187,10 +203,7 @@ Gebaut wird auf dem Branch von 1.9.0, sobald der Unterchat einladungslinks-190 d
 
 ## Offene Fragen
 
-- Erinnerungszeitpunkt: heute fest etwa 24 Std. vorher. Vorschlag: beim Termintyp wählbar 24 Std., 2 Std. oder keine (etwa 1 Std. extra). Entscheidung bei Fine, sonst bleibt es fest.
-- Startvorlage: Soll sie in Brevo den Namen „Fines Finest Booking: Bestätigung“ tragen oder neutral „Buchung: Bestätigung“? Vorschlag neutral, wegen der Entscheidung vom 04.12.2026 (kein Hinweis auf Fines Finest).
-- Echter Test mit Brevo: Fines Konto oder ein Testkonto? Brevo-Vorlagen kosten nichts extra, jede Testmail zählt aber beim Kontingent.
-- Darf die Endkund*in beim Verschieben auch den Termintyp wechseln? Vorschlag nein, nur die Zeit.
+- Keine. Die vier Fragen der ersten Fassung sind entschieden (siehe oben). Offen ist nur Fines Freigabe des ganzen Plans (BP-56).
 
 ## Quellen (Brevo, gelesen am 04.12.2026)
 
