@@ -20,7 +20,7 @@ class BrevoAttributesTest extends TestCase {
 		$plan = FFBooking_Brevo::plan_attributes( array( 'EMAIL', 'VORNAME', 'NACHNAME', 'SMS' ) );
 
 		$this->assertSame( array( 'VORNAME', 'NACHNAME' ), $plan['names'] );
-		$this->assertSame( array( 'FFB_TERMINTYP', 'FFB_TERMIN_AM', 'FFB_QUELLE' ), $plan['create'] );
+		$this->assertSame( array( 'FFB_TERMINTYP', 'FFB_TERMIN_AM', 'FFB_QUELLE', 'FFB_TERMIN_DATUM', 'FFB_STATUS' ), $plan['create'] );
 	}
 
 	/**
@@ -30,14 +30,14 @@ class BrevoAttributesTest extends TestCase {
 		$plan = FFBooking_Brevo::plan_attributes( array( 'FIRSTNAME', 'LASTNAME', 'FFB_QUELLE' ) );
 
 		$this->assertSame( array( 'FIRSTNAME', 'LASTNAME' ), $plan['names'] );
-		$this->assertSame( array( 'FFB_TERMINTYP', 'FFB_TERMIN_AM' ), $plan['create'] );
+		$this->assertSame( array( 'FFB_TERMINTYP', 'FFB_TERMIN_AM', 'FFB_TERMIN_DATUM', 'FFB_STATUS' ), $plan['create'] );
 	}
 
 	/**
 	 * Alles da: nichts anzulegen. Kleinschreibung aus der Antwort zaehlt mit.
 	 */
 	public function test_alles_vorhanden() {
-		$plan = FFBooking_Brevo::plan_attributes( array( 'vorname', 'NACHNAME', 'FFB_TERMINTYP', 'FFB_TERMIN_AM', 'FFB_QUELLE' ) );
+		$plan = FFBooking_Brevo::plan_attributes( array( 'vorname', 'NACHNAME', 'FFB_TERMINTYP', 'FFB_TERMIN_AM', 'FFB_QUELLE', 'FFB_TERMIN_DATUM', 'ffb_status' ) );
 
 		$this->assertSame( array(), $plan['create'] );
 	}
@@ -48,7 +48,7 @@ class BrevoAttributesTest extends TestCase {
 	public function test_konto_ohne_namensfelder() {
 		$plan = FFBooking_Brevo::plan_attributes( array( 'EMAIL' ) );
 
-		$this->assertSame( array( 'VORNAME', 'NACHNAME', 'FFB_TERMINTYP', 'FFB_TERMIN_AM', 'FFB_QUELLE' ), $plan['create'] );
+		$this->assertSame( array( 'VORNAME', 'NACHNAME', 'FFB_TERMINTYP', 'FFB_TERMIN_AM', 'FFB_QUELLE', 'FFB_TERMIN_DATUM', 'FFB_STATUS' ), $plan['create'] );
 	}
 
 	/**

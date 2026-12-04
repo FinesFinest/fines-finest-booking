@@ -22,6 +22,23 @@ class FFBooking_Brevo {
 	const OWN_ATTRIBUTES = array( 'FFB_TERMINTYP', 'FFB_TERMIN_AM', 'FFB_QUELLE' );
 
 	/**
+	 * Attribute fuer eigene Brevo-Automationen, mit ihrem Typ in Brevo. Beide beziehen sich auf den
+	 * naechsten offenen Termin des Kontakts.
+	 */
+	const STATUS_ATTRIBUTES = array(
+		'FFB_TERMIN_DATUM' => 'date',
+		'FFB_STATUS'       => 'text',
+	);
+
+	/**
+	 * Werte fuer FFB_STATUS. Fest und deutsch wie die Attributnamen, damit Automationen in Brevo
+	 * nicht von der Sprache der Website abhaengen.
+	 */
+	const STATUS_BOOKED      = 'gebucht';
+	const STATUS_RESCHEDULED = 'verschoben';
+	const STATUS_CANCELLED   = 'abgesagt';
+
+	/**
 	 * Option mit den Namensfeldern des Kontos: deutsche Konten haben VORNAME und NACHNAME,
 	 * englische FIRSTNAME und LASTNAME.
 	 */
@@ -62,6 +79,7 @@ class FFBooking_Brevo {
 			'FFB_TERMIN_AM' => $booking['start_local_date'],
 			'FFB_QUELLE'    => ! empty( $booking['source'] ) ? $booking['source'] : __( 'Website booking', 'fines-finest-booking' ),
 		);
+		$attributes = array_merge( $attributes, self::status_attributes( (string) $booking['email'], $booking ) );
 
 		$nr = isset( $booking['id'] ) ? (int) $booking['id'] : 0;
 
@@ -145,6 +163,144 @@ class FFBooking_Brevo {
 		$decoded = json_decode( $body, true );
 		$message = isset( $decoded['message'] ) ? $decoded['message'] : $body;
 
+		FFBooking_Google::log( 'Brevo (' . $code . '): ' . $message );
+
+		return new WP_Error( 'ffbooking_brevo_http_' . $code, $message, $code );
+	}
+
+	/**
+	 * FFB_TERMIN_DATUM und FFB_STATUS fuer einen Kontakt, bezogen auf seinen naechsten offenen Termin.
+	 *
+	 * Gibt es einen, zaehlt dessen Tag, Status gebucht oder verschoben. Gibt es keinen mehr (alle
+	 * abgesagt oder vorbei), steht abgesagt und der Tag der zuletzt betroffenen Buchung.
+	 *
+	 * @param string     $email   Mailadresse des Kontakts.
+	 * @param array|null $booking Zuletzt betroffene Buchung, als Rueckfall.
+	 * @param array|null $next    Naechster offener Termin, sonst wird er gelesen (Tests).
+	 * @return array Attributname => Wert. Leer, wenn es nichts zu sagen gibt.
+	 */
+	public static function status_attributes( $email, $booking = null, $next = false ) {
+		if ( false === $next ) {
+			$next = self::next_open( $email );
+		}
+
+		if ( is_array( $next ) && ! empty( $next['start_utc'] ) ) {
+			return array(
+				'FFB_TERMIN_DATUM' => self::local_date( $next['start_utc'] ),
+				'FFB_STATUS'       => ! empty( $next['rescheduled_at'] ) ? self::STATUS_RESCHEDULED : self::STATUS_BOOKED,
+			);
+		}
+
+		if ( ! is_array( $booking ) || empty( $booking['start_utc'] ) ) {
+			return array();
+		}
+
+		$cancelled = isset( $booking['status'] ) && 'cancelled' === $booking['status'];
+		if ( ! $cancelled ) {
+			// Die Buchung laeuft noch, steht aber (noch) nicht in der Datenbank, etwa direkt beim Anlegen.
+			return array(
+				'FFB_TERMIN_DATUM' => self::local_date( $booking['start_utc'] ),
+				'FFB_STATUS'       => ! empty( $booking['rescheduled_at'] ) ? self::STATUS_RESCHEDULED : self::STATUS_BOOKED,
+			);
+		}
+
+		return array(
+			'FFB_TERMIN_DATUM' => self::local_date( $booking['start_utc'] ),
+			'FFB_STATUS'       => self::STATUS_CANCELLED,
+		);
+	}
+
+	/**
+	 * Naechster bestaetigter, kuenftiger Termin einer Mailadresse.
+	 *
+	 * @param string $email Mailadresse.
+	 * @return array|null
+	 */
+	public static function next_open( $email ) {
+		global $wpdb;
+		if ( '' === (string) $email || ! isset( $wpdb ) ) {
+			return null;
+		}
+
+		$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE email = %s AND status = 'confirmed' AND start_utc > %s ORDER BY start_utc ASC LIMIT 1",
+				(string) $email,
+				ffbooking_now_utc()->format( 'Y-m-d H:i:s' )
+			),
+			ARRAY_A
+		);
+
+		return is_array( $row ) ? $row : null;
+	}
+
+	/**
+	 * Tag eines UTC-Zeitpunkts in der Zeitzone der Website, im Format von Brevo fuer Datumsattribute.
+	 *
+	 * @param string $utc UTC-Zeit.
+	 * @return string YYYY-MM-DD.
+	 */
+	public static function local_date( $utc ) {
+		$date = new DateTimeImmutable( (string) $utc, new DateTimeZone( 'UTC' ) );
+
+		return $date->setTimezone( ffbooking_timezone() )->format( 'Y-m-d' );
+	}
+
+	/**
+	 * Rechnet FFB_TERMIN_DATUM und FFB_STATUS eines Kontakts neu, etwa nach Absage oder Verschieben.
+	 *
+	 * Aendert nur einen Kontakt, den es in Brevo schon gibt (PUT). Gibt es ihn nicht, legt das Plugin
+	 * keinen an: Eine Absage soll niemanden in eine Liste bringen. Laeuft der naechste Termin noch,
+	 * kommen auch Termintyp und Datum als Text dazu.
+	 *
+	 * @param string     $email   Mailadresse.
+	 * @param array|null $booking Zuletzt betroffene Buchung.
+	 * @return true|WP_Error
+	 */
+	public static function refresh_status( $email, $booking = null ) {
+		if ( ! self::is_configured() || ! is_email( $email ) ) {
+			return new WP_Error( 'ffbooking_brevo_off', __( 'Brevo is not set up.', 'fines-finest-booking' ) );
+		}
+
+		$next       = self::next_open( $email );
+		$attributes = self::status_attributes( $email, $booking, $next );
+		if ( ! $attributes ) {
+			return true;
+		}
+		if ( is_array( $next ) ) {
+			$event = FFBooking_Event_Types::get( (int) $next['event_type_id'] );
+			if ( $event && isset( $event['title'] ) ) {
+				$attributes['FFB_TERMINTYP'] = (string) $event['title'];
+			}
+			$attributes['FFB_TERMIN_AM'] = self::local_date( $next['start_utc'] );
+		}
+
+		$response = wp_remote_request(
+			self::ENDPOINT . '/' . rawurlencode( (string) $email ),
+			array(
+				'method'  => 'PUT',
+				'timeout' => 5,
+				'headers' => array(
+					'api-key'      => ffbooking_get_setting( 'brevo_api_key' ),
+					'Content-Type' => 'application/json',
+					'accept'       => 'application/json',
+				),
+				'body'    => wp_json_encode( array( 'attributes' => $attributes ) ),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			FFBooking_Google::log( 'Brevo: ' . $response->get_error_message() );
+			return $response;
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( ( $code >= 200 && $code < 300 ) || 404 === $code ) {
+			return true;
+		}
+
+		$decoded = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		$message = isset( $decoded['message'] ) ? (string) $decoded['message'] : (string) $code;
 		FFBooking_Google::log( 'Brevo (' . $code . '): ' . $message );
 
 		return new WP_Error( 'ffbooking_brevo_http_' . $code, $message, $code );
@@ -416,7 +572,7 @@ class FFBooking_Brevo {
 		}
 
 		$create = array();
-		foreach ( array_merge( $names, self::OWN_ATTRIBUTES ) as $name ) {
+		foreach ( array_merge( $names, self::OWN_ATTRIBUTES, array_keys( self::STATUS_ATTRIBUTES ) ) as $name ) {
 			if ( ! isset( $has[ $name ] ) ) {
 				$create[] = $name;
 			}
@@ -481,7 +637,7 @@ class FFBooking_Brevo {
 				array(
 					'timeout' => 15,
 					'headers' => $headers,
-					'body'    => wp_json_encode( array( 'type' => 'text' ) ),
+					'body'    => wp_json_encode( array( 'type' => isset( self::STATUS_ATTRIBUTES[ $name ] ) ? self::STATUS_ATTRIBUTES[ $name ] : 'text' ) ),
 				)
 			);
 
