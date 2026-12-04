@@ -133,20 +133,30 @@ class FFBooking_Privacy {
 		global $wpdb;
 
 		$table = FFBooking_Install::table_bookings();
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, google_event_id, google_before_id, google_after_id FROM {$wpdb->prefix}ffbooking_bookings WHERE email = %s", $email ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, google_event_id, google_before_id, google_after_id, reminder_at, brevo_reminder_id FROM {$wpdb->prefix}ffbooking_bookings WHERE email = %s", $email ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+		$brevo = class_exists( 'FFBooking_Brevo_Mails' ) && FFBooking_Brevo::is_configured();
 
 		foreach ( (array) $rows as $row ) {
 			foreach ( FFBooking_Bookings::google_event_ids( $row ) as $event_id ) {
 				FFBooking_Google::delete_event( $event_id );
 			}
+			// Eine bei Brevo eingeplante Erinnerung ginge sonst noch an die geloeschte Person.
+			// Scheitert das Loeschen, wiederholt der Cron es stuendlich (Liste ohne Personendaten).
+			if ( $brevo && ! empty( $row['brevo_reminder_id'] ) ) {
+				FFBooking_Brevo_Mails::forget_reminder( $row );
+			}
 		}
 
-		$removed = (int) $wpdb->delete( $table, array( 'email' => $email ), array( '%s' ) ); // phpcs:ignore WordPress.DB
+		$removed  = (int) $wpdb->delete( $table, array( 'email' => $email ), array( '%s' ) ); // phpcs:ignore WordPress.DB
+		$messages = array();
+		if ( $brevo && $rows ) {
+			$messages[] = __( 'Fines Finest Booking: The bookings are deleted, and so are reminders scheduled at Brevo. The contact in your Brevo account stays. Delete it there if needed.', 'fines-finest-booking' );
+		}
 
 		return array(
 			'items_removed'  => $removed,
 			'items_retained' => 0,
-			'messages'       => array(),
+			'messages'       => $messages,
 			'done'           => true,
 		);
 	}

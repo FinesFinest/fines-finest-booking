@@ -413,6 +413,31 @@ class BrevoMailsTest extends TestCase {
 		$this->assertSame( 'today at 10:00 am', $this->calls()[0]['body']['params']['WANN'] );
 	}
 
+	/**
+	 * Pruefbericht Nr. 4: Die Datenschutz-Loeschung loescht auch die bei Brevo eingeplante Erinnerung.
+	 */
+	public function test_datenschutz_loeschung_loescht_eingeplante_erinnerung() {
+		require_once ABSPATH . 'includes/class-ffb-privacy.php';
+
+		$this->db->results              = array(
+			array(
+				array( 'id' => '42', 'google_event_id' => '', 'google_before_id' => '', 'google_after_id' => '', 'reminder_at' => '2026-03-02 09:00:00', 'reminder_state' => 'scheduled', 'brevo_reminder_id' => 'm-1' ),
+				array( 'id' => '43', 'google_event_id' => '', 'google_before_id' => '', 'google_after_id' => '', 'reminder_at' => '2026-03-02 09:00:00', 'reminder_state' => 'open', 'brevo_reminder_id' => '' ),
+			),
+		);
+		$GLOBALS['ffbooking_test_http'] = array( array( 204, null ) );
+
+		$result = FFBooking_Privacy::erase( 'sophie@example.com' );
+
+		$this->assertStringContainsString( 'brevo_reminder_id', $this->db->queries[0] );
+		$this->assertCount( 1, $this->calls() );
+		$this->assertSame( 'DELETE', $this->calls()[0]['method'] );
+		$this->assertStringEndsWith( '/smtp/email/m-1', $this->calls()[0]['url'] );
+		$this->assertSame( 1, $result['items_removed'] );
+		$this->assertCount( 1, $result['messages'], 'Hinweis: Der Kontakt bei Brevo bleibt.' );
+		$this->assertStringContainsString( 'Brevo', $result['messages'][0] );
+	}
+
 	public function test_erinnerung_ausserhalb_des_fensters_oder_ohne_vorlage() {
 		$this->choose( array( 'reminder' => 12 ) );
 

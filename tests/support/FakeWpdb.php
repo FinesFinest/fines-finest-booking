@@ -24,6 +24,7 @@ class FFBooking_Fake_Wpdb {
 	public $update_result = 1;
 	public $updates       = array();
 	public $queries       = array();
+	public $deletes       = array();
 
 	public function prepare( $query, ...$args ) {
 		if ( 1 === count( $args ) && is_array( $args[0] ) ) {
@@ -69,6 +70,15 @@ class FFBooking_Fake_Wpdb {
 		);
 
 		return is_callable( $this->update_result ) ? call_user_func( $this->update_result, $data, $where ) : $this->update_result;
+	}
+
+	public function delete( $table, $where, $where_format = null ) {
+		$this->deletes[] = array(
+			'table' => $table,
+			'where' => $where,
+		);
+
+		return 1;
 	}
 
 	public function esc_like( $text ) {
