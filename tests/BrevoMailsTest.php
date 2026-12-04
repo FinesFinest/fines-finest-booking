@@ -289,6 +289,31 @@ class BrevoMailsTest extends TestCase {
 		$this->assertStringContainsString( 'As in the global setting (Brevo: Start)', ob_get_clean() );
 	}
 
+	/**
+	 * Pruefbericht Nr. 7: Die beiden Filter aus Paket 2 haben eine Antwort.
+	 */
+	public function test_filter_fuer_einrichtungsstand_und_erinnerungshinweis() {
+		$GLOBALS['ffbooking_test_hooks'] = array();
+		FFBooking_Brevo_Mails::init();
+		$this->assertArrayHasKey( 'ffbooking_reminder_via_brevo', $GLOBALS['ffbooking_test_hooks'] );
+		$this->assertArrayHasKey( 'ffbooking_mail_brevo_count', $GLOBALS['ffbooking_test_hooks'] );
+		$via   = $GLOBALS['ffbooking_test_hooks']['ffbooking_reminder_via_brevo'][0];
+		$count = $GLOBALS['ffbooking_test_hooks']['ffbooking_mail_brevo_count'][0];
+
+		$this->assertFalse( call_user_func( $via, false, 3 ) );
+		$this->assertSame( 0, call_user_func( $count, 0 ) );
+
+		$this->choose( array( 'confirmation' => 8, 'reminder' => 12, 'cancellation' => 9 ), array( 3 => array( 'reminder' => 0 ), 4 => array( 'reminder' => 15 ) ) );
+		$this->assertSame( 3, call_user_func( $count, 0 ), 'Zaehlt die globale Auswahl.' );
+		$this->assertTrue( call_user_func( $via, false, 0 ), 'Neuer Termintyp erbt global.' );
+		$this->assertFalse( call_user_func( $via, false, 3 ), 'Termintyp 3 verschickt selbst.' );
+		$this->assertTrue( call_user_func( $via, false, 4 ) );
+
+		$GLOBALS['ffbooking_test_settings'] = array();
+		$this->assertSame( 0, call_user_func( $count, 0 ), 'Ohne Schluessel verschickt Brevo nichts.' );
+		$this->assertFalse( call_user_func( $via, false, 4 ) );
+	}
+
 	public function test_speichern_ueber_das_formular_von_paket_2() {
 		$this->choose( array( 'confirmation' => 8 ), array( 3 => array( 'reminder' => 12 ) ) );
 		$GLOBALS['ffbooking_test_http'] = array(

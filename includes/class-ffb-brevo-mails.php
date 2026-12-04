@@ -85,6 +85,9 @@ class FFBooking_Brevo_Mails {
 		add_action( 'ffbooking_mail_card_after_mode', array( __CLASS__, 'render_card' ), 10, 3 );
 		// Paket 2 speichert die Karten im Formular der Einstellungen bzw. des Termintyps und meldet das hier.
 		add_action( 'ffbooking_mail_texts_saved', array( __CLASS__, 'save_from_form' ), 10, 1 );
+		// Paket 2 fragt hier nach: Hinweis zu WP-Cron beim Erinnerungsfeld, Zeile "E-Mails" im Einrichtungsstand.
+		add_filter( 'ffbooking_reminder_via_brevo', array( __CLASS__, 'filter_reminder_via_brevo' ), 10, 2 );
+		add_filter( 'ffbooking_mail_brevo_count', array( __CLASS__, 'filter_brevo_count' ) );
 
 		if ( is_admin() ) {
 			add_action( 'wp_ajax_ffbooking_brevo_template', array( __CLASS__, 'ajax' ) );
@@ -170,6 +173,34 @@ class FFBooking_Brevo_Mails {
 		}
 
 		return (int) self::choice( $key, 0 );
+	}
+
+	/**
+	 * Filter ffbooking_reminder_via_brevo: Verschickt Brevo die Erinnerung dieses Termintyps?
+	 *
+	 * @param bool $via_brevo Bisheriger Wert.
+	 * @param int  $event_id  Termintyp-ID, 0 fuer einen neuen (erbt die globale Einstellung).
+	 * @return bool
+	 */
+	public static function filter_reminder_via_brevo( $via_brevo, $event_id = 0 ) {
+		return self::template_for( 'reminder', (int) $event_id ) > 0;
+	}
+
+	/**
+	 * Filter ffbooking_mail_brevo_count: Wie viele Mails gehen nach der globalen Einstellung ueber eine Brevo-Vorlage?
+	 *
+	 * @param int $count Bisheriger Wert.
+	 * @return int
+	 */
+	public static function filter_brevo_count( $count = 0 ) {
+		$count = 0;
+		foreach ( self::KEYS as $key ) {
+			if ( self::template_for( $key, 0 ) > 0 ) {
+				$count++;
+			}
+		}
+
+		return $count;
 	}
 
 	/**
