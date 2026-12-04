@@ -579,6 +579,8 @@ class FFBooking_Invites {
 
 	/**
 	 * Zaehlt einen abgelehnten Brevo-Schluessel. Ab dem fuenften ist der Link gesperrt.
+	 * Der Hash bleibt, damit die Seite beim naechsten Aufruf "gesperrt" zeigt und nicht "abgelaufen".
+	 * Benutzen laesst sich der Link nicht mehr, status() liefert locked.
 	 *
 	 * @return bool Ob der Link jetzt gesperrt ist.
 	 */
@@ -591,7 +593,6 @@ class FFBooking_Invites {
 		$changes = array( 'fails' => $fails );
 		if ( $fails >= self::BREVO_LIMIT ) {
 			$changes['locked'] = time();
-			$changes['hash']   = '';
 		}
 		self::update_record( 'brevo', $changes );
 

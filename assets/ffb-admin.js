@@ -156,9 +156,9 @@
 			panels.forEach( function ( panel ) {
 				panel.classList.toggle( 'is-active', panel.getAttribute( 'data-ffb-panel' ) === key );
 			} );
-			// Im Fehlerprotokoll gibt es nichts zu speichern.
+			// Im Fehlerprotokoll und in den Reitern mit eigenen Formularen gibt es hier nichts zu speichern.
 			if ( submit ) {
-				submit.hidden = 'log' === key || 'allday' === key;
+				submit.hidden = 'log' === key || 'allday' === key || 'invite' === key;
 			}
 			remember( key );
 		}
@@ -204,7 +204,13 @@
 			}
 		} );
 
-		window.addEventListener( 'hashchange', fromHash );
+		// Auch Links wie #ffb-tab-google auf derselben Seite wechseln den Reiter.
+		window.addEventListener( 'hashchange', function () {
+			var key = fromHash();
+			if ( key ) {
+				show( key );
+			}
+		} );
 
 		// Lehnt der Browser beim Speichern ein Feld in einem verborgenen Reiter ab, diesen Reiter zeigen.
 		// Sonst passiert beim Klick auf Speichern scheinbar nichts.

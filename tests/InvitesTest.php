@@ -206,7 +206,9 @@ class InvitesTest extends TestCase {
 		$this->assertTrue( FFBooking_Invites::count_brevo_failure() );
 
 		$this->assertSame( 'locked', FFBooking_Invites::status( $this->rec( 'brevo' ), self::NOW ) );
-		$this->assertNull( FFBooking_Invites::find( $key, self::NOW ) );
+		$this->assertFalse( FFBooking_Invites::usable( 'locked' ) );
+		// Der Link wird noch erkannt, damit die Seite "gesperrt" zeigen kann.
+		$this->assertSame( 'brevo', FFBooking_Invites::find( $key, self::NOW )['kind'] );
 	}
 
 	public function test_form_token_valid_for_two_hours_and_bound_to_link() {
