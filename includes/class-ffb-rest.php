@@ -365,6 +365,8 @@ class FFBooking_Rest {
 			'source'           => $source,
 			'answers'          => $answers,
 			'token'            => $booking['token'],
+			'operator_token'   => isset( $booking['operator_token'] ) ? $booking['operator_token'] : '',
+			'event_type_id'    => (int) $booking['event_type_id'],
 			'start_utc'        => $booking['start_utc'],
 			'end_utc'          => $booking['end_utc'],
 			'start_local'      => $local_s->format( 'Y-m-d\TH:i:s' ),
@@ -399,6 +401,8 @@ class FFBooking_Rest {
 		if ( FFBooking_Brevo::is_configured() ) {
 			FFBooking_Brevo::upsert_contact( $payload, $event );
 		}
+
+		FFBooking_Bookings::announce_created( $booking_id, $event );
 
 		if ( $google_error ) {
 			FFBooking_Google::log(

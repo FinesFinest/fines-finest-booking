@@ -1,0 +1,157 @@
+# Mails: Schnittstellen aus Paket 1
+
+Stand 04.12.2026, Branch `claude/mails-1-fundament-2e2a83`. Pakete 2 bis 4 bauen darauf auf und ändern diese Schnittstellen nicht. Braucht ein Paket mehr, ergänzt es eine neue Funktion oder einen neuen Filter und schreibt ihn hier dazu.
+
+## Mail-Schlüssel
+
+| Schlüssel | An | Abschaltbar | Kalenderdatei |
+|---|---|---|---|
+| `confirmation` | Endkund*in | nein | REQUEST |
+| `reminder` | Endkund*in | ja | keine |
+| `rescheduled` | Endkund*in | nein | REQUEST, SEQUENCE erhöht |
+| `cancellation` | Endkund*in | nein | CANCEL |
+| `operator_new` | Betreiber*in | ja | REQUEST |
+| `operator_rescheduled` | Betreiber*in | ja | REQUEST |
+| `operator_cancellation` | Betreiber*in | ja | CANCEL |
+
+`FFBooking_Mail_Texts::keys()`, `CUSTOMER_KEYS`, `OPERATOR_KEYS`, `SWITCHABLE_KEYS`, `is_operator( $key )`, `is_switchable( $key )`, `label( $key )` (übersetzter Name für die Karte).
+
+## Datenbank (DB-Version 6)
+
+Neue Spalten Termintyp (`ffbooking_event_types`), `FFBooking_Event_Types::get()` liefert sie schon:
+
+| Spalte | Typ, Standard | Bedeutung |
+|---|---|---|
+| `mail_texts` | longtext, NULL | JSON mit Abweichungen je Mail. `get()` liefert ein Array. |
+| `mail_language` | varchar(10), `''` | Sprache der Mails, `''` heißt wie die Website. |
+| `reminder_minutes` | int, 1440 | Erinnerung so viele Minuten vor dem Termin (5 bis 43200). |
+| `allow_reschedule` | tinyint, 1 | Endkund*in darf verschieben. |
+| `allow_switch_to` | tinyint, 1 | Darf beim Verschieben Ziel eines Termintyp-Wechsels sein. |
+
+Neue Spalten Buchung (`ffbooking_bookings`):
+
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| `reminder_at` | datetime UTC, NULL | Wann die Erinnerung fällig ist. |
+| `reminder_state` | varchar(20) | `open`, `scheduled`, `sent`, `off` (Konstanten `FFBooking_Cron::STATE_*`). |
+| `brevo_reminder_id` | varchar(190) | ID der bei Brevo eingeplanten Erinnerung (Paket 3). |
+| `ics_sequence` | int, 0 | SEQUENCE der Kalenderdatei. |
+| `rescheduled_from` | varchar(255) | Alter Termin, z. B. JSON mit `start_utc` und `event_type_id` (Paket 4 legt das Format fest). |
+| `rescheduled_at` | datetime UTC | Wann verschoben wurde. |
+| `cancel_message` | text | Nachricht der Betreiber*in zur Absage. |
+| `cancelled_by` | varchar(20) | `client` oder `operator`. |
+| `operator_token` | varchar(64) | Schlüssel für den Absage-Link der Betreiber*in. Buchungen vor 1.9.0 haben `''`. |
+
+`reminder_sent` bleibt und wird weiter gepflegt (`sent` setzt es auf 1). Umstellung beim Update: `reminder_sent = 1` wird `sent`, sonst `open` mit berechnetem `reminder_at`. Vergangene Termine bleiben `open`, der Cron fasst sie nicht an (er verlangt einen Termin in der Zukunft). Schlägt sie fehl, bleibt die DB-Version auf 5 und das Backend zeigt den Fehler.
+
+## Optionen und Einstellungen
+
+- Option `ffbooking_mail_texts`: globale Abweichungen, Form wie unten. Löscht `uninstall.php` nur mit Haken.
+- In `ffbooking_settings` (über `ffbooking_get_setting()`), noch ohne Oberfläche:
+  - `mail_footer` (Text, `''` heißt Name der Website mit Link)
+  - `mail_font`: `helvetica`, `georgia`, `verdana`, `trebuchet`, `tahoma` (Liste: `FFBooking_Mailer::fonts()`)
+  - `mail_corners`: `round` oder `square`
+  - `tech_email`: Adresse für technische Hinweise, Standard Admin-Adresse (`FFBooking_Mailer::tech_email()` fällt bei ungültiger Adresse darauf zurück)
+
+Form der Texte, global und in `mail_texts` gleich:
+
+```php
+array(
+	'confirmation' => array( 'subject' => '…', 'heading' => '…', 'intro' => '…', 'outro' => '…' ),
+	'reminder'     => array( 'send' => false ),   // global: bool. Termintyp: 'on', 'off' oder '' (wie global)
+)
+```
+
+Gespeichert werden nur Abweichungen. Leeres Feld heißt Standardtext.
+
+## FFBooking_Mail_Texts
+
+- `defaults( $key )`: Standardtexte (englisch, übersetzbar), Felder `subject`, `heading`, `intro`, `outro`.
+- `get( $key, $event = 0 )`: wirksame Texte. Reihenfolge Termintyp, global, Standard, je Feld. Globale Texte gelten nur, wenn `mail_language` leer ist oder der Website-Sprache entspricht. `$event` ist ID oder Array.
+- `enabled( $key, $event = 0 )`: ob die Mail rausgeht. Nicht abschaltbare Mails immer `true`.
+- `save_global( $input )`: säubert und speichert die Option, gibt das Gespeicherte zurück.
+- `encode_event( $input )`: säubert und gibt JSON für die Spalte `mail_texts` zurück (`'{}'` wenn leer).
+- `sanitize( $input, $for_event )`: Betreff und Überschrift eine Zeile ohne HTML, Texte mit `allowed_user_html()` (p, br, strong, em, a[href]).
+- `paragraphs( $text, $pstyle = '' )`: Leerzeile wird Absatz, Umbruch wird br.
+- `has_custom_global()`: ob es globale Abweichungen gibt (für den Einrichtungsstand).
+
+## FFBooking_Placeholders
+
+Namen ohne Klammern: `vorname`, `name`, `termintyp`, `datum`, `uhrzeit`, `dauer`, `wann`, `ort`, `meet_link`, `absage_link`, `verschieben_link`, `buchungsseite`, `website`. Dazu `outlook_link` (confirmation, rescheduled), `nachricht` (beide Absagen), `alter_termin` (beide Verschoben), `email`, `telefon`, `quelle`, `antworten` (nur Mails an die Betreiber*in).
+
+- `names( $key )`: Platzhalter einer Mail, in der Reihenfolge für die Leiste. `labels()`: Name => Beschriftung.
+- `values( $booking, $key, $extra )`: rohe Werte. `$extra`: `event`, `message`, `old_booking`, `old_event`, `now`. Filter `ffbooking_placeholder_values`.
+- `replace( $text, $values )`: für HTML, escapt selbst. `replace_plain()` für Betreff. Unbekannte Platzhalter bleiben stehen.
+- `unknown( $text, $key )`: Liste unbekannter Platzhalter, für die Warnung im Editor.
+- `brevo_params( $values )`: Werte als Brevo-`params` in Großbuchstaben (`VORNAME`, `ABSAGE_LINK` …).
+- `when( $start, $now )`: „today at 10:00 am“, „tomorrow at …“, sonst „on Tuesday, March 3, at …“.
+
+## FFBooking_Mailer
+
+- `render( $key, $booking, $extra = array() )`: baut eine Mail, verschickt nichts. Gibt `mail_key`, `subject`, `heading`, `html`, `text`, `to`, `headers`, `ics`, `ics_method`, `values`, `locale` zurück. `$extra` wie bei `values()`, dazu `texts` (Felder, die die gespeicherten Texte ersetzen, für die Live-Vorschau) und `to` (anderer Empfänger, für die Test-Mail). Schaltet für die Dauer auf die Sprache des Termintyps.
+- `send( $key, $booking, $extra = array() )`: prüft `enabled()`, rendert, verschickt. Rückgabe bool.
+- Wrapper: `send_confirmation( $booking, $event )`, `send_notification( $booking, $event )` (operator_new), `send_reminder( $booking, $event )`, `send_cancellation( $booking, $extra )` mit `by` und `message`, `send_rescheduled( $booking, $old_booking, $extra )`. Beide Absage- und Verschoben-Wrapper schicken auch die Mail an die Betreiber*in, bei `by = operator` keine Absage an sie selbst.
+- `notify_tech( $subject, $message )`: technische Hinweise an `tech_email`, höchstens einmal am Tag je Betreff.
+- Links: `cancel_url()`, `reschedule_url()` (Parameter `ffbooking_reschedule`), `operator_cancel_url()` (Parameter `ffbooking_operator_cancel`, `''` ohne Schlüssel), `outlook_url()`.
+- `ics_content( $booking, $event, $method )`: Kalenderdatei mit SEQUENCE aus `ics_sequence`.
+- Gestaltung: `fonts()`, `font_stack()`, `radius( 'card' | 'button' )`, `timezone_label()`.
+
+### Filter und Aktionen
+
+| Name | Art | Argumente | Wer |
+|---|---|---|---|
+| `ffbooking_mail_transport` | Filter, Standard `false` | `$handled, $key, $booking, $mail, $extra` | Paket 3: `true` heißt „Brevo hat verschickt“, dann geht keine Plugin-Mail raus. |
+| `ffbooking_placeholder_values` | Filter | `$values, $booking, $key, $extra` | frei |
+| `ffbooking_mail_fixed_parts` | Filter | `$parts` (`block`, `actions`), `$key, $booking, $event, $values` | frei, Ausgabe läuft durch wp_kses |
+| `ffbooking_reschedule_available` | Filter, Standard `false` | `$available, $booking, $event` | Paket 4 gibt `true`, sobald die Verschieben-Seite steht. Erst dann zeigen die Mails den Verschieben-Knopf. |
+| `ffbooking_booking_created` | Aktion | `$booking` (DB-Zeile), `$event` | ausgelöst in `FFBooking_Bookings::announce_created()` nach dem Brevo-Abgleich in der REST-Buchung |
+| `ffbooking_reminder_changed` | Aktion | `$booking, $event, $enabled` | ausgelöst von `FFBooking_Cron::recalculate()` für Buchungen im Zustand `scheduled`. Paket 3 plant bei Brevo neu oder löscht. |
+| `ffbooking_booking_rescheduled` | Aktion | `$booking, $old_booking` | Paket 4 löst aus, Paket 3 hört |
+| `ffbooking_booking_cancelled` | Aktion | `$booking, $by` | Paket 4 löst aus, Paket 3 hört |
+| `ffbooking_mail_card_after_mode` | Aktion | `$key, $event_type_id` (0 global) | Paket 2 ruft in jeder Karte auf, Paket 3 zeigt dort die Brevo-Auswahl |
+
+Beispiel Paket 3:
+
+```php
+add_filter( 'ffbooking_mail_transport', function ( $handled, $key, $booking, $mail, $extra ) {
+	if ( $handled || FFBooking_Mail_Texts::is_operator( $key ) ) {
+		return $handled;
+	}
+	$params = FFBooking_Placeholders::brevo_params( $mail['values'] );
+	return FFBooking_Brevo_Mails::send_template( $key, $mail['to'], $params ); // false heißt Rückfall auf die Plugin-Mail
+}, 10, 5 );
+```
+
+## Erinnerung (FFBooking_Cron)
+
+- Hook `FFBooking_Cron::HOOK_REMINDERS` (`ffbooking_send_reminders`) läuft alle 15 Minuten (Intervall `ffbooking_15min`).
+- Verschickt Buchungen mit Status `confirmed`, `reminder_state = open`, `reminder_at <= jetzt`, Termin in der Zukunft. Vor dem Versand wird die Zeile auf `sent` gesetzt, so gibt es keine doppelte Mail.
+- `scheduled` heißt: Brevo verschickt, der Cron fasst die Buchung nicht an.
+- `reminder_minutes( $event )`, `reminder_at( $start, $event_or_minutes )`, `initial_fields( $event, $start )` (für neue Buchungen).
+- `set_state( $id, $state, $only_if = null )`: setzt den Zustand, mit `$only_if` nur aus diesem Zustand heraus. Rückgabe ob eine Zeile geändert wurde.
+- `recalculate( $event_type_id, $event = null )`: nach jeder Änderung an Erinnerung oder „verschicken“ des Termintyps aufrufen (Paket 2). Rechnet `reminder_at` offener Buchungen neu, schaltet ab oder wieder an.
+
+## FFBooking_Bookings
+
+- `create()` setzt `operator_token`, `reminder_at` und `reminder_state`.
+- `announce_created( $id, $event )` löst `ffbooking_booking_created` aus.
+- `get_by_operator_token( $token )`: Buchung zum Absage-Link der Betreiber*in.
+- `set_reminder( $id, $state, $brevo_reminder_id = null )`: Zustand und Brevo-ID zusammen setzen (Paket 3).
+- `bump_ics_sequence( $id )`: SEQUENCE erhöhen. Paket 4 ruft das vor jeder Verschoben- und Absage-Mail auf und liest die Buchung danach neu.
+- `cancel( $id, $notify_client )` ist noch der alte Stand. Paket 4 erweitert um `cancelled_by`, `cancel_message`, `bump_ics_sequence()` und `ffbooking_booking_cancelled`.
+
+## Hinweise je Paket
+
+Paket 2:
+- `FFBooking_Event_Types::save()` speichert die neuen Spalten noch nicht. Bis dahin verliert auch „Duplizieren“ sie. Speichern mit `FFBooking_Mail_Texts::encode_event()` und danach `FFBooking_Cron::recalculate( $id )`.
+- Live-Vorschau und Test-Mail über `render()` mit `texts` und `to`, Vorschau-Buchung selbst bauen (keine echte Buchung nötig, `event` mitgeben).
+- Oberfläche für `mail_footer`, `mail_font`, `mail_corners`, `tech_email` fehlt noch.
+
+Paket 3:
+- Transport-Filter, `brevo_params()`, `set_reminder()`, Zustand `scheduled`, `ffbooking_reminder_changed`. Fehler an Fine über `notify_tech()`.
+
+Paket 4:
+- `ffbooking_reschedule_available` auf `true`, Parameter `ffbooking_reschedule` und `ffbooking_operator_cancel` auswerten.
+- Vor den Mails `bump_ics_sequence()`, dann `send_rescheduled()` oder `send_cancellation( $booking, array( 'by' => …, 'message' => … ) )`.
+- Buchungen vor 1.9.0 haben keinen `operator_token`, ihre Mail an die Betreiber*in zeigt keinen Absage-Link.
+- Export und Löschen von `cancel_message` und `rescheduled_from` im Datenschutz-Werkzeug macht Paket 5.

@@ -112,29 +112,35 @@ class FFBooking_Bookings {
 			return new WP_Error( 'ffbooking_taken', __( 'This slot has just been taken. Please pick another one.', 'fines-finest-booking' ) );
 		}
 
-		$token = bin2hex( random_bytes( 24 ) );
+		$token          = bin2hex( random_bytes( 24 ) );
+		$operator_token = bin2hex( random_bytes( 24 ) );
 
-		// Wer kurzfristig bucht, hat die Bestaetigung gerade erst bekommen und braucht keine Erinnerung mehr.
-		$reminder_sent = FFBooking_Cron::reminder_needed( $start ) ? 0 : 1;
+		// Erinnerung: Zeitpunkt nach dem Termintyp. Wer kurzfristig bucht, hat die Bestaetigung gerade
+		// erst bekommen und braucht keine Erinnerung mehr (Zustand aus, siehe FFBooking_Cron::initial_fields()).
+		$reminder = FFBooking_Cron::initial_fields( $event, $start );
 
 		$inserted = $wpdb->insert( // phpcs:ignore WordPress.DB
 			$table,
 			array(
-				'event_type_id' => (int) $event['id'],
-				'start_utc'     => $start->format( 'Y-m-d H:i:s' ),
-				'end_utc'       => $end->format( 'Y-m-d H:i:s' ),
-				'name'          => $data['name'],
-				'email'         => $data['email'],
-				'phone'         => $data['phone'],
-				'answers'       => wp_json_encode( $data['answers'] ),
-				'status'        => 'confirmed',
-				'token'         => $token,
-				'source'        => isset( $data['source'] ) ? $data['source'] : '',
-				'consent_at'    => current_time( 'mysql', true ),
-				'reminder_sent' => $reminder_sent,
-				'created_at'    => current_time( 'mysql', true ),
+				'event_type_id'  => (int) $event['id'],
+				'start_utc'      => $start->format( 'Y-m-d H:i:s' ),
+				'end_utc'        => $end->format( 'Y-m-d H:i:s' ),
+				'name'           => $data['name'],
+				'email'          => $data['email'],
+				'phone'          => $data['phone'],
+				'answers'        => wp_json_encode( $data['answers'] ),
+				'status'         => 'confirmed',
+				'token'          => $token,
+				'source'         => isset( $data['source'] ) ? $data['source'] : '',
+				'consent_at'     => current_time( 'mysql', true ),
+				// Altes Feld, weiter gepflegt, falls jemand auf 1.8 zurueckgeht.
+				'reminder_sent'  => FFBooking_Cron::STATE_OPEN === $reminder['reminder_state'] ? 0 : 1,
+				'reminder_at'    => $reminder['reminder_at'],
+				'reminder_state' => $reminder['reminder_state'],
+				'operator_token' => $operator_token,
+				'created_at'     => current_time( 'mysql', true ),
 			),
-			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s' )
+			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s' )
 		);
 
 		self::release_lock();
@@ -144,6 +150,90 @@ class FFBooking_Bookings {
 		}
 
 		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * Meldet eine fertige Buchung: nach Google-Termin und Mails, mit allen Angaben aus der Datenbank.
+	 *
+	 * Loest die Aktion ffbooking_booking_created aus. Darauf hoert etwa das Brevo-Paket, um die
+	 * Erinnerung einzuplanen. Absichtlich nicht in create(): Dort fehlen Meet-Link und Google-IDs noch.
+	 *
+	 * @param int        $id    Buchungs-ID.
+	 * @param array|null $event Termintyp, sonst wird er gelesen.
+	 */
+	public static function announce_created( $id, $event = null ) {
+		$booking = self::get( $id );
+		if ( ! $booking ) {
+			return;
+		}
+		if ( ! is_array( $event ) ) {
+			$event = FFBooking_Event_Types::get( (int) $booking['event_type_id'] );
+		}
+
+		/**
+		 * Eine Buchung ist angelegt, Google-Termin und Mails sind erledigt.
+		 *
+		 * @param array      $booking Buchung als Datenbankzeile (answers als JSON-Text).
+		 * @param array|null $event   Termintyp.
+		 */
+		do_action( 'ffbooking_booking_created', $booking, $event );
+	}
+
+	/**
+	 * Buchung per Schluessel der Betreiber*in (Absage-Link aus der Mail "Neue Buchung").
+	 *
+	 * @param string $token Schluessel.
+	 * @return array|null
+	 */
+	public static function get_by_operator_token( $token ) {
+		global $wpdb;
+		$token = preg_replace( '/[^a-f0-9]/i', '', (string) $token );
+
+		if ( strlen( $token ) < 20 ) {
+			return null;
+		}
+
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE operator_token = %s", $token ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+	}
+
+	/**
+	 * Setzt Erinnerungszustand und, wenn angegeben, die Kennung der bei Brevo eingeplanten Mail.
+	 *
+	 * @param int         $id                Buchungs-ID.
+	 * @param string      $state             Eine der FFBooking_Cron::STATE_-Konstanten.
+	 * @param string|null $brevo_reminder_id messageId oder batchId von Brevo, '' zum Leeren, null laesst sie stehen.
+	 * @return bool
+	 */
+	public static function set_reminder( $id, $state, $brevo_reminder_id = null ) {
+		global $wpdb;
+
+		$fields  = array( 'reminder_state' => (string) $state );
+		$formats = array( '%s' );
+		if ( FFBooking_Cron::STATE_SENT === $state ) {
+			$fields['reminder_sent'] = 1;
+			$formats[]               = '%d';
+		}
+		if ( null !== $brevo_reminder_id ) {
+			$fields['brevo_reminder_id'] = (string) $brevo_reminder_id;
+			$formats[]                   = '%s';
+		}
+
+		return false !== $wpdb->update( FFBooking_Install::table_bookings(), $fields, array( 'id' => (int) $id ), $formats, array( '%d' ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
+	 * Erhoeht den SEQUENCE-Zaehler der Kalenderdatei. Bei jedem Verschieben und bei der Absage aufrufen,
+	 * bevor die Mail gebaut wird, sonst verwerfen Kalenderprogramme die Aenderung.
+	 *
+	 * @param int $id Buchungs-ID.
+	 * @return int Neuer Wert.
+	 */
+	public static function bump_ics_sequence( $id ) {
+		global $wpdb;
+
+		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}ffbooking_bookings SET ics_sequence = ics_sequence + 1 WHERE id = %d", (int) $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT ics_sequence FROM {$wpdb->prefix}ffbooking_bookings WHERE id = %d", (int) $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 	}
 
 	/**

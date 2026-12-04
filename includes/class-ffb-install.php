@@ -145,6 +145,16 @@ class FFBooking_Install {
 			return false;
 		}
 
+		// Ab Schema 6: Erinnerung mit Zeitpunkt und Zustand statt reminder_sent. Erst umstellen, dann die
+		// Schemaversion speichern. Scheitert es, versucht es der naechste Aufruf erneut.
+		if ( $installed > 0 && $installed < 6 ) {
+			$migrated = self::migrate_reminders();
+			if ( is_wp_error( $migrated ) ) {
+				self::remember_error( self::INSTALL_ERROR_OPTION, $migrated );
+				return false;
+			}
+		}
+
 		if ( false !== get_option( self::INSTALL_ERROR_OPTION ) ) {
 			delete_option( self::INSTALL_ERROR_OPTION );
 		}
@@ -157,6 +167,99 @@ class FFBooking_Install {
 				self::seed_defaults();
 			} else {
 				add_action( 'init', array( __CLASS__, 'seed_defaults' ), 20 );
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Erinnerungsfelder einer Buchung aus der Zeit vor Schema 6.
+	 *
+	 * reminder_sent = 1 heisst verschickt (oder bei kurzfristiger Buchung bewusst keine), sonst offen.
+	 * Der Zeitpunkt ist Start minus Erinnerungszeit des Termintyps, ab Werk 24 Stunden.
+	 *
+	 * @param string   $start_utc     Start der Buchung in UTC.
+	 * @param int      $reminder_sent Altes Feld, 0 oder 1.
+	 * @param int|null $minutes       Erinnerungszeit des Termintyps in Minuten, null ohne Termintyp.
+	 * @return array reminder_state und reminder_at (UTC, Y-m-d H:i:s, oder null).
+	 */
+	public static function legacy_reminder_fields( $start_utc, $reminder_sent, $minutes = null ) {
+		$minutes = null === $minutes ? FFBooking_Cron::DEFAULT_REMINDER_MINUTES : FFBooking_Cron::clamp_minutes( $minutes );
+		$at      = null;
+
+		try {
+			$start = new DateTimeImmutable( (string) $start_utc, new DateTimeZone( 'UTC' ) );
+			$at    = $start->modify( '-' . $minutes . ' minutes' )->format( 'Y-m-d H:i:s' );
+		} catch ( Exception $e ) {
+			$at = null; // Kaputtes Datum: Zustand trotzdem setzen, der Cron fasst die Buchung ohne Zeitpunkt nicht an.
+		}
+
+		return array(
+			'reminder_state' => 1 === (int) $reminder_sent ? FFBooking_Cron::STATE_SENT : FFBooking_Cron::STATE_OPEN,
+			'reminder_at'    => $at,
+		);
+	}
+
+	/**
+	 * Stellt alle Buchungen ohne Erinnerungszustand auf Schema 6 um.
+	 *
+	 * Fasst nur Zeilen mit leerem reminder_state an und laesst sich darum gefahrlos wiederholen.
+	 * Loescht nichts, auch reminder_sent bleibt stehen (falls jemand auf 1.8 zurueckgeht).
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function migrate_reminders() {
+		global $wpdb;
+
+		$books = self::table_bookings();
+		$types = self::table_event_types();
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Eigene Tabellen, Namen aus $wpdb->prefix, einmalig beim Update.
+		$rows = $wpdb->get_results(
+			"SELECT b.id, b.start_utc, b.reminder_sent, t.reminder_minutes FROM {$books} b LEFT JOIN {$types} t ON t.id = b.event_type_id WHERE b.reminder_state = ''",
+			ARRAY_A
+		);
+		// phpcs:enable
+
+		if ( null === $rows && '' !== (string) $wpdb->last_error ) {
+			return new WP_Error(
+				'tables_missing',
+				'',
+				array(
+					'missing' => array( $books ),
+					'error'   => (string) $wpdb->last_error,
+				)
+			);
+		}
+
+		foreach ( (array) $rows as $row ) {
+			$fields = self::legacy_reminder_fields(
+				$row['start_utc'],
+				(int) $row['reminder_sent'],
+				isset( $row['reminder_minutes'] ) && null !== $row['reminder_minutes'] ? (int) $row['reminder_minutes'] : null
+			);
+
+			$ok = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$books,
+				$fields,
+				array(
+					'id'             => (int) $row['id'],
+					'reminder_state' => '',
+				),
+				array( '%s', '%s' ),
+				array( '%d', '%s' )
+			);
+
+			if ( false === $ok ) {
+				return new WP_Error(
+					'tables_missing',
+					'',
+					array(
+						'missing' => array( $books ),
+						'error'   => (string) $wpdb->last_error,
+					)
+				);
 			}
 		}
 
@@ -482,6 +585,11 @@ class FFBooking_Install {
 			availability longtext NULL,
 			blackouts text NULL,
 			questions longtext NULL,
+			mail_texts longtext NULL,
+			mail_language varchar(10) NOT NULL DEFAULT '',
+			reminder_minutes int(10) unsigned NOT NULL DEFAULT 1440,
+			allow_reschedule tinyint(1) NOT NULL DEFAULT 1,
+			allow_switch_to tinyint(1) NOT NULL DEFAULT 1,
 			active tinyint(1) NOT NULL DEFAULT 1,
 			sort_order smallint(5) NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
@@ -508,13 +616,24 @@ class FFBooking_Install {
 			source varchar(190) NOT NULL DEFAULT '',
 			consent_at datetime NULL,
 			reminder_sent tinyint(1) NOT NULL DEFAULT 0,
+			reminder_at datetime NULL,
+			reminder_state varchar(20) NOT NULL DEFAULT '',
+			brevo_reminder_id varchar(190) NOT NULL DEFAULT '',
+			ics_sequence int(10) unsigned NOT NULL DEFAULT 0,
+			rescheduled_from varchar(255) NOT NULL DEFAULT '',
+			rescheduled_at datetime NULL,
+			cancel_message text NULL,
+			cancelled_by varchar(20) NOT NULL DEFAULT '',
+			operator_token varchar(64) NOT NULL DEFAULT '',
 			created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			PRIMARY KEY  (id),
 			KEY start_utc (start_utc),
 			KEY status (status),
 			KEY email (email),
 			KEY token (token),
-			KEY event_type_id (event_type_id)
+			KEY event_type_id (event_type_id),
+			KEY reminder (reminder_state,reminder_at),
+			KEY operator_token (operator_token)
 		) {$charset};";
 
 		$suppress = $wpdb->suppress_errors();

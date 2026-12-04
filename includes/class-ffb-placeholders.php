@@ -1,0 +1,397 @@
+<?php
+/**
+ * Platzhalter in den Texten der Buchungs-Mails.
+ *
+ * @package FinesFinestBooking
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Baut die Werte der Platzhalter einer Buchung und setzt sie in Texte ein.
+ *
+ * values() liefert rohe Werte (ohne Escaping). Erst replace() escapt, je nach Art des
+ * Platzhalters: Adressen mit esc_url(), alles andere mit esc_html(). So passen dieselben
+ * Werte fuer HTML, Betreff (replace_plain) und Brevo (brevo_params).
+ */
+class FFBooking_Placeholders {
+
+	/**
+	 * Platzhalter, deren Wert eine Adresse ist.
+	 *
+	 * @var string[]
+	 */
+	protected static $url_keys = array( 'meet_link', 'absage_link', 'verschieben_link', 'buchungsseite', 'outlook_link' );
+
+	/**
+	 * Platzhalter mit Angaben der buchenden Person, die nur die Betreiber*in bekommt.
+	 *
+	 * @var string[]
+	 */
+	protected static $operator_only = array( 'email', 'telefon', 'quelle', 'antworten' );
+
+	/**
+	 * Platzhalter, die eine Mail kennt, in der Reihenfolge fuer die Leiste im Editor.
+	 *
+	 * @param string $mail_key Mail-Schluessel.
+	 * @return string[] Namen ohne geschweifte Klammern.
+	 */
+	public static function names( $mail_key ) {
+		$names = array( 'vorname', 'name', 'termintyp', 'datum', 'uhrzeit', 'dauer', 'wann', 'ort', 'meet_link', 'absage_link', 'verschieben_link', 'buchungsseite', 'website' );
+
+		if ( in_array( $mail_key, array( 'confirmation', 'rescheduled' ), true ) ) {
+			$names[] = 'outlook_link';
+		}
+		if ( in_array( $mail_key, array( 'cancellation', 'operator_cancellation' ), true ) ) {
+			$names[] = 'nachricht';
+		}
+		if ( in_array( $mail_key, array( 'rescheduled', 'operator_rescheduled' ), true ) ) {
+			$names[] = 'alter_termin';
+		}
+		if ( FFBooking_Mail_Texts::is_operator( $mail_key ) ) {
+			$names = array_merge( $names, self::$operator_only );
+		}
+
+		return $names;
+	}
+
+	/**
+	 * Beschriftungen der Platzhalter fuer die Leiste im Editor.
+	 *
+	 * @return array Name => Beschriftung.
+	 */
+	public static function labels() {
+		return array(
+			'vorname'          => __( 'First name', 'fines-finest-booking' ),
+			'name'             => __( 'Full name', 'fines-finest-booking' ),
+			'termintyp'        => __( 'Appointment type', 'fines-finest-booking' ),
+			'datum'            => __( 'Date', 'fines-finest-booking' ),
+			'uhrzeit'          => __( 'Time', 'fines-finest-booking' ),
+			'dauer'            => __( 'Duration', 'fines-finest-booking' ),
+			'wann'             => __( 'When (today, tomorrow or date)', 'fines-finest-booking' ),
+			'ort'              => __( 'Location', 'fines-finest-booking' ),
+			'meet_link'        => __( 'Video call link', 'fines-finest-booking' ),
+			'absage_link'      => __( 'Cancel link', 'fines-finest-booking' ),
+			'verschieben_link' => __( 'Reschedule link', 'fines-finest-booking' ),
+			'buchungsseite'    => __( 'Booking page', 'fines-finest-booking' ),
+			'website'          => __( 'Website name', 'fines-finest-booking' ),
+			'outlook_link'     => __( 'Outlook calendar link', 'fines-finest-booking' ),
+			'nachricht'        => __( 'Message from the host', 'fines-finest-booking' ),
+			'alter_termin'     => __( 'Previous appointment', 'fines-finest-booking' ),
+			'email'            => __( 'Email', 'fines-finest-booking' ),
+			'telefon'          => __( 'Phone', 'fines-finest-booking' ),
+			'quelle'           => __( 'Source', 'fines-finest-booking' ),
+			'antworten'        => __( 'Answers', 'fines-finest-booking' ),
+		);
+	}
+
+	/**
+	 * Rohe Werte aller Platzhalter einer Mail.
+	 *
+	 * @param array  $booking  Buchung (Datenbankzeile oder Daten aus der Buchung, answers als Feld oder JSON).
+	 * @param string $mail_key Mail-Schluessel.
+	 * @param array  $extra    event (Termintyp, sonst gelesen), message (Nachricht bei Absage),
+	 *                         old_booking (Buchung vor dem Verschieben), old_event (deren Termintyp),
+	 *                         now (Zeitstempel fuer {wann}, nur fuer Tests).
+	 * @return array Name => Wert, ohne Escaping.
+	 */
+	public static function values( $booking, $mail_key, $extra = array() ) {
+		$event = isset( $extra['event'] ) && is_array( $extra['event'] ) ? $extra['event'] : FFBooking_Event_Types::get( isset( $booking['event_type_id'] ) ? (int) $booking['event_type_id'] : 0 );
+		$event = is_array( $event ) ? $event : array();
+		$now   = isset( $extra['now'] ) ? (int) $extra['now'] : null;
+		$start = isset( $booking['start_utc'] ) ? (string) $booking['start_utc'] : '';
+		$end   = isset( $booking['end_utc'] ) ? (string) $booking['end_utc'] : '';
+		$name  = isset( $booking['name'] ) ? trim( (string) $booking['name'] ) : '';
+
+		$values = array(
+			'vorname'          => self::first_name( $name ),
+			'name'             => $name,
+			'termintyp'        => isset( $event['title'] ) ? (string) $event['title'] : '',
+			'datum'            => '' !== $start ? FFBooking_Mailer::date_only( $start ) : '',
+			'uhrzeit'          => '' !== $start ? self::time_range( $start, $end ) : '',
+			'dauer'            => self::duration( $event, $start, $end ),
+			'wann'             => '' !== $start ? self::when( $start, $now ) : '',
+			'ort'              => self::location( $booking, $event ),
+			'meet_link'        => isset( $booking['meet_url'] ) ? (string) $booking['meet_url'] : '',
+			'absage_link'      => ! empty( $booking['token'] ) ? FFBooking_Mailer::cancel_url( $booking ) : '',
+			'verschieben_link' => ! empty( $booking['token'] ) ? FFBooking_Mailer::reschedule_url( $booking ) : '',
+			'buchungsseite'    => self::booking_page(),
+			'website'          => wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ),
+			'outlook_link'     => '' !== $start ? FFBooking_Mailer::outlook_url( $booking, $event ) : '',
+			'nachricht'        => '',
+			'alter_termin'     => '',
+		);
+
+		if ( isset( $extra['message'] ) ) {
+			$values['nachricht'] = trim( (string) $extra['message'] );
+		} elseif ( ! empty( $booking['cancel_message'] ) ) {
+			$values['nachricht'] = trim( (string) $booking['cancel_message'] );
+		}
+
+		if ( ! empty( $extra['old_booking'] ) && is_array( $extra['old_booking'] ) ) {
+			$values['alter_termin'] = self::old_appointment( $extra['old_booking'], isset( $extra['old_event'] ) ? $extra['old_event'] : null, $event );
+		} elseif ( ! empty( $booking['rescheduled_from'] ) ) {
+			$values['alter_termin'] = (string) $booking['rescheduled_from'];
+		}
+
+		if ( FFBooking_Mail_Texts::is_operator( $mail_key ) ) {
+			$values['email']     = isset( $booking['email'] ) ? (string) $booking['email'] : '';
+			$values['telefon']   = isset( $booking['phone'] ) ? (string) $booking['phone'] : '';
+			$values['quelle']    = isset( $booking['source'] ) ? (string) $booking['source'] : '';
+			$values['antworten'] = self::answers_text( isset( $booking['answers'] ) ? $booking['answers'] : array() );
+		}
+
+		/**
+		 * Werte der Platzhalter vor dem Einsetzen, roh und ohne Escaping.
+		 *
+		 * @param array  $values   Name => Wert.
+		 * @param array  $booking  Buchung.
+		 * @param string $mail_key Mail-Schluessel.
+		 * @param array  $extra    Zusatzangaben.
+		 */
+		return (array) apply_filters( 'ffbooking_placeholder_values', $values, $booking, $mail_key, $extra );
+	}
+
+	/**
+	 * Escapt mehrzeiligen Text und macht aus jedem Umbruch ein br.
+	 *
+	 * @param string $text Rohtext.
+	 * @return string
+	 */
+	public static function line_breaks( $text ) {
+		return str_replace( array( "\r\n", "\n", "\r" ), '<br>', esc_html( (string) $text ) );
+	}
+
+	/**
+	 * Setzt Werte in HTML ein. Adressen mit esc_url(), Text mit esc_html(), Antworten mit Zeilenumbruechen.
+	 *
+	 * Unbekannte Platzhalter bleiben stehen, damit Tippfehler auffallen.
+	 *
+	 * @param string $text   Text mit Platzhaltern.
+	 * @param array  $values Rohe Werte aus values().
+	 * @return string
+	 */
+	public static function replace( $text, $values ) {
+		return (string) preg_replace_callback(
+			'/\{([a-z_]+)\}/',
+			static function ( $m ) use ( $values ) {
+				if ( ! array_key_exists( $m[1], $values ) ) {
+					return $m[0];
+				}
+				$value = (string) $values[ $m[1] ];
+				if ( in_array( $m[1], self::$url_keys, true ) ) {
+					return esc_url( $value );
+				}
+				if ( 'antworten' === $m[1] || 'nachricht' === $m[1] ) {
+					return self::line_breaks( $value );
+				}
+				return esc_html( $value );
+			},
+			(string) $text
+		);
+	}
+
+	/**
+	 * Setzt Werte in reinen Text ein, etwa in den Betreff. Ohne HTML, ohne Zeilenumbrueche.
+	 *
+	 * @param string $text   Text mit Platzhaltern.
+	 * @param array  $values Rohe Werte aus values().
+	 * @return string
+	 */
+	public static function replace_plain( $text, $values ) {
+		$text = (string) preg_replace_callback(
+			'/\{([a-z_]+)\}/',
+			static function ( $m ) use ( $values ) {
+				return array_key_exists( $m[1], $values ) ? (string) $values[ $m[1] ] : $m[0];
+			},
+			(string) $text
+		);
+		$text = wp_strip_all_tags( $text );
+		$text = preg_replace( '/[\r\n\t]+/', ' ', $text );
+
+		return trim( (string) preg_replace( '/ {2,}/', ' ', $text ) );
+	}
+
+	/**
+	 * Werte fuer eine Brevo-Vorlage: params.VORNAME usw., roh und ohne Escaping.
+	 *
+	 * @param array $values Rohe Werte aus values().
+	 * @return array GROSSER_NAME => Wert.
+	 */
+	public static function brevo_params( $values ) {
+		$params = array();
+		foreach ( (array) $values as $key => $value ) {
+			$params[ strtoupper( (string) $key ) ] = (string) $value;
+		}
+
+		return $params;
+	}
+
+	/**
+	 * Platzhalter im Text, die diese Mail nicht kennt. Fuer die rote Markierung in der Vorschau.
+	 *
+	 * @param string $text     Text.
+	 * @param string $mail_key Mail-Schluessel.
+	 * @return string[] Namen ohne Klammern, ohne Doppelte.
+	 */
+	public static function unknown( $text, $mail_key ) {
+		if ( ! preg_match_all( '/\{([a-z_]+)\}/', (string) $text, $m ) ) {
+			return array();
+		}
+
+		return array_values( array_unique( array_diff( $m[1], self::names( $mail_key ) ) ) );
+	}
+
+	/**
+	 * Vorname: erstes Wort des Namens.
+	 *
+	 * @param string $name Name.
+	 * @return string
+	 */
+	public static function first_name( $name ) {
+		$parts = preg_split( '/\s+/', trim( (string) $name ) );
+
+		return $parts && '' !== $parts[0] ? $parts[0] : (string) $name;
+	}
+
+	/**
+	 * Uhrzeit, mit Ende, wenn die Website Endzeiten zeigt.
+	 *
+	 * @param string $start Start (UTC).
+	 * @param string $end   Ende (UTC), darf leer sein.
+	 * @return string
+	 */
+	public static function time_range( $start, $end ) {
+		$out = FFBooking_Mailer::time_only( $start );
+		if ( '' !== $end && ffbooking_get_setting( 'show_end_time', 0 ) ) {
+			$out .= '–' . FFBooking_Mailer::time_only( $end );
+		}
+
+		return $out;
+	}
+
+	/**
+	 * {wann}: heute um 10:00, morgen um 10:00 oder am Dienstag, 3. Maerz, um 10:00.
+	 *
+	 * @param string   $start Start (UTC).
+	 * @param int|null $now   Jetzt als Zeitstempel, nur fuer Tests.
+	 * @return string
+	 */
+	public static function when( $start, $now = null ) {
+		$time = FFBooking_Mailer::time_only( $start );
+		$day  = FFBooking_Mailer::relative_day( $start, $now );
+
+		if ( 'today' === $day ) {
+			/* translators: %s: time of day */
+			return sprintf( __( 'today at %s', 'fines-finest-booking' ), $time );
+		}
+		if ( 'tomorrow' === $day ) {
+			/* translators: %s: time of day */
+			return sprintf( __( 'tomorrow at %s', 'fines-finest-booking' ), $time );
+		}
+
+		/* translators: PHP date format for weekday, month and day without year, e.g. "Tuesday, March 3". See https://www.php.net/manual/datetime.format.php */
+		$date = wp_date( __( 'l, F j', 'fines-finest-booking' ), strtotime( $start . ' UTC' ), ffbooking_timezone() );
+
+		/* translators: 1: weekday, month and day, 2: time of day */
+		return sprintf( __( 'on %1$s, at %2$s', 'fines-finest-booking' ), $date, $time );
+	}
+
+	/**
+	 * Dauer in Minuten als Text.
+	 *
+	 * @param array  $event Termintyp.
+	 * @param string $start Start (UTC).
+	 * @param string $end   Ende (UTC).
+	 * @return string
+	 */
+	protected static function duration( $event, $start, $end ) {
+		$minutes = isset( $event['duration'] ) ? (int) $event['duration'] : 0;
+		if ( $minutes <= 0 && '' !== $start && '' !== $end ) {
+			$minutes = (int) round( ( strtotime( $end . ' UTC' ) - strtotime( $start . ' UTC' ) ) / 60 );
+		}
+		if ( $minutes <= 0 ) {
+			return '';
+		}
+
+		/* translators: %d: duration in minutes */
+		return sprintf( _n( '%d minute', '%d minutes', $minutes, 'fines-finest-booking' ), $minutes );
+	}
+
+	/**
+	 * Ort: Google Meet, Telefon oder die Ortsangabe des Termintyps.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $event   Termintyp.
+	 * @return string
+	 */
+	protected static function location( $booking, $event ) {
+		if ( ! empty( $booking['meet_url'] ) ) {
+			return 'Google Meet';
+		}
+		if ( isset( $event['location'] ) && 'phone' === $event['location'] ) {
+			return __( 'Phone', 'fines-finest-booking' );
+		}
+
+		return isset( $event['location_note'] ) ? (string) $event['location_note'] : '';
+	}
+
+	/**
+	 * Seite zum neu Buchen.
+	 *
+	 * @return string
+	 */
+	protected static function booking_page() {
+		$page = (string) ffbooking_get_setting( 'booking_page_url', '' );
+
+		return '' !== $page ? $page : home_url( '/' );
+	}
+
+	/**
+	 * Alter Termin als Text, bei Wechsel des Termintyps mit dessen Titel.
+	 *
+	 * @param array      $old       Buchung vor dem Verschieben.
+	 * @param array|null $old_event Deren Termintyp.
+	 * @param array      $event     Neuer Termintyp.
+	 * @return string
+	 */
+	public static function old_appointment( $old, $old_event, $event ) {
+		$when = FFBooking_Mailer::date_only( (string) $old['start_utc'] ) . ', ' . self::time_range( (string) $old['start_utc'], isset( $old['end_utc'] ) ? (string) $old['end_utc'] : '' );
+
+		$old_type = isset( $old['event_type_id'] ) ? (int) $old['event_type_id'] : 0;
+		$new_type = isset( $event['id'] ) ? (int) $event['id'] : 0;
+		if ( $old_type && $new_type && $old_type !== $new_type ) {
+			if ( ! is_array( $old_event ) ) {
+				$old_event = FFBooking_Event_Types::get( $old_type );
+			}
+			if ( is_array( $old_event ) && ! empty( $old_event['title'] ) ) {
+				return $old_event['title'] . ', ' . $when;
+			}
+		}
+
+		return $when;
+	}
+
+	/**
+	 * Antworten der Zusatzfragen als Text, eine Zeile je Frage.
+	 *
+	 * @param array|string $answers Feld oder JSON aus der Datenbank.
+	 * @return string
+	 */
+	public static function answers_text( $answers ) {
+		if ( is_string( $answers ) ) {
+			$answers = json_decode( $answers, true );
+		}
+		$lines = array();
+		foreach ( (array) $answers as $label => $value ) {
+			$value = trim( (string) $value );
+			if ( '' !== $value ) {
+				$lines[] = $label . ': ' . $value;
+			}
+		}
+
+		return implode( "\n", $lines );
+	}
+}

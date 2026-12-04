@@ -39,8 +39,33 @@ function ffbooking_timezone() {
 	return new DateTimeZone( 'Europe/Berlin' );
 }
 
+/**
+ * Einstellungen der Tests: ein Wert unter $GLOBALS['ffbooking_test_settings'][ Schluessel ] ersetzt den Rueckfallwert.
+ */
 function ffbooking_get_setting( $key, $default = '' ) {
+	if ( isset( $GLOBALS['ffbooking_test_settings'] ) && array_key_exists( $key, $GLOBALS['ffbooking_test_settings'] ) ) {
+		return $GLOBALS['ffbooking_test_settings'][ $key ];
+	}
 	return $default;
+}
+
+/**
+ * Jetzt in UTC, in den Tests ueber $GLOBALS['ffbooking_test_now'] (Zeitstempel) setzbar.
+ *
+ * @return DateTimeImmutable
+ */
+function ffbooking_now_utc() {
+	$now = isset( $GLOBALS['ffbooking_test_now'] ) ? '@' . (int) $GLOBALS['ffbooking_test_now'] : 'now';
+	return ( new DateTimeImmutable( $now ) )->setTimezone( new DateTimeZone( 'UTC' ) );
+}
+
+/**
+ * Kein Upload-Ordner in den Tests: Mails gehen ohne Kalenderdatei raus.
+ *
+ * @return array
+ */
+function wp_upload_dir() {
+	return array( 'error' => 'no uploads in tests' );
 }
 
 /**
@@ -352,6 +377,33 @@ function is_wp_error( $thing ) {
 	return $thing instanceof WP_Error;
 }
 
+/**
+ * Aktionen der Tests: jeder Aufruf landet mit Argumenten in $GLOBALS['ffbooking_test_actions'].
+ */
+function do_action( $hook, ...$args ) {
+	$GLOBALS['ffbooking_test_actions'][] = array( $hook, $args );
+}
+
+function add_query_arg( $key, $value, $url ) {
+	return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . $key . '=' . $value;
+}
+
+function wp_json_encode( $data ) {
+	return json_encode( $data );
+}
+
+function wp_specialchars_decode( $text, $quote_style = ENT_NOQUOTES ) {
+	return htmlspecialchars_decode( (string) $text, $quote_style );
+}
+
+if ( ! defined( 'ARRAY_A' ) ) {
+	define( 'ARRAY_A', 'ARRAY_A' );
+}
+require_once __DIR__ . '/support/FakeWpdb.php';
+require_once ABSPATH . 'includes/class-ffb-install.php';
+require_once ABSPATH . 'includes/class-ffb-bookings.php';
+require_once ABSPATH . 'includes/class-ffb-placeholders.php';
+require_once ABSPATH . 'includes/class-ffb-mail-texts.php';
 require_once ABSPATH . 'includes/class-ffb-event-types.php';
 require_once ABSPATH . 'includes/class-ffb-availability.php';
 require_once ABSPATH . 'includes/class-ffb-allday.php';

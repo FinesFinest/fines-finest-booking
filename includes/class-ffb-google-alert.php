@@ -428,7 +428,7 @@ class FFBooking_Google_Alert {
 		$dauerhaft = self::is_permanent( $state['kind'] );
 		$erklaer   = self::explain( $state );
 		$link      = admin_url( 'admin.php?page=ffbooking-settings#ffb-google' );
-		$an        = (string) ffbooking_get_setting( 'notify_email', get_option( 'admin_email' ) );
+		$an        = FFBooking_Mailer::tech_email();
 		?>
 		<div class="notice <?php echo $dauerhaft ? 'notice-error' : 'notice-warning'; ?>">
 			<p>

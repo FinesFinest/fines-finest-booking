@@ -73,6 +73,14 @@ class FFBooking_Event_Types {
 			$row[ $int_key ] = isset( $row[ $int_key ] ) ? (int) $row[ $int_key ] : 0;
 		}
 
+		// Ab Schema 6. Fehlt eine Spalte (etwa vor dem Update), gelten die Werte ab Werk.
+		$texts                   = isset( $row['mail_texts'] ) ? json_decode( (string) $row['mail_texts'], true ) : array();
+		$row['mail_texts']       = is_array( $texts ) ? $texts : array();
+		$row['mail_language']    = isset( $row['mail_language'] ) ? (string) $row['mail_language'] : '';
+		$row['reminder_minutes'] = isset( $row['reminder_minutes'] ) ? (int) $row['reminder_minutes'] : 1440;
+		$row['allow_reschedule'] = isset( $row['allow_reschedule'] ) ? (int) $row['allow_reschedule'] : 1;
+		$row['allow_switch_to']  = isset( $row['allow_switch_to'] ) ? (int) $row['allow_switch_to'] : 1;
+
 		return $row;
 	}
 

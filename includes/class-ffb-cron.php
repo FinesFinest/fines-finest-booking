@@ -18,14 +18,41 @@ class FFBooking_Cron {
 	const HOOK_CLEANUP   = 'ffbooking_cleanup';
 
 	/**
+	 * Eigenes Intervall der Erinnerungsaufgabe: alle 15 Minuten.
+	 */
+	const INTERVAL = 'ffbooking_15min';
+
+	/**
 	 * Option mit dem Zeitstempel des letzten Erinnerungslaufs.
 	 */
 	const LAST_RUN_OPTION = 'ffbooking_reminders_last_run';
 
 	/**
-	 * So viele Stunden vor dem Termin oeffnet sich das Erinnerungsfenster.
+	 * Erinnerungszeit ab Werk: 24 Stunden vor dem Termin.
 	 */
-	const REMINDER_WINDOW_HOURS = 25;
+	const DEFAULT_REMINDER_MINUTES = 1440;
+
+	/**
+	 * Grenzen der Erinnerungszeit: mindestens 5 Minuten, hoechstens 30 Tage.
+	 */
+	const MIN_REMINDER_MINUTES = 5;
+	const MAX_REMINDER_MINUTES = 43200;
+
+	/**
+	 * Zustaende in der Spalte reminder_state.
+	 *
+	 * open: wartet auf den Cron. scheduled: bei Brevo eingeplant (Paket Brevo). sent: verschickt.
+	 * off: keine Erinnerung (abgeschaltet, kurzfristig gebucht oder Termintyp fehlt).
+	 */
+	const STATE_OPEN      = 'open';
+	const STATE_SCHEDULED = 'scheduled';
+	const STATE_SENT      = 'sent';
+	const STATE_OFF       = 'off';
+
+	/**
+	 * Hoechstens so viele Erinnerungen je Lauf. Der Rest kommt 15 Minuten spaeter.
+	 */
+	const BATCH = 50;
 
 	/**
 	 * Zustand der Erinnerungsaufgabe fuer den Einrichtungsstand.
@@ -50,8 +77,8 @@ class FFBooking_Cron {
 	 * Bewertet den Zeitplan der Erinnerungsaufgabe.
 	 *
 	 * WP-Cron laeuft nur bei Seitenaufrufen und darf deshalb etwas spaet dran sein.
-	 * Mehr als eine Stunde Verzug bei einer stuendlichen Aufgabe heisst aber:
-	 * Niemand stoesst den Cron an, und Erinnerungen bleiben liegen.
+	 * Mehr als eine Stunde Verzug heisst aber: Niemand stoesst den Cron an, und
+	 * Erinnerungen bleiben liegen.
 	 *
 	 * @param int $next Zeitstempel des naechsten geplanten Laufs, 0 wenn keiner.
 	 * @param int $now  Jetzt.
@@ -69,28 +96,95 @@ class FFBooking_Cron {
 	}
 
 	/**
+	 * Bringt eine Erinnerungszeit in die erlaubten Grenzen.
+	 *
+	 * @param mixed $minutes Minuten vor dem Termin.
+	 * @return int
+	 */
+	public static function clamp_minutes( $minutes ) {
+		$minutes = (int) $minutes;
+		if ( $minutes <= 0 ) {
+			return self::DEFAULT_REMINDER_MINUTES;
+		}
+
+		return max( self::MIN_REMINDER_MINUTES, min( self::MAX_REMINDER_MINUTES, $minutes ) );
+	}
+
+	/**
+	 * Erinnerungszeit eines Termintyps in Minuten vor dem Termin.
+	 *
+	 * @param array|null $event Termintyp.
+	 * @return int
+	 */
+	public static function reminder_minutes( $event ) {
+		return is_array( $event ) && isset( $event['reminder_minutes'] ) ? self::clamp_minutes( $event['reminder_minutes'] ) : self::DEFAULT_REMINDER_MINUTES;
+	}
+
+	/**
+	 * Versandzeitpunkt der Erinnerung in UTC.
+	 *
+	 * @param DateTimeInterface|string $start Start des Termins (UTC).
+	 * @param array|int|null           $event Termintyp oder Minuten.
+	 * @return DateTimeImmutable
+	 */
+	public static function reminder_at( $start, $event ) {
+		$minutes = is_array( $event ) || null === $event ? self::reminder_minutes( $event ) : self::clamp_minutes( $event );
+		if ( ! $start instanceof DateTimeInterface ) {
+			$start = new DateTimeImmutable( (string) $start, new DateTimeZone( 'UTC' ) );
+		}
+
+		return ( new DateTimeImmutable( '@' . $start->getTimestamp() ) )->modify( '-' . $minutes . ' minutes' );
+	}
+
+	/**
 	 * Braucht eine Buchung mit diesem Start noch eine Erinnerung?
 	 *
-	 * Nein, wenn der Termin schon innerhalb des Erinnerungsfensters liegt: Die
-	 * Bestaetigung ist dann gerade erst angekommen, eine zweite Mail eine Stunde
-	 * spaeter waere nur laestig.
+	 * Nein, wenn der Abstand kleiner ist als die Erinnerungszeit plus eine Stunde: Die
+	 * Bestaetigung ist dann gerade erst angekommen, eine zweite Mail kurz darauf waere
+	 * nur laestig. Ab Werk (24 Stunden) also wie bis 1.8 bei 25 Stunden.
 	 *
-	 * @param DateTimeInterface $start Start des Termins.
-	 * @param int|null          $now   Jetzt als Zeitstempel, nur fuer Tests.
+	 * @param DateTimeInterface $start   Start des Termins.
+	 * @param int|null          $now     Jetzt als Zeitstempel, nur fuer Tests.
+	 * @param int               $minutes Erinnerungszeit des Termintyps.
 	 * @return bool
 	 */
-	public static function reminder_needed( $start, $now = null ) {
+	public static function reminder_needed( $start, $now = null, $minutes = self::DEFAULT_REMINDER_MINUTES ) {
 		$now = null === $now ? time() : (int) $now;
 
-		return ( $start->getTimestamp() - $now ) >= self::REMINDER_WINDOW_HOURS * HOUR_IN_SECONDS;
+		return ( $start->getTimestamp() - $now ) >= self::clamp_minutes( $minutes ) * MINUTE_IN_SECONDS + HOUR_IN_SECONDS;
+	}
+
+	/**
+	 * Erinnerungsfelder fuer eine neue Buchung.
+	 *
+	 * @param array             $event Termintyp.
+	 * @param DateTimeInterface $start Start (UTC).
+	 * @param int|null          $now   Jetzt als Zeitstempel, nur fuer Tests.
+	 * @return array reminder_at (UTC, Y-m-d H:i:s) und reminder_state.
+	 */
+	public static function initial_fields( $event, $start, $now = null ) {
+		$minutes = self::reminder_minutes( $event );
+		$on      = FFBooking_Mail_Texts::enabled( 'reminder', $event ) && self::reminder_needed( $start, $now, $minutes );
+
+		return array(
+			'reminder_at'    => self::reminder_at( $start, $minutes )->format( 'Y-m-d H:i:s' ),
+			'reminder_state' => $on ? self::STATE_OPEN : self::STATE_OFF,
+		);
 	}
 
 	/**
 	 * Hooks registrieren.
 	 */
 	public static function init() {
+		add_filter( 'cron_schedules', array( __CLASS__, 'add_interval' ) ); // phpcs:ignore WordPress.WP.CronInterval -- 15 Minuten sind Absicht, siehe INTERVAL.
 		add_action( self::HOOK_REMINDERS, array( __CLASS__, 'send_reminders' ) );
 		add_action( self::HOOK_CLEANUP, array( __CLASS__, 'cleanup' ) );
+
+		// Bis 1.8 lief die Erinnerung stuendlich. Steht sie noch so, auf das neue Intervall umstellen.
+		$schedule = wp_get_schedule( self::HOOK_REMINDERS );
+		if ( false !== $schedule && self::INTERVAL !== $schedule ) {
+			wp_clear_scheduled_hook( self::HOOK_REMINDERS );
+		}
 
 		if ( ! wp_next_scheduled( self::HOOK_REMINDERS ) ) {
 			self::schedule();
@@ -98,11 +192,29 @@ class FFBooking_Cron {
 	}
 
 	/**
+	 * Eigenes Intervall fuer WP-Cron.
+	 *
+	 * @param array $schedules Bekannte Intervalle.
+	 * @return array
+	 */
+	public static function add_interval( $schedules ) {
+		$schedules[ self::INTERVAL ] = array(
+			'interval' => 15 * MINUTE_IN_SECONDS,
+			'display'  => 'Fines Finest Booking: every 15 minutes',
+		);
+
+		return $schedules;
+	}
+
+	/**
 	 * Aufgaben einplanen.
 	 */
 	public static function schedule() {
+		// Auch bei der Aktivierung, wenn init() noch nicht lief.
+		add_filter( 'cron_schedules', array( __CLASS__, 'add_interval' ) ); // phpcs:ignore WordPress.WP.CronInterval
+
 		if ( ! wp_next_scheduled( self::HOOK_REMINDERS ) ) {
-			wp_schedule_event( time() + 300, 'hourly', self::HOOK_REMINDERS );
+			wp_schedule_event( time() + 300, self::INTERVAL, self::HOOK_REMINDERS );
 		}
 		if ( ! wp_next_scheduled( self::HOOK_CLEANUP ) ) {
 			wp_schedule_event( time() + 600, 'daily', self::HOOK_CLEANUP );
@@ -110,15 +222,16 @@ class FFBooking_Cron {
 	}
 
 	/**
-	 * Plant die Erinnerungsaufgabe neu, naechster Lauf in einer Stunde.
+	 * Plant die Erinnerungsaufgabe neu, naechster Lauf in 15 Minuten.
 	 *
 	 * Macht nach einem Lauf von Hand dasselbe, was WP-Cron nach einem eigenen Lauf
 	 * tut. Bleibt der Cron danach wieder liegen, zeigt der Einrichtungsstand das
 	 * nach einer Stunde Verzug erneut an.
 	 */
 	public static function reschedule_reminders() {
+		add_filter( 'cron_schedules', array( __CLASS__, 'add_interval' ) ); // phpcs:ignore WordPress.WP.CronInterval
 		wp_clear_scheduled_hook( self::HOOK_REMINDERS );
-		wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::HOOK_REMINDERS );
+		wp_schedule_event( time() + 15 * MINUTE_IN_SECONDS, self::INTERVAL, self::HOOK_REMINDERS );
 	}
 
 	/**
@@ -130,28 +243,27 @@ class FFBooking_Cron {
 	}
 
 	/**
-	 * Verschickt Erinnerungen fuer Termine innerhalb der naechsten 25 Stunden.
+	 * Verschickt alle faelligen Erinnerungen.
+	 *
+	 * Faellig heisst: Zustand offen, Zeitpunkt erreicht, Termin noch nicht vorbei. Der Cron
+	 * faengt so verspaetete Laeufe auf, ohne ein festes Fenster, das Termine still
+	 * ueberspringen koennte. Jede Buchung wird vor dem Versand auf "verschickt" gesetzt,
+	 * und nur wer das schafft, verschickt. Zwei gleichzeitige Laeufe schicken so nie doppelt.
 	 */
 	public static function send_reminders() {
 		global $wpdb;
 
 		update_option( self::LAST_RUN_OPTION, time(), false );
 
-		/*
-		 * Untere Grenze ist bewusst "jetzt" und nicht "in 24 Stunden": WP-Cron laeuft nur,
-		 * wenn die Seite Besuch bekommt, und faellt dadurch regelmaessig aus dem Takt.
-		 * Ein festes Fenster wuerde Termine still ueberspringen. Das Feld reminder_sent
-		 * verhindert Doppelversand. Buchungen, die erst innerhalb des Fensters entstehen,
-		 * markiert FFBooking_Bookings::create() sofort als erinnert (siehe reminder_needed()).
-		 */
-		$from = ffbooking_now_utc();
-		$to   = ffbooking_now_utc()->modify( '+' . self::REMINDER_WINDOW_HOURS . ' hours' );
+		$now = ffbooking_now_utc()->format( 'Y-m-d H:i:s' );
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 			$wpdb->prepare(
-				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_sent = 0 AND start_utc > %s AND start_utc < %s",
-				$from->format( 'Y-m-d H:i:s' ),
-				$to->format( 'Y-m-d H:i:s' )
+				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_at IS NOT NULL AND reminder_at <= %s AND start_utc > %s ORDER BY reminder_at ASC LIMIT %d",
+				self::STATE_OPEN,
+				$now,
+				$now,
+				self::BATCH
 			),
 			ARRAY_A
 		);
@@ -160,7 +272,7 @@ class FFBooking_Cron {
 			$event = FFBooking_Event_Types::get( $booking['event_type_id'] );
 
 			if ( ! $event ) {
-				// Nicht still ueberspringen: einmal melden und die Buchung als erledigt markieren.
+				// Nicht still ueberspringen: einmal melden und die Erinnerung abschalten.
 				FFBooking_Google::log(
 					sprintf(
 						/* translators: %d: booking ID */
@@ -168,30 +280,141 @@ class FFBooking_Cron {
 						(int) $booking['id']
 					)
 				);
-				self::mark_reminder_sent( (int) $booking['id'] );
+				self::set_state( (int) $booking['id'], self::STATE_OFF, self::STATE_OPEN );
 				continue;
 			}
 
-			FFBooking_Mailer::send_reminder( $booking, $event );
-			self::mark_reminder_sent( (int) $booking['id'] );
+			if ( ! FFBooking_Mail_Texts::enabled( 'reminder', $event ) ) {
+				self::set_state( (int) $booking['id'], self::STATE_OFF, self::STATE_OPEN );
+				continue;
+			}
+
+			// Erst beanspruchen, dann senden. Hat ein anderer Lauf die Buchung schon, nichts tun.
+			if ( ! self::set_state( (int) $booking['id'], self::STATE_SENT, self::STATE_OPEN ) ) {
+				continue;
+			}
+
+			$sent = FFBooking_Mailer::send_reminder( $booking, $event );
+			if ( ! $sent ) {
+				FFBooking_Google::log(
+					sprintf(
+						/* translators: %d: booking ID */
+						__( 'Reminder for booking #%d could not be sent. Check email sending in the settings.', 'fines-finest-booking' ),
+						(int) $booking['id']
+					)
+				);
+			}
 		}
 	}
 
 	/**
-	 * Merkt sich, dass die Erinnerung zu einer Buchung erledigt ist.
+	 * Setzt den Erinnerungszustand einer Buchung.
 	 *
-	 * @param int $booking_id Buchungs-ID.
+	 * Mit $only_if nur dann, wenn der bisherige Zustand passt. Verschickt setzt auch das alte
+	 * Feld reminder_sent, damit eine Rueckkehr auf 1.8 keine Erinnerung doppelt schickt.
+	 *
+	 * @param int         $booking_id Buchungs-ID.
+	 * @param string      $state      Neuer Zustand, eine der STATE_-Konstanten.
+	 * @param string|null $only_if    Nur aendern, wenn der Zustand bisher so lautet.
+	 * @return bool Ob genau diese Buchung geaendert wurde.
 	 */
-	protected static function mark_reminder_sent( $booking_id ) {
+	public static function set_state( $booking_id, $state, $only_if = null ) {
 		global $wpdb;
 
-		$wpdb->update( // phpcs:ignore WordPress.DB
-			FFBooking_Install::table_bookings(),
-			array( 'reminder_sent' => 1 ),
-			array( 'id' => (int) $booking_id ),
-			array( '%d' ),
-			array( '%d' )
+		$fields  = array( 'reminder_state' => (string) $state );
+		$formats = array( '%s' );
+		if ( self::STATE_SENT === $state ) {
+			$fields['reminder_sent'] = 1;
+			$formats[]               = '%d';
+		}
+
+		$where        = array( 'id' => (int) $booking_id );
+		$where_format = array( '%d' );
+		if ( null !== $only_if ) {
+			$where['reminder_state'] = (string) $only_if;
+			$where_format[]          = '%s';
+		}
+
+		$changed = $wpdb->update( FFBooking_Install::table_bookings(), $fields, $where, $formats, $where_format ); // phpcs:ignore WordPress.DB
+
+		return 1 === (int) $changed;
+	}
+
+	/**
+	 * Rechnet die Erinnerungen eines Termintyps neu, etwa nach geaenderter Erinnerungszeit.
+	 *
+	 * Gilt fuer alle kuenftigen, bestaetigten Buchungen, die noch nicht erinnert sind:
+	 * - offen: neuer Zeitpunkt, bei abgeschalteter Erinnerung aus.
+	 * - aus: wird wieder offen, wenn die Erinnerung an ist und der neue Zeitpunkt mehr als
+	 *   eine Stunde in der Zukunft liegt (kurzfristige Buchungen bleiben ohne Erinnerung).
+	 * - bei Brevo eingeplant: neuer Zeitpunkt, dazu die Aktion ffbooking_reminder_changed,
+	 *   damit das Brevo-Paket neu einplant oder loescht.
+	 *
+	 * @param int        $event_type_id Termintyp-ID.
+	 * @param array|null $event         Termintyp, sonst wird er gelesen.
+	 * @return int Anzahl geaenderter Buchungen.
+	 */
+	public static function recalculate( $event_type_id, $event = null ) {
+		global $wpdb;
+
+		if ( null === $event ) {
+			$event = FFBooking_Event_Types::get( (int) $event_type_id );
+		}
+		if ( ! $event ) {
+			return 0;
+		}
+
+		$now     = ffbooking_now_utc();
+		$enabled = FFBooking_Mail_Texts::enabled( 'reminder', $event );
+		$minutes = self::reminder_minutes( $event );
+		$count   = 0;
+
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND event_type_id = %d AND start_utc > %s AND reminder_state IN (%s, %s, %s)",
+				(int) $event_type_id,
+				$now->format( 'Y-m-d H:i:s' ),
+				self::STATE_OPEN,
+				self::STATE_OFF,
+				self::STATE_SCHEDULED
+			),
+			ARRAY_A
 		);
+
+		foreach ( (array) $rows as $booking ) {
+			$at    = self::reminder_at( $booking['start_utc'], $minutes );
+			$state = $booking['reminder_state'];
+
+			if ( self::STATE_OPEN === $state && ! $enabled ) {
+				$state = self::STATE_OFF;
+			} elseif ( self::STATE_OFF === $state && $enabled && $at->getTimestamp() > $now->getTimestamp() + HOUR_IN_SECONDS ) {
+				$state = self::STATE_OPEN;
+			}
+
+			$fields = array(
+				'reminder_at'    => $at->format( 'Y-m-d H:i:s' ),
+				'reminder_state' => $state,
+			);
+			if ( $fields['reminder_at'] === (string) $booking['reminder_at'] && $state === $booking['reminder_state'] ) {
+				continue;
+			}
+
+			$wpdb->update( FFBooking_Install::table_bookings(), $fields, array( 'id' => (int) $booking['id'] ), array( '%s', '%s' ), array( '%d' ) ); // phpcs:ignore WordPress.DB
+			$count++;
+
+			if ( self::STATE_SCHEDULED === $state ) {
+				/**
+				 * Eine bei Brevo eingeplante Erinnerung hat einen neuen Zeitpunkt oder ist abgeschaltet.
+				 *
+				 * @param array $booking Buchung mit neuem reminder_at.
+				 * @param array $event   Termintyp.
+				 * @param bool  $enabled Ob die Erinnerung fuer diesen Termintyp an ist.
+				 */
+				do_action( 'ffbooking_reminder_changed', array_merge( $booking, $fields ), $event, $enabled );
+			}
+		}
+
+		return $count;
 	}
 
 	/**

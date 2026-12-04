@@ -22,7 +22,7 @@ define( 'FFBOOKING_VERSION', '1.9.0' );
 define( 'FFBOOKING_FILE', __FILE__ );
 define( 'FFBOOKING_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FFBOOKING_URL', plugin_dir_url( __FILE__ ) );
-define( 'FFBOOKING_DB_VERSION', 5 );
+define( 'FFBOOKING_DB_VERSION', 6 );
 
 // Kaffeekasse: Adresse fuer ein Dankeschoen an Fine (PayPal.Me). Leer = keine Zeile in den Einstellungen.
 // Fuer Tests laesst sie sich in der wp-config.php vorbelegen.
@@ -40,6 +40,8 @@ require_once FFBOOKING_DIR . 'includes/class-ffb-google-check.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-google-wizard.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-google-alert.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-brevo.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-placeholders.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-mail-texts.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-mailer.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-rest.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-shortcode.php';
@@ -203,6 +205,12 @@ function ffbooking_default_settings() {
 		'allday_recurring_block' => 1,
 		'allday_single_block'   => 1,
 		'delete_on_uninstall'   => 0,
+		// Gestaltung der Plugin-Mails. Leere Fusszeile heisst: Name der Website als Link wie bis 1.8.
+		'mail_footer'           => '',
+		'mail_font'             => 'helvetica',
+		'mail_corners'          => 'round',
+		// Technische Hinweise (Google-Stoerung, Brevo-Fehler) gehen hierhin, nicht an die Betreiber*in.
+		'tech_email'            => get_option( 'admin_email' ),
 	);
 }
 

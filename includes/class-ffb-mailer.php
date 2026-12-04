@@ -1,6 +1,6 @@
 <?php
 /**
- * Mailversand: Bestaetigung, Benachrichtigung, Erinnerung, Storno.
+ * Mailversand: die sieben Buchungs-Mails aus Textbausteinen, Technik-Mails, Einladungen.
  *
  * @package FinesFinestBooking
  */
@@ -120,7 +120,7 @@ class FFBooking_Mailer {
 		$text = preg_replace( '#</td>\s*<td[^>]*>#i', ': ', $text );
 
 		// Absaetze und Ueberschriften enden mit einer Leerzeile, Tabellenzeilen und Listenpunkte mit einem Umbruch.
-		$text = preg_replace( '#</(p|div|h[1-6])\s*>#i', "\n\n", $text );
+		$text = preg_replace( '#</(p|div|h[1-6]|table)\s*>#i', "\n\n", $text );
 		$text = preg_replace( '#<br\s*/?>|</(tr|li)\s*>#i', "\n", $text );
 
 		$text = wp_strip_all_tags( $text );
@@ -202,14 +202,16 @@ class FFBooking_Mailer {
 	}
 
 	/**
-	 * Mail an die Benachrichtigungsadresse, wenn die Google-Verbindung gestoert ist oder wieder steht.
+	 * Mail an die Adresse fuer technische Hinweise, wenn die Google-Verbindung gestoert ist oder wieder steht.
+	 *
+	 * Bis 1.8 ging sie an die Benachrichtigungsadresse, also oft an die Betreiber*in.
 	 *
 	 * @param string $art   first, reminder oder all_clear.
 	 * @param array  $state Stand des Vorfalls aus FFBooking_Google_Alert.
 	 * @return bool Ob wp_mail() den Versand angenommen hat.
 	 */
 	public static function send_google_alert( $art, $state ) {
-		$to = ffbooking_get_setting( 'notify_email', get_option( 'admin_email' ) );
+		$to = self::tech_email();
 		if ( ! is_email( $to ) ) {
 			return false;
 		}
@@ -290,6 +292,58 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Adresse fuer technische Hinweise (Google-Stoerung, Brevo-Fehler). Ab Werk die Adresse der Verwaltung.
+	 *
+	 * @return string
+	 */
+	public static function tech_email() {
+		$to = (string) ffbooking_get_setting( 'tech_email', get_option( 'admin_email' ) );
+
+		return is_email( $to ) ? $to : (string) get_option( 'admin_email' );
+	}
+
+	/**
+	 * Adresse fuer Mails zu Buchungen an die Betreiber*in.
+	 *
+	 * @return string
+	 */
+	public static function operator_email() {
+		return (string) ffbooking_get_setting( 'notify_email', get_option( 'admin_email' ) );
+	}
+
+	/**
+	 * Technischer Hinweis an die Adresse fuer technische Hinweise, hoechstens einmal am Tag je Betreff.
+	 *
+	 * @param string $subject Betreff, ohne Praefix. Gleicher Betreff heisst gleicher Hinweis.
+	 * @param string $message Text, Leerzeile heisst neuer Absatz. Wird escapt.
+	 * @return bool Ob die Mail jetzt rausging. False auch, wenn heute schon eine ging.
+	 */
+	public static function notify_tech( $subject, $message ) {
+		$to = self::tech_email();
+		if ( ! is_email( $to ) ) {
+			return false;
+		}
+
+		$key = 'ffbooking_tech_' . md5( (string) $subject );
+		if ( get_transient( $key ) ) {
+			return false;
+		}
+
+		$site = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$sent = self::dispatch(
+			$to,
+			'[' . $site . '] ' . FFBooking_Mail_Texts::sanitize_line( $subject ),
+			self::wrap( FFBooking_Mail_Texts::sanitize_line( $subject ), FFBooking_Mail_Texts::paragraphs( esc_html( (string) $message ) ) )
+		);
+
+		if ( $sent ) {
+			set_transient( $key, time(), DAY_IN_SECONDS );
+		}
+
+		return $sent;
+	}
+
+	/**
 	 * Formatiert einen UTC-Zeitpunkt lesbar in der Sprache und Zeitzone der Website.
 	 *
 	 * @param string $utc UTC-Zeit.
@@ -300,6 +354,19 @@ class FFBooking_Mailer {
 
 		/* translators: PHP date format for a full date with weekday and time, e.g. "Tuesday, March 3, 2026, 3:00 pm". See https://www.php.net/manual/datetime.format.php */
 		return wp_date( __( 'l, F j, Y, g:i a', 'fines-finest-booking' ), $timestamp, ffbooking_timezone() );
+	}
+
+	/**
+	 * Nur das Datum mit Wochentag, in der Sprache und Zeitzone der Website.
+	 *
+	 * @param string $utc UTC-Zeit.
+	 * @return string
+	 */
+	public static function date_only( $utc ) {
+		$timestamp = strtotime( $utc . ' UTC' );
+
+		/* translators: PHP date format for a full date with weekday, e.g. "Tuesday, March 3, 2026". See https://www.php.net/manual/datetime.format.php */
+		return wp_date( __( 'l, F j, Y', 'fines-finest-booking' ), $timestamp, ffbooking_timezone() );
 	}
 
 	/**
@@ -316,7 +383,85 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Zeitzone in Worten, etwa "Berlin time" statt "Europe/Berlin".
+	 *
+	 * @return string
+	 */
+	public static function timezone_label() {
+		$name = ffbooking_timezone()->getName();
+
+		if ( preg_match( '#/([^/]+)$#', $name, $m ) ) {
+			/* translators: %s: city of the time zone, e.g. Berlin */
+			return sprintf( __( '%s time', 'fines-finest-booking' ), str_replace( '_', ' ', $m[1] ) );
+		}
+
+		return 0 === strpos( $name, '+' ) || 0 === strpos( $name, '-' ) ? 'UTC' . $name : $name;
+	}
+
+	/**
+	 * Mailsichere Schriften fuer die Auswahl im Reiter E-Mails.
+	 *
+	 * Ohne Anfuehrungszeichen: Die Stile im Inhalt laufen durch wp_kses(), und das verwirft
+	 * Angaben mit kodierten Anfuehrungszeichen.
+	 *
+	 * @return array Schluessel => array( label, stack ).
+	 */
+	public static function fonts() {
+		return array(
+			'helvetica' => array(
+				'label' => 'Helvetica, Arial',
+				'stack' => 'Helvetica,Arial,sans-serif',
+			),
+			'georgia'   => array(
+				'label' => 'Georgia',
+				'stack' => 'Georgia,Times New Roman,serif',
+			),
+			'verdana'   => array(
+				'label' => 'Verdana',
+				'stack' => 'Verdana,Geneva,sans-serif',
+			),
+			'trebuchet' => array(
+				'label' => 'Trebuchet MS',
+				'stack' => 'Trebuchet MS,Helvetica,sans-serif',
+			),
+			'tahoma'    => array(
+				'label' => 'Tahoma',
+				'stack' => 'Tahoma,Verdana,sans-serif',
+			),
+		);
+	}
+
+	/**
+	 * Schrift der Mails aus der Einstellung mail_font.
+	 *
+	 * @return string Wert fuer font-family.
+	 */
+	public static function font_stack() {
+		$fonts = self::fonts();
+		$key   = (string) ffbooking_get_setting( 'mail_font', 'helvetica' );
+
+		return isset( $fonts[ $key ] ) ? $fonts[ $key ]['stack'] : $fonts['helvetica']['stack'];
+	}
+
+	/**
+	 * Eckenradius aus der Einstellung mail_corners.
+	 *
+	 * @param string $what card oder button.
+	 * @return string Wert fuer border-radius.
+	 */
+	public static function radius( $what = 'card' ) {
+		if ( 'square' === ffbooking_get_setting( 'mail_corners', 'round' ) ) {
+			return '0';
+		}
+
+		return 'button' === $what ? '4px' : '8px';
+	}
+
+	/**
 	 * Rahmen fuer alle HTML-Mails.
+	 *
+	 * Helle Flaechen mit fester Textfarbe und color-scheme light, damit der dunkle Modus von
+	 * Apple Mail und Gmail keine helle Schrift auf hellem Grund erzeugt.
 	 *
 	 * @param string $title   Ueberschrift.
 	 * @param string $content Inhalt.
@@ -330,6 +475,9 @@ class FFBooking_Mailer {
 		$muted   = ffbooking_get_color( 'color_muted' );
 		$site    = get_bloginfo( 'name' );
 		$logo    = ffbooking_logo_url( 'medium' );
+		$font    = self::font_stack();
+		$radius  = self::radius( 'card' );
+		$footer  = self::footer_html( $accent );
 
 		// Die Stile der Mail duerfen durch wp_kses(), auch in aelteren WordPress-Versionen.
 		add_filter( 'safe_style_css', array( __CLASS__, 'safe_styles' ) );
@@ -338,23 +486,23 @@ class FFBooking_Mailer {
 		?>
 <!DOCTYPE html>
 <html lang="<?php echo esc_attr( get_bloginfo( 'language' ) ); ?>">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:<?php echo esc_attr( $bg ); ?>;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:<?php echo esc_attr( $bg ); ?>;padding:32px 16px;">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>
+<body style="margin:0;padding:0;background:<?php echo esc_attr( $bg ); ?>;color:<?php echo esc_attr( $text ); ?>;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="<?php echo esc_attr( $bg ); ?>" style="background:<?php echo esc_attr( $bg ); ?>;padding:32px 16px;">
 <tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:<?php echo esc_attr( $surface ); ?>;border-radius:8px;overflow:hidden;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="<?php echo esc_attr( $surface ); ?>" style="max-width:560px;background:<?php echo esc_attr( $surface ); ?>;border-radius:<?php echo esc_attr( $radius ); ?>;overflow:hidden;">
 <tr><td style="height:4px;background:<?php echo esc_attr( $accent ); ?>;"></td></tr>
 <?php if ( '' !== $logo ) : ?>
 <tr><td style="padding:28px 32px 0;"><img src="<?php echo esc_url( $logo ); ?>" alt="<?php echo esc_attr( $site ); ?>" style="display:block;max-width:200px;max-height:64px;width:auto;height:auto;border:0;"></td></tr>
 <?php endif; ?>
 <tr><td style="padding:32px 32px 8px;">
-<h1 style="margin:0 0 16px;font-family:Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;color:<?php echo esc_attr( $text ); ?>;"><?php echo esc_html( $title ); ?></h1>
+<h1 style="margin:0 0 16px;font-family:<?php echo esc_attr( $font ); ?>;font-size:22px;line-height:1.3;color:<?php echo esc_attr( $text ); ?>;"><?php echo esc_html( $title ); ?></h1>
 </td></tr>
-<tr><td style="padding:0 32px 32px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:<?php echo esc_attr( $muted ); ?>;">
+<tr><td style="padding:0 32px 32px;font-family:<?php echo esc_attr( $font ); ?>;font-size:15px;line-height:1.6;color:<?php echo esc_attr( $muted ); ?>;">
 <?php echo wp_kses( $content, self::allowed_html(), array( 'http', 'https', 'mailto' ) ); ?>
 </td></tr>
-<tr><td style="padding:16px 32px 24px;border-top:1px solid <?php echo esc_attr( $bg ); ?>;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:<?php echo esc_attr( $muted ); ?>;">
-<a href="<?php echo esc_url( home_url() ); ?>" style="color:<?php echo esc_attr( $accent ); ?>;text-decoration:none;"><?php echo esc_html( '' !== trim( (string) $site ) ? $site : __( 'Website', 'fines-finest-booking' ) ); ?></a>
+<tr><td style="padding:16px 32px 24px;border-top:1px solid <?php echo esc_attr( $bg ); ?>;font-family:<?php echo esc_attr( $font ); ?>;font-size:12px;line-height:1.5;color:<?php echo esc_attr( $muted ); ?>;">
+<?php echo wp_kses( $footer, self::allowed_html(), array( 'http', 'https', 'mailto' ) ); ?>
 </td></tr>
 </table>
 </td></tr>
@@ -370,7 +518,25 @@ class FFBooking_Mailer {
 	}
 
 	/**
-	 * Erlaubtes HTML im Inhalt der Mails, fuer wp_kses().
+	 * Fusszeile: eigener Text aus mail_footer, sonst der Name der Website als Link wie bis 1.8.
+	 *
+	 * @param string $accent Akzentfarbe fuer den Standard-Link.
+	 * @return string HTML.
+	 */
+	protected static function footer_html( $accent ) {
+		$own = FFBooking_Mail_Texts::sanitize_text( (string) ffbooking_get_setting( 'mail_footer', '' ) );
+		if ( '' !== $own ) {
+			return FFBooking_Mail_Texts::paragraphs( $own, 'margin:0 0 6px;' );
+		}
+
+		$site = (string) get_bloginfo( 'name' );
+
+		return '<a href="' . esc_url( home_url() ) . '" style="color:' . esc_attr( $accent ) . ';text-decoration:none;">' . esc_html( '' !== trim( $site ) ? $site : __( 'Website', 'fines-finest-booking' ) ) . '</a>';
+	}
+
+	/**
+	 * Erlaubtes HTML im Inhalt der Mails, fuer wp_kses(). Die Liste fuer Nutzertexte ist schmaler,
+	 * siehe FFBooking_Mail_Texts::allowed_user_html().
 	 *
 	 * @return array
 	 */
@@ -395,10 +561,11 @@ class FFBooking_Mailer {
 			'tbody'  => array(),
 			'tr'     => array(),
 			'td'     => array(
-				'style'  => true,
-				'align'  => true,
-				'width'  => true,
-				'valign' => true,
+				'style'   => true,
+				'align'   => true,
+				'width'   => true,
+				'valign'  => true,
+				'bgcolor' => true,
 			),
 		);
 	}
@@ -412,34 +579,35 @@ class FFBooking_Mailer {
 	public static function safe_styles( $styles ) {
 		return array_merge(
 			(array) $styles,
-			array( 'display', 'letter-spacing', 'text-transform', 'vertical-align', 'border-radius', 'font-family', 'font-size', 'font-weight', 'line-height', 'text-decoration', 'margin', 'padding', 'width', 'height', 'color', 'background', 'background-color' )
+			array( 'display', 'letter-spacing', 'text-transform', 'vertical-align', 'border-radius', 'border-left', 'font-family', 'font-size', 'font-weight', 'line-height', 'text-decoration', 'margin', 'padding', 'width', 'height', 'color', 'background', 'background-color' )
 		);
 	}
 
 	/**
 	 * Baut einen Datenblock.
 	 *
-	 * @param array $rows Zeilen als Label => Wert.
+	 * @param array $rows Zeilen als Label => Wert (HTML, laeuft durch wp_kses_post()).
 	 * @return string
 	 */
 	protected static function detail_block( $rows ) {
 		$text  = ffbooking_get_color( 'color_text' );
 		$muted = ffbooking_get_color( 'color_muted' );
+		$font  = self::font_stack();
 		$out   = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 24px;">';
 
 		foreach ( $rows as $label => $value ) {
 			if ( '' === $value ) {
 				continue;
 			}
-			$out .= '<tr><td style="padding:6px 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:' . esc_attr( $muted ) . ';width:38%;vertical-align:top;">' . esc_html( $label ) . '</td>';
-			$out .= '<td style="padding:6px 0;font-family:Helvetica,Arial,sans-serif;font-size:15px;color:' . esc_attr( $text ) . ';">' . wp_kses_post( $value ) . '</td></tr>';
+			$out .= '<tr><td style="padding:6px 0;font-family:' . esc_attr( $font ) . ';font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:' . esc_attr( $muted ) . ';width:38%;vertical-align:top;">' . esc_html( $label ) . '</td>';
+			$out .= '<td style="padding:6px 0;font-family:' . esc_attr( $font ) . ';font-size:15px;color:' . esc_attr( $text ) . ';">' . wp_kses_post( $value ) . '</td></tr>';
 		}
 
 		return $out . '</table>';
 	}
 
 	/**
-	 * Baut einen Button.
+	 * Baut einen Button als Tabelle, damit Outlook ihn richtig zeigt. 44 px hoch (14 + 16 + 14).
 	 *
 	 * @param string $url   Ziel.
 	 * @param string $label Beschriftung.
@@ -448,8 +616,11 @@ class FFBooking_Mailer {
 	protected static function button( $url, $label ) {
 		$accent  = ffbooking_get_color( 'color_accent' );
 		$schrift = FFBooking_Css::on_color( $accent );
+		$radius  = self::radius( 'button' );
 
-		return '<p style="margin:0 0 20px;"><a href="' . esc_url( $url ) . '" style="display:inline-block;padding:14px 26px;background:' . esc_attr( $accent ) . ';color:' . esc_attr( $schrift ) . ';font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;text-decoration:none;border-radius:4px;">' . esc_html( $label ) . '</a></p>';
+		return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;"><tr><td bgcolor="' . esc_attr( $accent ) . '" style="border-radius:' . esc_attr( $radius ) . ';background:' . esc_attr( $accent ) . ';">'
+			. '<a href="' . esc_url( $url ) . '" style="display:inline-block;padding:14px 26px;line-height:16px;background:' . esc_attr( $accent ) . ';color:' . esc_attr( $schrift ) . ';font-family:' . esc_attr( self::font_stack() ) . ';font-size:15px;font-weight:bold;text-decoration:none;border-radius:' . esc_attr( $radius ) . ';">' . esc_html( $label ) . '</a>'
+			. '</td></tr></table>';
 	}
 
 	/**
@@ -464,29 +635,175 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Seite, auf der Absage- und Verschieben-Links landen.
+	 *
+	 * @return string
+	 */
+	protected static function link_base() {
+		$base = ffbooking_get_setting( 'booking_page_url' );
+
+		return $base ? (string) $base : home_url( '/' );
+	}
+
+	/**
 	 * Storno-Link einer Buchung.
 	 *
 	 * @param array $booking Buchung.
 	 * @return string
 	 */
 	public static function cancel_url( $booking ) {
-		$base = ffbooking_get_setting( 'booking_page_url' );
-		if ( ! $base ) {
-			$base = home_url( '/' );
-		}
-
-		return add_query_arg( 'ffbooking_cancel', $booking['token'], $base );
+		return add_query_arg( 'ffbooking_cancel', $booking['token'], self::link_base() );
 	}
 
 	/**
-	 * Erzeugt eine ICS-Datei und gibt den Pfad zurueck.
+	 * Verschieben-Link einer Buchung: dasselbe Token wie die Absage, Parameter ffbooking_reschedule.
+	 *
+	 * @param array $booking Buchung.
+	 * @return string
+	 */
+	public static function reschedule_url( $booking ) {
+		return add_query_arg( 'ffbooking_reschedule', $booking['token'], self::link_base() );
+	}
+
+	/**
+	 * Absage-Link fuer die Betreiber*in mit eigenem Schluessel (operator_token). Leer ohne Schluessel.
+	 *
+	 * @param array $booking Buchung.
+	 * @return string
+	 */
+	public static function operator_cancel_url( $booking ) {
+		if ( empty( $booking['operator_token'] ) ) {
+			return '';
+		}
+
+		return add_query_arg( 'ffbooking_operator_cancel', $booking['operator_token'], self::link_base() );
+	}
+
+	/**
+	 * Zeigen die Mails den Link "Termin verschieben"?
+	 *
+	 * Ab Werk nein. Das Paket Verschieben schaltet ihn ueber den Filter ffbooking_reschedule_available
+	 * ein, sobald es die Seite dazu gibt, und beachtet dort allow_reschedule des Termintyps.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $event   Termintyp.
+	 * @return bool
+	 */
+	public static function reschedule_available( $booking, $event ) {
+		return (bool) apply_filters( 'ffbooking_reschedule_available', false, $booking, $event );
+	}
+
+	/**
+	 * Angaben fuer Kalenderdatei und Outlook-Link.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $event   Termintyp.
+	 * @return array summary, location, description.
+	 */
+	protected static function calendar_details( $booking, $event ) {
+		$location = '';
+		if ( ! empty( $booking['meet_url'] ) ) {
+			$location = $booking['meet_url'];
+		} elseif ( isset( $event['location'] ) && 'phone' === $event['location'] ) {
+			$location = __( 'Phone', 'fines-finest-booking' );
+		} elseif ( ! empty( $event['location_note'] ) ) {
+			$location = $event['location_note'];
+		}
+
+		$description = wp_strip_all_tags( isset( $event['description'] ) ? (string) $event['description'] : '' );
+		if ( ! empty( $booking['meet_url'] ) ) {
+			/* translators: %s: video call link */
+			$description .= "\n\n" . sprintf( __( 'Video call: %s', 'fines-finest-booking' ), $booking['meet_url'] );
+		}
+
+		$from_name = ffbooking_get_setting( 'from_name', get_bloginfo( 'name' ) );
+
+		return array(
+			/* translators: 1: appointment type, 2: name of the host */
+			'summary'     => sprintf( __( '%1$s with %2$s', 'fines-finest-booking' ), isset( $event['title'] ) ? $event['title'] : '', $from_name ),
+			'location'    => (string) $location,
+			'description' => trim( $description ),
+		);
+	}
+
+	/**
+	 * Link "In Outlook eintragen". Nichts geht an Microsoft, bevor die Endkund*in klickt.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $event   Termintyp.
+	 * @return string
+	 */
+	public static function outlook_url( $booking, $event ) {
+		$details = self::calendar_details( $booking, $event );
+		$start   = strtotime( $booking['start_utc'] . ' UTC' );
+		$end     = ! empty( $booking['end_utc'] ) ? strtotime( $booking['end_utc'] . ' UTC' ) : $start;
+
+		$params = array(
+			'path'     => '/calendar/action/compose',
+			'rru'      => 'addevent',
+			'subject'  => $details['summary'],
+			'startdt'  => gmdate( 'Y-m-d\TH:i:s\Z', $start ),
+			'enddt'    => gmdate( 'Y-m-d\TH:i:s\Z', $end ),
+			'location' => $details['location'],
+			'body'     => $details['description'],
+		);
+
+		return 'https://outlook.live.com/calendar/0/deeplink/compose?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
+	}
+
+	/**
+	 * Inhalt einer Kalenderdatei.
+	 *
+	 * Gleiche UID fuer alle Fassungen eines Termins. SEQUENCE kommt aus dem Zaehler ics_sequence
+	 * der Buchung, der bei jedem Verschieben und bei der Absage steigt (Paket Verschieben). Eine
+	 * Absage hat mindestens SEQUENCE 1, so wie bis 1.8.
 	 *
 	 * @param array  $booking Buchung.
 	 * @param array  $event   Termintyp.
 	 * @param string $method  REQUEST oder CANCEL.
+	 * @return string
+	 */
+	public static function ics_content( $booking, $event, $method = 'REQUEST' ) {
+		$details   = self::calendar_details( $booking, $event );
+		$from_name = ffbooking_get_setting( 'from_name', get_bloginfo( 'name' ) );
+		$sequence  = isset( $booking['ics_sequence'] ) ? (int) $booking['ics_sequence'] : 0;
+		if ( 'CANCEL' === $method ) {
+			$sequence = max( 1, $sequence );
+		}
+
+		$lines = array(
+			'BEGIN:VCALENDAR',
+			'VERSION:2.0',
+			'PRODID:-//Fines Finest Booking//EN',
+			'CALSCALE:GREGORIAN',
+			'METHOD:' . $method,
+			'BEGIN:VEVENT',
+			'UID:ffb-' . $booking['id'] . '@' . wp_parse_url( home_url(), PHP_URL_HOST ),
+			'DTSTAMP:' . gmdate( 'Ymd\THis\Z' ),
+			'DTSTART:' . gmdate( 'Ymd\THis\Z', strtotime( $booking['start_utc'] . ' UTC' ) ),
+			'DTEND:' . gmdate( 'Ymd\THis\Z', strtotime( $booking['end_utc'] . ' UTC' ) ),
+			'SUMMARY:' . self::ics_escape( $details['summary'] ),
+			'DESCRIPTION:' . self::ics_escape( $details['description'] ),
+			'LOCATION:' . self::ics_escape( $details['location'] ),
+			'ORGANIZER;CN=' . self::ics_escape( $from_name ) . ':mailto:' . ffbooking_from_email(),
+			'STATUS:' . ( 'CANCEL' === $method ? 'CANCELLED' : 'CONFIRMED' ),
+			'SEQUENCE:' . $sequence,
+			'END:VEVENT',
+			'END:VCALENDAR',
+		);
+
+		return implode( "\r\n", $lines );
+	}
+
+	/**
+	 * Schreibt eine Kalenderdatei in den geschuetzten Ordner und gibt den Pfad zurueck.
+	 *
+	 * @param array  $booking Buchung.
+	 * @param string $content Inhalt aus ics_content().
+	 * @param string $method  REQUEST oder CANCEL, nur fuer den Dateinamen.
 	 * @return string Pfad oder leerer String.
 	 */
-	protected static function build_ics( $booking, $event, $method = 'REQUEST' ) {
+	protected static function write_ics( $booking, $content, $method = 'REQUEST' ) {
 		$upload = wp_upload_dir();
 		if ( ! empty( $upload['error'] ) ) {
 			return '';
@@ -500,48 +817,9 @@ class FFBooking_Mailer {
 			@file_put_contents( $dir . '/.htaccess', "Order allow,deny\nDeny from all\n" ); // phpcs:ignore
 		}
 
-		$location = '';
-		if ( ! empty( $booking['meet_url'] ) ) {
-			$location = $booking['meet_url'];
-		} elseif ( 'phone' === $event['location'] ) {
-			$location = __( 'Phone', 'fines-finest-booking' );
-		} elseif ( $event['location_note'] ) {
-			$location = $event['location_note'];
-		}
+		$file = $dir . '/termin-' . (int) $booking['id'] . '-' . substr( md5( $booking['token'] . $method . wp_rand() ), 0, 8 ) . '.ics';
 
-		$description = wp_strip_all_tags( (string) $event['description'] );
-		if ( ! empty( $booking['meet_url'] ) ) {
-			/* translators: %s: video call link */
-			$description .= "\n\n" . sprintf( __( 'Video call: %s', 'fines-finest-booking' ), $booking['meet_url'] );
-		}
-
-		$from_name = ffbooking_get_setting( 'from_name', get_bloginfo( 'name' ) );
-
-		$lines = array(
-			'BEGIN:VCALENDAR',
-			'VERSION:2.0',
-			'PRODID:-//Fines Finest Booking//EN',
-			'CALSCALE:GREGORIAN',
-			'METHOD:' . $method,
-			'BEGIN:VEVENT',
-			'UID:ffb-' . $booking['id'] . '@' . wp_parse_url( home_url(), PHP_URL_HOST ),
-			'DTSTAMP:' . gmdate( 'Ymd\THis\Z' ),
-			'DTSTART:' . gmdate( 'Ymd\THis\Z', strtotime( $booking['start_utc'] . ' UTC' ) ),
-			'DTEND:' . gmdate( 'Ymd\THis\Z', strtotime( $booking['end_utc'] . ' UTC' ) ),
-			/* translators: 1: appointment type, 2: name of the host */
-			'SUMMARY:' . self::ics_escape( sprintf( __( '%1$s with %2$s', 'fines-finest-booking' ), $event['title'], $from_name ) ),
-			'DESCRIPTION:' . self::ics_escape( $description ),
-			'LOCATION:' . self::ics_escape( $location ),
-			'ORGANIZER;CN=' . self::ics_escape( $from_name ) . ':mailto:' . ffbooking_from_email(),
-			'STATUS:' . ( 'CANCEL' === $method ? 'CANCELLED' : 'CONFIRMED' ),
-			'SEQUENCE:' . ( 'CANCEL' === $method ? '1' : '0' ),
-			'END:VEVENT',
-			'END:VCALENDAR',
-		);
-
-		$file = $dir . '/termin-' . (int) $booking['id'] . '-' . substr( md5( $booking['token'] . $method ), 0, 8 ) . '.ics';
-
-		if ( false === file_put_contents( $file, implode( "\r\n", $lines ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+		if ( false === file_put_contents( $file, $content ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
 			return '';
 		}
 
@@ -573,91 +851,270 @@ class FFBooking_Mailer {
 	}
 
 	/**
-	 * Bestaetigung an die Person, die gebucht hat.
+	 * Sprache einer Mail: die des Termintyps fuer Mails an die Endkund*in, sonst die der Website.
 	 *
-	 * @param array $booking Buchung.
-	 * @param array $event   Termintyp.
-	 * @return bool Ob wp_mail() den Versand angenommen hat.
+	 * @param string     $mail_key Mail-Schluessel.
+	 * @param array|null $event    Termintyp.
+	 * @return string Locale, etwa de_DE.
 	 */
-	public static function send_confirmation( $booking, $event ) {
-		$when     = self::format_datetime( $booking['start_utc'] );
-		$duration = (int) $event['duration'];
-
-		$rows = array(
-			__( 'Appointment', 'fines-finest-booking' ) => $event['title'],
-			__( 'When', 'fines-finest-booking' )        => $when . ' (' . ffbooking_timezone()->getName() . ')',
-			/* translators: %d: duration in minutes */
-			__( 'Duration', 'fines-finest-booking' )    => sprintf( _n( '%d minute', '%d minutes', $duration, 'fines-finest-booking' ), $duration ),
-		);
-
-		if ( ! empty( $booking['meet_url'] ) ) {
-			$rows[ __( 'Where', 'fines-finest-booking' ) ] = self::link( $booking['meet_url'], 'Google Meet' );
-		} elseif ( 'phone' === $event['location'] ) {
-			$rows[ __( 'Where', 'fines-finest-booking' ) ] = $booking['phone']
-				/* translators: %s: phone number */
-				? sprintf( __( 'I will call you: %s', 'fines-finest-booking' ), $booking['phone'] )
-				: __( 'I will call you', 'fines-finest-booking' );
-		} elseif ( $event['location_note'] ) {
-			$rows[ __( 'Where', 'fines-finest-booking' ) ] = $event['location_note'];
+	public static function mail_locale( $mail_key, $event ) {
+		$site = function_exists( 'get_locale' ) ? (string) get_locale() : 'en_US';
+		if ( FFBooking_Mail_Texts::is_operator( $mail_key ) || ! is_array( $event ) ) {
+			return $site;
 		}
 
-		/* translators: %s: first name */
-		$content  = '<p>' . esc_html( sprintf( __( 'Hello %s,', 'fines-finest-booking' ), self::first_name( $booking['name'] ) ) ) . '</p>';
-		$content .= '<p>' . esc_html__( 'Your appointment is booked. Here are the details:', 'fines-finest-booking' ) . '</p>';
-		$content .= self::detail_block( $rows );
+		$language = isset( $event['mail_language'] ) ? (string) $event['mail_language'] : '';
 
-		if ( ! empty( $booking['meet_url'] ) ) {
-			$content .= self::button( $booking['meet_url'], __( 'Join video call', 'fines-finest-booking' ) );
-		}
-
-		$content .= '<p>' . esc_html__( 'The appointment is attached as a calendar file so you can add it to your calendar.', 'fines-finest-booking' ) . '</p>';
-		$content .= '<p>' . sprintf(
-			/* translators: %s: link with the text "Cancel appointment" */
-			esc_html__( 'If it no longer fits, please cancel in time: %s', 'fines-finest-booking' ),
-			self::link( self::cancel_url( $booking ), __( 'Cancel appointment', 'fines-finest-booking' ) )
-		) . '</p>';
-		$content .= '<p>' . esc_html__( 'See you then.', 'fines-finest-booking' ) . '</p>';
-
-		$ics = self::build_ics( $booking, $event, 'REQUEST' );
-
-		$sent = self::dispatch(
-			$booking['email'],
-			/* translators: 1: appointment type, 2: date and time */
-			sprintf( __( 'Appointment confirmed: %1$s on %2$s', 'fines-finest-booking' ), $event['title'], $when ),
-			self::wrap( __( 'Appointment confirmed', 'fines-finest-booking' ), $content ),
-			$ics ? array( $ics ) : array()
-		);
-
-		self::cleanup( $ics );
-
-		return (bool) $sent;
+		return preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', $language ) ? $language : $site;
 	}
 
 	/**
-	 * Benachrichtigung an die Person, die die Website betreibt.
+	 * Baut eine Buchungs-Mail fertig, ohne sie zu verschicken. Versand und Vorschau nutzen genau das.
 	 *
-	 * @param array $booking Buchung.
-	 * @param array $event   Termintyp.
+	 * Schaltet fuer die Dauer des Bauens auf die Sprache der Mail um (switch_to_locale), damit
+	 * Standardtexte, Datum und Monatsnamen passen. Auch im Backend mit anderer Profilsprache.
+	 *
+	 * @param string $mail_key Einer der sieben Mail-Schluessel aus FFBooking_Mail_Texts::keys().
+	 * @param array  $booking  Buchung (Datenbankzeile oder Daten aus der Buchung).
+	 * @param array  $extra    event (Termintyp, sonst gelesen), texts (Felder, die die gespeicherten
+	 *                         Texte ersetzen, fuer die Live-Vorschau), message, old_booking, old_event,
+	 *                         to (anderer Empfaenger, etwa fuer die Test-Mail), now (nur Tests).
+	 * @return array subject, html, text, to, headers, ics (Inhalt oder leer), ics_method, values
+	 *               (rohe Platzhalterwerte fuer Brevo), locale, mail_key.
 	 */
-	public static function send_notification( $booking, $event ) {
-		$to = ffbooking_get_setting( 'notify_email', get_option( 'admin_email' ) );
-		if ( ! is_email( $to ) ) {
-			return;
+	public static function render( $mail_key, $booking, $extra = array() ) {
+		$event = isset( $extra['event'] ) && is_array( $extra['event'] ) ? $extra['event'] : FFBooking_Event_Types::get( isset( $booking['event_type_id'] ) ? (int) $booking['event_type_id'] : 0 );
+		$event = is_array( $event ) ? $event : array();
+
+		$locale   = self::mail_locale( $mail_key, $event ? $event : null );
+		$switched = false;
+		if ( function_exists( 'switch_to_locale' ) && function_exists( 'determine_locale' ) && determine_locale() !== $locale ) {
+			$switched = switch_to_locale( $locale );
 		}
 
-		$when = self::format_datetime( $booking['start_utc'] );
+		try {
+			$extra['event'] = $event;
+			$values         = FFBooking_Placeholders::values( $booking, $mail_key, $extra );
+			if ( '' === $values['termintyp'] ) {
+				$values['termintyp'] = __( 'Appointment', 'fines-finest-booking' );
+			}
 
+			$texts = FFBooking_Mail_Texts::get( $mail_key, $event ? $event : 0 );
+			if ( ! empty( $extra['texts'] ) && is_array( $extra['texts'] ) ) {
+				$preview = FFBooking_Mail_Texts::sanitize( array( $mail_key => $extra['texts'] ) );
+				foreach ( FFBooking_Mail_Texts::FIELDS as $field ) {
+					if ( isset( $preview[ $mail_key ][ $field ] ) && '' !== $preview[ $mail_key ][ $field ] ) {
+						$texts[ $field ] = $preview[ $mail_key ][ $field ];
+					}
+				}
+			}
+
+			$subject = FFBooking_Placeholders::replace_plain( $texts['subject'], $values );
+			$heading = FFBooking_Placeholders::replace_plain( $texts['heading'], $values );
+			$intro   = FFBooking_Mail_Texts::paragraphs( FFBooking_Placeholders::replace( FFBooking_Mail_Texts::sanitize_text( $texts['intro'] ), $values ) );
+			$outro   = FFBooking_Mail_Texts::paragraphs( FFBooking_Placeholders::replace( FFBooking_Mail_Texts::sanitize_text( $texts['outro'] ), $values ) );
+			$parts   = self::fixed_parts( $mail_key, $booking, $event, $values );
+
+			$html = self::wrap( $heading, $intro . $parts['block'] . $outro . $parts['actions'] );
+
+			$ics_method = in_array( $mail_key, array( 'confirmation', 'rescheduled' ), true ) && $event ? 'REQUEST' : '';
+			$ics        = '' !== $ics_method ? self::ics_content( $booking, $event, $ics_method ) : '';
+
+			$operator = FFBooking_Mail_Texts::is_operator( $mail_key );
+			if ( isset( $extra['to'] ) ) {
+				$to = (string) $extra['to'];
+			} else {
+				$to = $operator ? self::operator_email() : ( isset( $booking['email'] ) ? (string) $booking['email'] : '' );
+			}
+
+			$mail = array(
+				'mail_key'   => $mail_key,
+				'subject'    => $subject,
+				'heading'    => $heading,
+				'html'       => $html,
+				'text'       => self::html_to_text( $html ),
+				'to'         => $to,
+				'headers'    => $operator ? self::headers_reply_to( $booking ) : self::headers(),
+				'ics'        => $ics,
+				'ics_method' => $ics_method,
+				'values'     => $values,
+				'locale'     => $locale,
+			);
+		} finally {
+			if ( $switched && function_exists( 'restore_previous_locale' ) ) {
+				restore_previous_locale();
+			}
+		}
+
+		return $mail;
+	}
+
+	/**
+	 * Der feste Teil einer Mail, den das Plugin immer selbst setzt.
+	 *
+	 * block steht zwischen Text oben und Text unten, actions nach Text unten.
+	 *
+	 * @param string $mail_key Mail-Schluessel.
+	 * @param array  $booking  Buchung.
+	 * @param array  $event    Termintyp.
+	 * @param array  $values   Rohe Platzhalterwerte.
+	 * @return array block und actions (HTML).
+	 */
+	protected static function fixed_parts( $mail_key, $booking, $event, $values ) {
+		$block   = '';
+		$actions = '';
+		$meet    = ! empty( $booking['meet_url'] ) ? (string) $booking['meet_url'] : '';
+
+		switch ( $mail_key ) {
+			case 'confirmation':
+			case 'rescheduled':
+				$block .= self::detail_block( self::customer_rows( $mail_key, $booking, $event, $values ) );
+				if ( '' !== $meet ) {
+					$block .= self::button( $meet, __( 'Join video call', 'fines-finest-booking' ) );
+				}
+				$block .= '<p>' . esc_html__( 'The appointment is attached as a calendar file so you can add it to your calendar.', 'fines-finest-booking' );
+				if ( '' !== $values['outlook_link'] ) {
+					$block .= '<br>' . self::link( $values['outlook_link'], __( 'Add to Outlook calendar', 'fines-finest-booking' ) );
+				}
+				$block .= '</p>';
+				$block .= '<p>' . self::cancel_line( $booking, $event, 'confirmation' ) . '</p>';
+				break;
+
+			case 'reminder':
+				$block .= self::detail_block(
+					array(
+						__( 'Appointment', 'fines-finest-booking' ) => esc_html( $values['termintyp'] ),
+						__( 'When', 'fines-finest-booking' )        => esc_html( self::when_with_zone( $values ) ),
+					)
+				);
+				if ( '' !== $meet ) {
+					$block .= self::button( $meet, __( 'Join video call', 'fines-finest-booking' ) );
+				}
+				$block .= '<p>' . self::cancel_line( $booking, $event, 'reminder' ) . '</p>';
+				break;
+
+			case 'cancellation':
+				if ( '' !== $values['nachricht'] ) {
+					$block .= '<p style="padding:12px 16px;border-left:3px solid ' . esc_attr( ffbooking_get_color( 'color_accent' ) ) . ';">' . FFBooking_Placeholders::line_breaks( $values['nachricht'] ) . '</p>';
+				}
+				$page = (string) ffbooking_get_setting( 'booking_page_url', '' );
+				if ( '' !== $page ) {
+					$actions .= self::button( $page, __( 'Book a new appointment', 'fines-finest-booking' ) );
+				}
+				break;
+
+			case 'operator_new':
+			case 'operator_rescheduled':
+				$block .= self::detail_block( self::operator_rows( $mail_key, $booking, $values ) );
+				$block .= self::button( admin_url( 'admin.php?page=ffbooking-bookings' ), __( 'View bookings', 'fines-finest-booking' ) );
+				$operator_cancel = self::operator_cancel_url( $booking );
+				if ( 'operator_new' === $mail_key && '' !== $operator_cancel ) {
+					$block .= '<p>' . sprintf(
+						/* translators: %s: link with the text "Cancel appointment" */
+						esc_html__( 'Need to call it off? %s', 'fines-finest-booking' ),
+						self::link( $operator_cancel, __( 'Cancel appointment', 'fines-finest-booking' ) )
+					) . '</p>';
+				}
+				break;
+		}
+
+		/**
+		 * Fester Teil einer Mail, bevor er in den Rahmen kommt.
+		 *
+		 * @param array  $parts    block und actions (HTML, laeuft danach durch wp_kses()).
+		 * @param string $mail_key Mail-Schluessel.
+		 * @param array  $booking  Buchung.
+		 * @param array  $event    Termintyp.
+		 * @param array  $values   Rohe Platzhalterwerte.
+		 */
+		return (array) apply_filters(
+			'ffbooking_mail_fixed_parts',
+			array(
+				'block'   => $block,
+				'actions' => $actions,
+			),
+			$mail_key,
+			$booking,
+			$event,
+			$values
+		);
+	}
+
+	/**
+	 * Datum, Uhrzeit und Zeitzone in Worten fuer den Datenblock.
+	 *
+	 * @param array $values Rohe Platzhalterwerte.
+	 * @return string
+	 */
+	protected static function when_with_zone( $values ) {
+		return $values['datum'] . ', ' . $values['uhrzeit'] . ' (' . self::timezone_label() . ')';
+	}
+
+	/**
+	 * Zeilen des Datenblocks fuer Bestaetigung und Verschoben an die Endkund*in.
+	 *
+	 * @param string $mail_key Mail-Schluessel.
+	 * @param array  $booking  Buchung.
+	 * @param array  $event    Termintyp.
+	 * @param array  $values   Rohe Platzhalterwerte.
+	 * @return array Label => HTML.
+	 */
+	protected static function customer_rows( $mail_key, $booking, $event, $values ) {
 		$rows = array(
-			__( 'Appointment', 'fines-finest-booking' ) => $event['title'],
-			__( 'When', 'fines-finest-booking' )        => $when,
-			__( 'Name', 'fines-finest-booking' )        => $booking['name'],
-			__( 'Email', 'fines-finest-booking' )       => self::link( 'mailto:' . $booking['email'], $booking['email'] ),
-			__( 'Phone', 'fines-finest-booking' )       => $booking['phone'],
-			__( 'Source', 'fines-finest-booking' )      => isset( $booking['source'] ) ? $booking['source'] : '',
+			__( 'Appointment', 'fines-finest-booking' ) => esc_html( $values['termintyp'] ),
+			__( 'When', 'fines-finest-booking' )        => esc_html( self::when_with_zone( $values ) ),
+			__( 'Duration', 'fines-finest-booking' )    => esc_html( $values['dauer'] ),
 		);
 
-		foreach ( (array) $booking['answers'] as $label => $value ) {
-			$rows[ $label ] = nl2br( esc_html( $value ) );
+		if ( 'rescheduled' === $mail_key && '' !== $values['alter_termin'] ) {
+			$rows[ __( 'Previously', 'fines-finest-booking' ) ] = esc_html( $values['alter_termin'] );
+		}
+
+		if ( ! empty( $booking['meet_url'] ) ) {
+			$rows[ __( 'Where', 'fines-finest-booking' ) ] = self::link( $booking['meet_url'], 'Google Meet' );
+		} elseif ( isset( $event['location'] ) && 'phone' === $event['location'] ) {
+			$rows[ __( 'Where', 'fines-finest-booking' ) ] = esc_html(
+				! empty( $booking['phone'] )
+					/* translators: %s: phone number */
+					? sprintf( __( 'I will call you: %s', 'fines-finest-booking' ), $booking['phone'] )
+					: __( 'I will call you', 'fines-finest-booking' )
+			);
+		} elseif ( ! empty( $event['location_note'] ) ) {
+			$rows[ __( 'Where', 'fines-finest-booking' ) ] = esc_html( $event['location_note'] );
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * Zeilen des Datenblocks fuer Mails an die Betreiber*in.
+	 *
+	 * @param string $mail_key Mail-Schluessel.
+	 * @param array  $booking  Buchung.
+	 * @param array  $values   Rohe Platzhalterwerte.
+	 * @return array Label => HTML.
+	 */
+	protected static function operator_rows( $mail_key, $booking, $values ) {
+		$email = isset( $booking['email'] ) ? (string) $booking['email'] : '';
+
+		$rows = array(
+			__( 'Appointment', 'fines-finest-booking' ) => esc_html( $values['termintyp'] ),
+			__( 'When', 'fines-finest-booking' )        => esc_html( $values['datum'] . ', ' . $values['uhrzeit'] ),
+		);
+		if ( 'operator_rescheduled' === $mail_key && '' !== $values['alter_termin'] ) {
+			$rows[ __( 'Previously', 'fines-finest-booking' ) ] = esc_html( $values['alter_termin'] );
+		}
+		$rows[ __( 'Name', 'fines-finest-booking' ) ]   = esc_html( $values['name'] );
+		$rows[ __( 'Email', 'fines-finest-booking' ) ]  = '' !== $email ? self::link( 'mailto:' . $email, $email ) : '';
+		$rows[ __( 'Phone', 'fines-finest-booking' ) ]  = esc_html( isset( $booking['phone'] ) ? (string) $booking['phone'] : '' );
+		$rows[ __( 'Source', 'fines-finest-booking' ) ] = esc_html( isset( $booking['source'] ) ? (string) $booking['source'] : '' );
+
+		$answers = isset( $booking['answers'] ) ? $booking['answers'] : array();
+		if ( is_string( $answers ) ) {
+			$answers = json_decode( $answers, true );
+		}
+		foreach ( (array) $answers as $label => $value ) {
+			$rows[ (string) $label ] = FFBooking_Placeholders::line_breaks( $value );
 		}
 
 		if ( ! empty( $booking['meet_url'] ) ) {
@@ -665,69 +1122,167 @@ class FFBooking_Mailer {
 			$rows['Google Meet'] = self::link( $booking['meet_url'], __( 'Open Google Meet', 'fines-finest-booking' ) );
 		}
 
-		$content  = '<p>' . esc_html__( 'New booking through the website.', 'fines-finest-booking' ) . '</p>';
-		$content .= self::detail_block( $rows );
-		$content .= self::button( admin_url( 'admin.php?page=ffbooking-bookings' ), __( 'View bookings', 'fines-finest-booking' ) );
+		return $rows;
+	}
 
-		self::dispatch(
-			$to,
-			/* translators: 1: name of the person who booked, 2: date and time */
-			sprintf( __( 'New booking: %1$s on %2$s', 'fines-finest-booking' ), $booking['name'], $when ),
-			self::wrap( __( 'New booking', 'fines-finest-booking' ), $content ),
-			array(),
-			self::headers_reply_to( $booking )
+	/**
+	 * Zeile mit Absage-Link und, wenn verfuegbar, Verschieben-Link.
+	 *
+	 * @param array  $booking Buchung.
+	 * @param array  $event   Termintyp.
+	 * @param string $style   confirmation (laengerer Satz) oder reminder (kurz).
+	 * @return string HTML.
+	 */
+	protected static function cancel_line( $booking, $event, $style ) {
+		$cancel = self::cancel_url( $booking );
+
+		if ( self::reschedule_available( $booking, $event ) ) {
+			$move = self::reschedule_url( $booking );
+			if ( 'reminder' === $style ) {
+				return sprintf(
+					/* translators: 1: link with the text "Reschedule here", 2: link with the text "Cancel here" */
+					esc_html__( 'Does it no longer fit? %1$s or %2$s', 'fines-finest-booking' ),
+					self::link( $move, __( 'Reschedule here', 'fines-finest-booking' ) ),
+					self::link( $cancel, __( 'Cancel here', 'fines-finest-booking' ) )
+				);
+			}
+			return sprintf(
+				/* translators: 1: link with the text "Reschedule appointment", 2: link with the text "Cancel appointment" */
+				esc_html__( 'If it no longer fits, please change it in time: %1$s or %2$s', 'fines-finest-booking' ),
+				self::link( $move, __( 'Reschedule appointment', 'fines-finest-booking' ) ),
+				self::link( $cancel, __( 'Cancel appointment', 'fines-finest-booking' ) )
+			);
+		}
+
+		if ( 'reminder' === $style ) {
+			return sprintf(
+				/* translators: %s: link with the text "Cancel here" */
+				esc_html__( 'Does it no longer fit? %s', 'fines-finest-booking' ),
+				self::link( $cancel, __( 'Cancel here', 'fines-finest-booking' ) )
+			);
+		}
+
+		return sprintf(
+			/* translators: %s: link with the text "Cancel appointment" */
+			esc_html__( 'If it no longer fits, please cancel in time: %s', 'fines-finest-booking' ),
+			self::link( $cancel, __( 'Cancel appointment', 'fines-finest-booking' ) )
 		);
 	}
 
 	/**
-	 * Erinnerung am Tag vor dem Termin. Laeuft der Cron spaeter, auch am Tag selbst.
+	 * Verschickt eine Buchungs-Mail.
+	 *
+	 * Ablauf: abgeschaltet? Dann nichts. Sonst render(), dann der Filter ffbooking_mail_transport.
+	 * Gibt ein Paket dort true zurueck (etwa Brevo), hat es die Mail selbst verschickt. Sonst geht
+	 * die Plugin-Mail ueber wp_mail() raus, mit Kalenderdatei als Anhang.
+	 *
+	 * @param string $mail_key Mail-Schluessel.
+	 * @param array  $booking  Buchung.
+	 * @param array  $extra    Wie bei render().
+	 * @return bool Ob die Mail angenommen wurde. False auch, wenn sie abgeschaltet ist.
+	 */
+	public static function send( $mail_key, $booking, $extra = array() ) {
+		if ( ! isset( $extra['event'] ) || ! is_array( $extra['event'] ) ) {
+			$extra['event'] = FFBooking_Event_Types::get( isset( $booking['event_type_id'] ) ? (int) $booking['event_type_id'] : 0 );
+		}
+
+		if ( ! FFBooking_Mail_Texts::enabled( $mail_key, is_array( $extra['event'] ) ? $extra['event'] : 0 ) ) {
+			return false;
+		}
+
+		$mail = self::render( $mail_key, $booking, $extra );
+		if ( ! is_email( $mail['to'] ) ) {
+			return false;
+		}
+
+		/**
+		 * Vor dem Versand einer Buchungs-Mail. True heisst: schon verschickt, die Plugin-Mail entfaellt.
+		 *
+		 * @param bool   $handled  Bisher false.
+		 * @param string $mail_key Mail-Schluessel.
+		 * @param array  $booking  Buchung.
+		 * @param array  $mail     Ergebnis von render().
+		 * @param array  $extra    Zusatzangaben.
+		 */
+		if ( true === apply_filters( 'ffbooking_mail_transport', false, $mail_key, $booking, $mail, $extra ) ) {
+			return true;
+		}
+
+		$file = '' !== $mail['ics'] ? self::write_ics( $booking, $mail['ics'], $mail['ics_method'] ) : '';
+		$sent = self::dispatch( $mail['to'], $mail['subject'], $mail['html'], $file ? array( $file ) : array(), $mail['headers'] );
+		self::cleanup( $file );
+
+		return $sent;
+	}
+
+	/**
+	 * Bestaetigung an die Person, die gebucht hat.
 	 *
 	 * @param array $booking Buchung.
 	 * @param array $event   Termintyp.
+	 * @return bool Ob die Mail angenommen wurde.
+	 */
+	public static function send_confirmation( $booking, $event ) {
+		return self::send( 'confirmation', $booking, array( 'event' => $event ) );
+	}
+
+	/**
+	 * Benachrichtigung an die Person, die die Website betreibt.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $event   Termintyp.
+	 * @return bool Ob die Mail angenommen wurde.
+	 */
+	public static function send_notification( $booking, $event ) {
+		return self::send( 'operator_new', $booking, array( 'event' => $event ) );
+	}
+
+	/**
+	 * Erinnerung vor dem Termin.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $event   Termintyp.
+	 * @return bool Ob die Mail angenommen wurde.
 	 */
 	public static function send_reminder( $booking, $event ) {
-		$when = self::format_datetime( $booking['start_utc'] );
-		$time = self::time_only( $booking['start_utc'] );
-		$day  = self::relative_day( $booking['start_utc'] );
+		return self::send( 'reminder', $booking, array( 'event' => $event ) );
+	}
 
-		if ( 'today' === $day ) {
-			$sentence = __( 'A quick reminder: our appointment is today.', 'fines-finest-booking' );
-			$title    = __( 'Today is the day', 'fines-finest-booking' );
-			/* translators: 1: appointment type, 2: time of day */
-			$subject = sprintf( __( 'Reminder: %1$s today at %2$s', 'fines-finest-booking' ), $event['title'], $time );
-		} elseif ( 'tomorrow' === $day ) {
-			$sentence = __( 'A quick reminder: our appointment is tomorrow.', 'fines-finest-booking' );
-			$title    = __( 'Tomorrow is the day', 'fines-finest-booking' );
-			/* translators: 1: appointment type, 2: time of day */
-			$subject = sprintf( __( 'Reminder: %1$s tomorrow at %2$s', 'fines-finest-booking' ), $event['title'], $time );
-		} else {
-			$sentence = __( 'A quick reminder of our appointment.', 'fines-finest-booking' );
-			$title    = __( 'Your appointment is coming up', 'fines-finest-booking' );
-			/* translators: 1: appointment type, 2: date and time */
-			$subject = sprintf( __( 'Reminder: %1$s on %2$s', 'fines-finest-booking' ), $event['title'], $when );
+	/**
+	 * Absage an die Endkund*in und, wenn sie selbst abgesagt hat, an die Betreiber*in.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $extra   by (client oder operator, sonst cancelled_by der Buchung), message.
+	 * @return bool Ob die Mail an die Endkund*in angenommen wurde.
+	 */
+	public static function send_cancellation( $booking, $extra = array() ) {
+		$by = isset( $extra['by'] ) ? (string) $extra['by'] : ( isset( $booking['cancelled_by'] ) ? (string) $booking['cancelled_by'] : '' );
+
+		$sent = self::send( 'cancellation', $booking, $extra );
+
+		// Wer selbst absagt, braucht keine Mail an sich selbst.
+		if ( 'operator' !== $by ) {
+			self::send( 'operator_cancellation', $booking, $extra );
 		}
 
-		/* translators: %s: first name */
-		$content  = '<p>' . esc_html( sprintf( __( 'Hello %s,', 'fines-finest-booking' ), self::first_name( $booking['name'] ) ) ) . '</p>';
-		$content .= '<p>' . esc_html( $sentence ) . '</p>';
-		$content .= self::detail_block(
-			array(
-				__( 'Appointment', 'fines-finest-booking' ) => $event['title'],
-				__( 'When', 'fines-finest-booking' )        => $when . ' (' . ffbooking_timezone()->getName() . ')',
-			)
-		);
+		return $sent;
+	}
 
-		if ( ! empty( $booking['meet_url'] ) ) {
-			$content .= self::button( $booking['meet_url'], __( 'Join video call', 'fines-finest-booking' ) );
-		}
+	/**
+	 * Verschoben: Mail an die Endkund*in mit neuer Kalenderdatei und an die Betreiber*in.
+	 *
+	 * @param array $booking     Buchung nach dem Verschieben (ics_sequence schon erhoeht).
+	 * @param array $old_booking Buchung vor dem Verschieben.
+	 * @param array $extra       Wie bei render().
+	 * @return bool Ob die Mail an die Endkund*in angenommen wurde.
+	 */
+	public static function send_rescheduled( $booking, $old_booking, $extra = array() ) {
+		$extra['old_booking'] = $old_booking;
 
-		$content .= '<p>' . sprintf(
-			/* translators: %s: link with the text "Cancel here" */
-			esc_html__( 'Does it no longer fit? %s', 'fines-finest-booking' ),
-			self::link( self::cancel_url( $booking ), __( 'Cancel here', 'fines-finest-booking' ) )
-		) . '</p>';
+		$sent = self::send( 'rescheduled', $booking, $extra );
+		self::send( 'operator_rescheduled', $booking, $extra );
 
-		self::dispatch( $booking['email'], $subject, self::wrap( $title, $content ) );
+		return $sent;
 	}
 
 	/**
@@ -753,67 +1308,13 @@ class FFBooking_Mailer {
 	}
 
 	/**
-	 * Stornobestaetigung.
-	 *
-	 * @param array $booking Buchung.
-	 */
-	public static function send_cancellation( $booking ) {
-		$event = FFBooking_Event_Types::get( $booking['event_type_id'] );
-		$title = $event ? $event['title'] : __( 'Appointment', 'fines-finest-booking' );
-		$when  = self::format_datetime( $booking['start_utc'] );
-
-		/* translators: %s: first name */
-		$content  = '<p>' . esc_html( sprintf( __( 'Hello %s,', 'fines-finest-booking' ), self::first_name( $booking['name'] ) ) ) . '</p>';
-		/* translators: %s: date and time */
-		$content .= '<p>' . esc_html( sprintf( __( 'Your appointment on %s is cancelled. The slot is available again.', 'fines-finest-booking' ), $when ) ) . '</p>';
-		$content .= '<p>' . esc_html__( 'If you would like a new appointment, just book one.', 'fines-finest-booking' ) . '</p>';
-
-		$page = ffbooking_get_setting( 'booking_page_url' );
-		if ( $page ) {
-			$content .= self::button( $page, __( 'Book a new appointment', 'fines-finest-booking' ) );
-		}
-
-		self::dispatch(
-			$booking['email'],
-			/* translators: %s: appointment type */
-			sprintf( __( 'Appointment cancelled: %s', 'fines-finest-booking' ), $title ),
-			self::wrap( __( 'Appointment cancelled', 'fines-finest-booking' ), $content )
-		);
-
-		$to = ffbooking_get_setting( 'notify_email', get_option( 'admin_email' ) );
-		if ( is_email( $to ) ) {
-			self::dispatch(
-				$to,
-				/* translators: 1: name of the person who booked, 2: date and time */
-				sprintf( __( 'Cancellation: %1$s on %2$s', 'fines-finest-booking' ), $booking['name'], $when ),
-				self::wrap(
-					__( 'Appointment cancelled', 'fines-finest-booking' ),
-					'<p>' . esc_html(
-						sprintf(
-							/* translators: 1: name, 2: email address, 3: date and time */
-							__( '%1$s (%2$s) has cancelled the appointment on %3$s.', 'fines-finest-booking' ),
-							$booking['name'],
-							$booking['email'],
-							$when
-						)
-					) . '</p>'
-				),
-				array(),
-				self::headers_reply_to( $booking )
-			);
-		}
-	}
-
-	/**
 	 * Vorname aus dem vollen Namen.
 	 *
 	 * @param string $name Name.
 	 * @return string
 	 */
 	protected static function first_name( $name ) {
-		$parts = preg_split( '/\s+/', trim( (string) $name ) );
-
-		return $parts ? $parts[0] : $name;
+		return FFBooking_Placeholders::first_name( $name );
 	}
 
 	/**
