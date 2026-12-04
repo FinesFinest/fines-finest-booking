@@ -3,7 +3,8 @@
  * Reiter "Einrichtung per Link" in den Einstellungen.
  *
  * Je Aufgabe (Google, Brevo, ganztaegige Eintraege) waehlt die Webdesignerin "Mach ich selbst"
- * (Backend wie bisher) oder "Schickt die Kundin" (Link). Gemischt geht. Erstellen, Schicken und
+ * (Backend wie bisher) oder "Per Link verschicken". Gemischt geht. Je Link gibt es eine Ergaenzung
+ * zur Anleitung und eine Vorschau der Einrichtungsseite. Erstellen, Schicken und
  * Widerrufen pruefen manage_options und je Aktion ein eigenes Nonce.
  *
  * @package FinesFinestBooking
@@ -42,6 +43,22 @@ class FFBooking_Invites_Admin {
 	}
 
 	/**
+	 * Name einer Aufgabe ohne Linknummer.
+	 *
+	 * @param string $kind Art.
+	 * @return string
+	 */
+	public static function task( $kind ) {
+		$namen = array(
+			'google' => __( 'Connect Google Calendar', 'fines-finest-booking' ),
+			'brevo'  => __( 'Enter Brevo key', 'fines-finest-booking' ),
+			'allday' => __( 'Decide on all-day entries', 'fines-finest-booking' ),
+		);
+
+		return isset( $namen[ $kind ] ) ? $namen[ $kind ] : $kind;
+	}
+
+	/**
 	 * Hinweise oben auf der Seite.
 	 *
 	 * @param array $map Bisherige Hinweise.
@@ -55,7 +72,8 @@ class FFBooking_Invites_Admin {
 		$map['invite_mailerr'] = array( 'error', __( 'The email could not be sent. The link was created anyway. Copy it below and send it yourself.', 'fines-finest-booking' ) );
 		$map['invite_https']   = array( 'error', __( 'Setup links only work when your website can be reached over https.', 'fines-finest-booking' ) );
 		$map['invite_done']    = array( 'warning', __( 'This task is already done. No link was created.', 'fines-finest-booking' ) );
-		$map['invite_noemail'] = array( 'error', __( 'Enter the email address of your customer first and save.', 'fines-finest-booking' ) );
+		$map['invite_noemail'] = array( 'error', __( 'Enter the email address for the links at the top first and save.', 'fines-finest-booking' ) );
+		$map['invite_note']    = array( 'success', __( 'Addition to the instructions saved.', 'fines-finest-booking' ) );
 		$map['invite_google']  = array( 'error', __( 'Link 3 only works once Google is connected.', 'fines-finest-booking' ) );
 
 		return $map;
@@ -81,21 +99,29 @@ class FFBooking_Invites_Admin {
 		if ( 'invite_save' === $action ) {
 			$name    = isset( $_POST['ffb_invite_name'] ) ? sanitize_text_field( wp_unslash( $_POST['ffb_invite_name'] ) ) : '';
 			$email   = isset( $_POST['ffb_invite_email'] ) ? sanitize_email( wp_unslash( $_POST['ffb_invite_email'] ) ) : '';
-			$message = isset( $_POST['ffb_invite_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ffb_invite_message'] ) ) : '';
 			$modes   = isset( $_POST['ffb_invite_mode'] ) && is_array( $_POST['ffb_invite_mode'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['ffb_invite_mode'] ) ) : array();
 
-			FFBooking_Invites::save_client( $name, is_email( $email ) ? $email : '', $message );
+			FFBooking_Invites::save_client( $name, is_email( $email ) ? $email : '' );
 			FFBooking_Invites::set_modes( $modes );
 			self::back( 'invite_saved' );
 		}
 
 		$kind = isset( $_POST['ffb_invite_kind'] ) ? sanitize_key( wp_unslash( $_POST['ffb_invite_kind'] ) ) : '';
 		$days = isset( $_POST['ffb_invite_days'] ) ? absint( wp_unslash( $_POST['ffb_invite_days'] ) ) : 0;
-		$send = isset( $_POST['ffb_invite_send'] ) && 'mail' === sanitize_key( wp_unslash( $_POST['ffb_invite_send'] ) );
+		$wie  = isset( $_POST['ffb_invite_send'] ) ? sanitize_key( wp_unslash( $_POST['ffb_invite_send'] ) ) : '';
+		$send = 'mail' === $wie;
+		$note = isset( $_POST['ffb_invite_note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ffb_invite_note'] ) ) : null;
 		// phpcs:enable
 
 		if ( ! in_array( $kind, FFBooking_Invites::kinds(), true ) ) {
 			self::back( 'error' );
+		}
+		// Die Ergaenzung zaehlt immer, auch wenn danach kein Link entsteht.
+		if ( null !== $note ) {
+			FFBooking_Invites::save_note( $kind, $note );
+		}
+		if ( 'save' === $wie ) {
+			self::back( 'invite_note' );
 		}
 		if ( ! FFBooking_Invites::https_ok() ) {
 			self::back( 'invite_https' );
@@ -122,7 +148,9 @@ class FFBooking_Invites_Admin {
 		}
 
 		$designer = FFBooking_Invites::designer( $rec );
-		$ok       = FFBooking_Mailer::send_invite( $kind, $data['client'], $url, (int) $rec['expires'], $designer );
+		$client   = $data['client'];
+		$client['note'] = $data['notes'][ $kind ];
+		$ok       = FFBooking_Mailer::send_invite( $kind, $client, $url, (int) $rec['expires'], $designer );
 		if ( ! $ok ) {
 			self::remember_link( $kind, $url );
 			self::back( 'invite_mailerr' );
@@ -184,11 +212,15 @@ class FFBooking_Invites_Admin {
 
 		switch ( $status ) {
 			case 'sent':
-				$text = __( 'Waiting for your customer. Not opened yet.', 'fines-finest-booking' );
+				$text = ! empty( $rec['mailed'] )
+					/* translators: %s: date and time */
+					? sprintf( __( 'Sent on %s. Not opened yet.', 'fines-finest-booking' ), FFBooking_Mailer::format_timestamp( (int) $rec['mailed'] ) )
+					/* translators: %s: date and time */
+					: sprintf( __( 'Link created on %s. Not opened yet.', 'fines-finest-booking' ), FFBooking_Mailer::format_timestamp( (int) $rec['created'] ) );
 				break;
 			case 'opened':
 				/* translators: %s: date and time */
-				$text = sprintf( __( 'Waiting for your customer. Opened on %s.', 'fines-finest-booking' ), FFBooking_Mailer::format_timestamp( (int) $rec['opened'] ) );
+				$text = sprintf( __( 'Opened on %s. Not done yet.', 'fines-finest-booking' ), FFBooking_Mailer::format_timestamp( (int) $rec['opened'] ) );
 				break;
 			case 'done':
 				/* translators: %s: date and time */
@@ -207,10 +239,82 @@ class FFBooking_Invites_Admin {
 				$text = __( 'Done in the backend. The link no longer works.', 'fines-finest-booking' );
 				break;
 			default:
-				$text = __( 'No link sent yet.', 'fines-finest-booking' );
+				$text = FFBooking_Invites::task_done( $kind ) ? __( 'Already done. No link needed.', 'fines-finest-booking' ) : __( 'No link sent yet.', 'fines-finest-booking' );
 		}
 
 		return $text;
+	}
+
+	/**
+	 * Gewaehlter Weg in Worten, fuer den Einrichtungsstand.
+	 *
+	 * @param string $kind Art.
+	 * @return string
+	 */
+	public static function way_text( $kind ) {
+		$data = FFBooking_Invites::data();
+		if ( 'link' !== $data['mode'][ $kind ] ) {
+			return __( 'I do it myself', 'fines-finest-booking' );
+		}
+
+		/* translators: %s: status of the link, for example "Sent on 4 December 2026, 10:00. Not opened yet." */
+		return sprintf( __( 'By link: %s', 'fines-finest-booking' ), self::status_text( $kind ) );
+	}
+
+	/**
+	 * Bei "Mach ich selbst": Sprungziel und Beschriftung fuer den passenden Reiter.
+	 * Ganztaegige Eintraege haben erst mit verbundenem Google einen Reiter.
+	 *
+	 * @param string $kind Art.
+	 * @return array|null href und text, oder null ohne Ziel.
+	 */
+	public static function self_target( $kind ) {
+		if ( 'google' === $kind ) {
+			return array(
+				'href' => '#ffb-google',
+				'text' => __( 'Go to the Google Calendar tab', 'fines-finest-booking' ),
+			);
+		}
+		if ( 'brevo' === $kind ) {
+			return array(
+				'href' => '#ffb-tab-brevo',
+				'text' => __( 'Go to the Brevo tab', 'fines-finest-booking' ),
+			);
+		}
+		if ( 'allday' === $kind && FFBooking_Google::is_connected() ) {
+			return array(
+				'href' => '#ffb-tab-allday',
+				'text' => __( 'Go to the All-day entries tab', 'fines-finest-booking' ),
+			);
+		}
+
+		return null;
+	}
+
+	/**
+	 * Zeile "Einrichtung per Link" im Einrichtungsstand: Weg und Stand je Aufgabe.
+	 */
+	public static function render_status_overview() {
+		?>
+		<div class="ffb-status__invite">
+			<p><strong><?php esc_html_e( 'Setup by link', 'fines-finest-booking' ); ?></strong>
+			<a class="button button-small" href="#ffb-tab-invite"><?php esc_html_e( 'Go to setup by link', 'fines-finest-booking' ); ?></a></p>
+			<ul>
+				<?php
+				$data = FFBooking_Invites::data();
+				foreach ( FFBooking_Invites::kinds() as $kind ) :
+					$ziel = 'self' === $data['mode'][ $kind ] ? self::self_target( $kind ) : null;
+					?>
+					<li><?php echo esc_html( self::task( $kind ) . ': ' . self::way_text( $kind ) ); ?>
+					<?php if ( $ziel ) : ?>
+						<a href="<?php echo esc_attr( $ziel['href'] ); ?>"><?php echo esc_html( $ziel['text'] ); ?></a>
+					<?php endif; ?>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+			<p class="description"><?php esc_html_e( 'Whether you do a task yourself or send it by link is decided in the Setup by link tab under "Who does what?".', 'fines-finest-booking' ); ?></p>
+		</div>
+		<?php
 	}
 
 	/**
@@ -277,26 +381,16 @@ class FFBooking_Invites_Admin {
 	 * Der Reiter.
 	 */
 	public static function render_panel() {
-		$data    = FFBooking_Invites::data();
-		$https   = FFBooking_Invites::https_ok();
-		$frisch  = get_transient( 'ffbooking_invite_link_' . get_current_user_id() );
-		$tabs    = array(
-			'google' => '#ffb-tab-google',
-			'brevo'  => '#ffb-tab-brevo',
-			'allday' => '#ffb-tab-allday',
-		);
-		$aufgabe = array(
-			'google' => __( 'Connect Google Calendar', 'fines-finest-booking' ),
-			'brevo'  => __( 'Enter Brevo key', 'fines-finest-booking' ),
-			'allday' => __( 'Decide on all-day entries', 'fines-finest-booking' ),
-		);
+		$data   = FFBooking_Invites::data();
+		$https  = FFBooking_Invites::https_ok();
+		$frisch = get_transient( 'ffbooking_invite_link_' . get_current_user_id() );
 		if ( is_array( $frisch ) ) {
 			delete_transient( 'ffbooking_invite_link_' . get_current_user_id() );
 		}
 		?>
 		<div class="ffb-panel ffb-invite" data-ffb-panel="invite">
 			<h2 id="ffb-invite"><?php esc_html_e( 'Setup by link', 'fines-finest-booking' ); ?></h2>
-			<p style="max-width:52em;"><?php esc_html_e( 'Send your customer a link. They connect their Google Calendar and enter their Brevo key themselves. You do not get to see any credentials, only the status.', 'fines-finest-booking' ); ?></p>
+			<p style="max-width:52em;"><?php esc_html_e( 'Send a link instead of asking for credentials. Whoever gets the link connects the Google Calendar or enters the Brevo key on the page behind it. You do not get to see any credentials, only the status.', 'fines-finest-booking' ); ?></p>
 			<p class="description" style="max-width:52em;"><?php esc_html_e( 'Anyone with admin access to this website can technically still read stored keys. The link prevents them from being sent by email or chat.', 'fines-finest-booking' ); ?></p>
 
 			<?php if ( ! $https ) : ?>
@@ -309,14 +403,14 @@ class FFBooking_Invites_Admin {
 					<p><?php esc_html_e( 'Copy the link now. It is shown here only this once.', 'fines-finest-booking' ); ?></p>
 					<p class="ffb-copyrow"><code id="ffb-invite-link"><?php echo esc_html( $frisch['url'] ); ?></code>
 					<button type="button" class="button button-small ffb-copy" data-ffb-copy="#ffb-invite-link"><?php esc_html_e( 'Copy', 'fines-finest-booking' ); ?></button></p>
-					<p class="description"><?php esc_html_e( 'Send it only to your customer, for example by email. Anyone with the link can do this task until it expires.', 'fines-finest-booking' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Send it only to the person who should do the task, for example by email. Anyone with the link can do this task until it expires.', 'fines-finest-booking' ); ?></p>
 				</div>
 			<?php endif; ?>
 
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-settings' ) ); ?>">
 				<?php wp_nonce_field( 'ffbooking_invite_save' ); ?>
 				<input type="hidden" name="ffbooking_action" value="invite_save">
-				<h3><?php esc_html_e( 'Your customer', 'fines-finest-booking' ); ?></h3>
+				<h3><?php esc_html_e( 'Who gets the links?', 'fines-finest-booking' ); ?></h3>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><label for="ffb-invite-name"><?php esc_html_e( 'Name', 'fines-finest-booking' ); ?></label></th>
@@ -326,23 +420,17 @@ class FFBooking_Invites_Admin {
 						<th scope="row"><label for="ffb-invite-email"><?php esc_html_e( 'Email', 'fines-finest-booking' ); ?></label></th>
 						<td><input id="ffb-invite-email" name="ffb_invite_email" type="email" class="regular-text" value="<?php echo esc_attr( $data['client']['email'] ); ?>"></td>
 					</tr>
-					<tr>
-						<th scope="row"><label for="ffb-invite-message"><?php esc_html_e( 'Personal message', 'fines-finest-booking' ); ?></label></th>
-						<td><textarea id="ffb-invite-message" name="ffb_invite_message" rows="4" class="large-text" maxlength="1000"><?php echo esc_textarea( $data['client']['message'] ); ?></textarea>
-						<p class="description"><?php esc_html_e( 'Optional, at most 1,000 characters, text only. It appears at the top of the email and of the setup page, for example "As discussed on the phone …". The plugin always adds its own explanation of what to do.', 'fines-finest-booking' ); ?></p></td>
-					</tr>
-				</table>
+</table>
 
 				<h3><?php esc_html_e( 'Who does what?', 'fines-finest-booking' ); ?></h3>
 				<table class="form-table" role="presentation">
 					<?php foreach ( FFBooking_Invites::kinds() as $kind ) : ?>
 						<tr>
-							<th scope="row"><?php echo esc_html( $aufgabe[ $kind ] ); ?></th>
+							<th scope="row" id="ffb-invite-task-<?php echo esc_attr( $kind ); ?>"><?php echo esc_html( self::task( $kind ) ); ?></th>
 							<td>
-								<fieldset>
-									<legend class="screen-reader-text"><?php echo esc_html( $aufgabe[ $kind ] ); ?></legend>
+								<fieldset aria-labelledby="ffb-invite-task-<?php echo esc_attr( $kind ); ?>">
 									<label style="margin-right:1.5em;"><input type="radio" name="ffb_invite_mode[<?php echo esc_attr( $kind ); ?>]" value="self" <?php checked( $data['mode'][ $kind ], 'self' ); ?>> <?php esc_html_e( 'I do it myself', 'fines-finest-booking' ); ?></label>
-									<label><input type="radio" name="ffb_invite_mode[<?php echo esc_attr( $kind ); ?>]" value="link" <?php checked( $data['mode'][ $kind ], 'link' ); ?>> <?php esc_html_e( 'My customer does it', 'fines-finest-booking' ); ?></label>
+									<label><input type="radio" name="ffb_invite_mode[<?php echo esc_attr( $kind ); ?>]" value="link" <?php checked( $data['mode'][ $kind ], 'link' ); ?>> <?php esc_html_e( 'Send by link', 'fines-finest-booking' ); ?></label>
 								</fieldset>
 							</td>
 						</tr>
@@ -356,15 +444,15 @@ class FFBooking_Invites_Admin {
 				<div class="ffb-invite-box">
 					<h3><?php echo esc_html( self::label( $kind ) ); ?></h3>
 					<?php if ( 'self' === $data['mode'][ $kind ] ) : ?>
+						<?php $ziel = self::self_target( $kind ); ?>
 						<p><?php esc_html_e( 'You do this yourself.', 'fines-finest-booking' ); ?>
-						<?php if ( 'allday' !== $kind || FFBooking_Google::is_connected() ) : ?>
-							<a href="<?php echo esc_url( $tabs[ $kind ] ); ?>" class="ffb-invite-tablink"><?php esc_html_e( 'Go to the tab', 'fines-finest-booking' ); ?></a>
+						<?php if ( $ziel ) : ?>
+							<a href="<?php echo esc_attr( $ziel['href'] ); ?>" class="ffb-invite-tablink"><?php echo esc_html( $ziel['text'] ); ?></a>
 						<?php endif; ?>
 						</p>
-						<?php continue; ?>
+					<?php else : ?>
+						<?php self::render_box( $kind, $data, $https ); ?>
 					<?php endif; ?>
-
-					<?php self::render_box( $kind, $data, $https ); ?>
 				</div>
 			<?php endforeach; ?>
 		</div>
@@ -385,7 +473,7 @@ class FFBooking_Invites_Admin {
 		if ( 'allday' === $kind && ! FFBooking_Google::is_connected() ) {
 			$sperre = __( 'Available once Google is connected. The page at the end of link 1 also offers this step straight away.', 'fines-finest-booking' );
 		} elseif ( $erledigt ) {
-			$sperre = 'google' === $kind ? __( 'Google is already connected. No link needed.', 'fines-finest-booking' ) : __( 'A Brevo key is already saved. To let your customer enter a new one, delete it in the Brevo tab first.', 'fines-finest-booking' );
+			$sperre = 'google' === $kind ? __( 'Google is already connected. No link needed.', 'fines-finest-booking' ) : __( 'A Brevo key is already saved. For a new key by link, delete the saved one in the Brevo tab first.', 'fines-finest-booking' );
 		}
 		?>
 		<p><strong><?php echo esc_html( self::status_text( $kind ) ); ?></strong></p>
@@ -397,6 +485,10 @@ class FFBooking_Invites_Admin {
 			<?php self::render_google_hint(); ?>
 		<?php endif; ?>
 
+		<h4><?php esc_html_e( 'Instructions', 'fines-finest-booking' ); ?></h4>
+		<p class="description" style="max-width:52em;"><?php esc_html_e( 'The link opens a page with step-by-step instructions. The email and the page always contain these instructions. You can add something of your own.', 'fines-finest-booking' ); ?></p>
+		<p><a class="button" href="<?php echo esc_url( FFBooking_Setup_Page::preview_url( $kind ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View the instructions behind the link', 'fines-finest-booking' ); ?></a></p>
+
 		<?php if ( '' !== $sperre ) : ?>
 			<p class="description"><?php echo esc_html( $sperre ); ?></p>
 		<?php elseif ( $https ) : ?>
@@ -404,15 +496,21 @@ class FFBooking_Invites_Admin {
 				<?php wp_nonce_field( 'ffbooking_invite_create' ); ?>
 				<input type="hidden" name="ffbooking_action" value="invite_create">
 				<input type="hidden" name="ffb_invite_kind" value="<?php echo esc_attr( $kind ); ?>">
-				<?php self::days_select( $kind ); ?>
-				<button type="submit" class="button button-primary" name="ffb_invite_send" value="mail" <?php disabled( ! is_email( $data['client']['email'] ) ); ?>><?php esc_html_e( 'Send link', 'fines-finest-booking' ); ?></button>
-				<button type="submit" class="button" name="ffb_invite_send" value="copy"><?php esc_html_e( 'Copy link', 'fines-finest-booking' ); ?></button>
+				<p><label for="ffb-invite-note-<?php echo esc_attr( $kind ); ?>"><strong><?php esc_html_e( 'Addition to the instructions', 'fines-finest-booking' ); ?></strong></label></p>
+				<textarea id="ffb-invite-note-<?php echo esc_attr( $kind ); ?>" name="ffb_invite_note" rows="3" class="large-text" maxlength="1000"><?php echo esc_textarea( $data['notes'][ $kind ] ); ?></textarea>
+				<p class="description"><?php esc_html_e( 'Optional, at most 1,000 characters, text only. It appears above the instructions in the email and on the page, for example "As discussed on the phone …".', 'fines-finest-booking' ); ?></p>
+				<p class="ffb-invite-actions">
+					<?php self::days_select( $kind ); ?>
+					<button type="submit" class="button button-primary" name="ffb_invite_send" value="mail" <?php disabled( ! is_email( $data['client']['email'] ) ); ?>><?php esc_html_e( 'Send link', 'fines-finest-booking' ); ?></button>
+					<button type="submit" class="button" name="ffb_invite_send" value="copy"><?php esc_html_e( 'Copy link', 'fines-finest-booking' ); ?></button>
+					<button type="submit" class="button" name="ffb_invite_send" value="save"><?php esc_html_e( 'Save addition only', 'fines-finest-booking' ); ?></button>
+				</p>
 				<?php if ( FFBooking_Invites::usable( $status ) ) : ?>
-					<span class="description"><?php esc_html_e( 'A new link makes the current one stop working.', 'fines-finest-booking' ); ?></span>
+					<p class="description"><?php esc_html_e( 'A new link makes the current one stop working.', 'fines-finest-booking' ); ?></p>
 				<?php endif; ?>
 			</form>
 			<?php if ( ! is_email( $data['client']['email'] ) ) : ?>
-				<p class="description"><?php esc_html_e( 'To send the link by email, enter the email address of your customer above and save.', 'fines-finest-booking' ); ?></p>
+				<p class="description"><?php esc_html_e( 'To send the link by email, enter the email address for the links at the top and save.', 'fines-finest-booking' ); ?></p>
 			<?php endif; ?>
 		<?php endif; ?>
 
@@ -421,7 +519,9 @@ class FFBooking_Invites_Admin {
 		<?php endif; ?>
 
 		<?php
-		$vorschau = FFBooking_Mailer::invite_mail( $kind, $data['client'], FFBooking_Invites::setup_url( str_repeat( '0', 64 ) ), time() + FFBooking_Invites::default_days( $kind ) * DAY_IN_SECONDS );
+		$client         = $data['client'];
+		$client['note'] = $data['notes'][ $kind ];
+		$vorschau       = FFBooking_Mailer::invite_mail( $kind, $client, FFBooking_Invites::setup_url( str_repeat( '0', 64 ) ), time() + FFBooking_Invites::default_days( $kind ) * DAY_IN_SECONDS );
 		?>
 		<details class="ffb-invite-preview">
 			<summary><?php esc_html_e( 'Preview of the email', 'fines-finest-booking' ); ?></summary>
@@ -432,7 +532,7 @@ class FFBooking_Invites_Admin {
 			?>
 			</p>
 			<iframe title="<?php esc_attr_e( 'Preview of the email', 'fines-finest-booking' ); ?>" sandbox="" srcdoc="<?php echo esc_attr( $vorschau['html'] ); ?>" style="width:100%;max-width:640px;height:620px;border:1px solid #c3c4c7;background:#fff;"></iframe>
-			<p class="description"><?php esc_html_e( 'The email comes from your website. Replies go to your own email address.', 'fines-finest-booking' ); ?></p>
+			<p class="description"><?php esc_html_e( 'The email comes from your website. Replies go to your own email address. The preview shows the last saved addition.', 'fines-finest-booking' ); ?></p>
 		</details>
 		<?php
 	}
@@ -444,9 +544,9 @@ class FFBooking_Invites_Admin {
 		$stand = FFBooking_Google_Check::setup_redirect_state();
 		if ( 'missing' === $stand ) :
 			?>
-			<div class="notice notice-warning inline"><p><?php esc_html_e( 'Add this second redirect URI to your Google client first. Otherwise your customer cannot connect.', 'fines-finest-booking' ); ?></p></div>
+			<div class="notice notice-warning inline"><p><?php esc_html_e( 'This second redirect URI must be in the Google client. Without it, connecting fails.', 'fines-finest-booking' ); ?></p></div>
 		<?php else : ?>
-			<p class="description" style="max-width:52em;"><?php esc_html_e( 'Your customer creates the Google client in their own Google account. The setup page shows them this redirect URI with a copy button. It must be entered in their Google client exactly as shown:', 'fines-finest-booking' ); ?></p>
+			<p class="description" style="max-width:52em;"><?php esc_html_e( 'The Google client is created in the Google account that owns the calendar. The setup page shows this redirect URI with a copy button. It must be entered in that Google client exactly as shown:', 'fines-finest-booking' ); ?></p>
 		<?php endif; ?>
 		<p class="ffb-copyrow"><code id="ffb-invite-redirect"><?php echo esc_html( FFBooking_Invites::google_redirect_uri() ); ?></code>
 		<button type="button" class="button button-small ffb-copy" data-ffb-copy="#ffb-invite-redirect"><?php esc_html_e( 'Copy', 'fines-finest-booking' ); ?></button></p>

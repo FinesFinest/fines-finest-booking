@@ -104,7 +104,8 @@ The plugin re-encrypts the stored values on the next page load. Keep the key: if
 == Changelog ==
 
 = 1.9.0 =
-* New: Setup by link. A web designer can send the customer up to three links instead of asking for credentials: link 1 connects Google Calendar, link 2 enters the Brevo API key, link 3 lets the customer decide which all-day entries prevent bookings. For each task you choose "I do it myself" or "My customer does it". Mixing is fine.
+* New: Setup by link. A web designer can send the customer up to three links instead of asking for credentials: link 1 connects Google Calendar, link 2 enters the Brevo API key, link 3 lets the customer decide which all-day entries prevent bookings. For each task you choose "I do it myself" or "Send by link". Mixing is fine. The setup status at the top of the settings shows the chosen way and the state of each link.
+* Each link has its own "Addition to the instructions" for a personal note. The built-in instructions are always included. "View the instructions behind the link" shows the setup page as a preview with fields switched off.
 * The customer opens the link without a WordPress account. The page guides through the steps, checks every entry with Google or Brevo straight away and shows every error in plain words. The Google project stays in the customer's own Google account.
 * Links are valid for 24 hours, 3 days or 7 days, link 3 also 14 days. Only a hash of the link is stored. A link works for one task, ends when the task is done, can be revoked at any time and stops working when you do the task yourself in the backend.
 * Protection: after ten wrong links from the same IP address the page pauses for an hour. After five rejected Brevo keys the link is locked and you get an email.

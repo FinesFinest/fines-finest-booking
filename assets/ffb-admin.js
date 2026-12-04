@@ -209,6 +209,10 @@
 			var key = fromHash();
 			if ( key ) {
 				show( key );
+				// Vom Einrichtungsstand oben zum Reiter springen, damit man sieht, dass sich etwas tut.
+				if ( 0 === window.location.hash.indexOf( '#ffb-tab-' ) ) {
+					nav.scrollIntoView();
+				}
 			}
 		} );
 

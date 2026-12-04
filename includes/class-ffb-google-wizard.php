@@ -203,7 +203,7 @@ class FFBooking_Google_Wizard {
 		} else {
 			self::copy_row( 'ffb-copy-redirect', __( 'Redirect URI', 'fines-finest-booking' ), FFBooking_Google::redirect_uri() );
 			?>
-			<p class="description"><?php esc_html_e( 'Your customer connects Google themselves via "Setup by link"? Then add this second address as well, in the same client. Google allows several redirect URIs per client.', 'fines-finest-booking' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Should Google be connected via "Setup by link"? Then add this second address as well, in the same client. Google allows several redirect URIs per client.', 'fines-finest-booking' ); ?></p>
 			<?php
 			self::copy_row( 'ffb-copy-redirect-setup', __( 'Second redirect URI (setup by link)', 'fines-finest-booking' ), FFBooking_Invites::google_redirect_uri() );
 		}

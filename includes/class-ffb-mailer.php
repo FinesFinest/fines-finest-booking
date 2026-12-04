@@ -829,11 +829,11 @@ class FFBooking_Mailer {
 	/**
 	 * Einladungsmail an die Kundin: Betreff und HTML. Dient auch der Vorschau im Backend.
 	 *
-	 * Die persoenliche Nachricht der Webdesignerin steht als reiner Text darin, sie kann keine
+	 * Die Ergaenzung zur Anleitung steht als reiner Text darin, sie kann keine
 	 * Links oder HTML einschmuggeln.
 	 *
 	 * @param string $kind    google, brevo oder allday.
-	 * @param array  $client  name, email, message.
+	 * @param array  $client  name, email, note (Ergaenzung zur Anleitung).
 	 * @param string $url     Link.
 	 * @param int    $expires Ablaufzeit.
 	 * @return array subject und html.
@@ -867,8 +867,8 @@ class FFBooking_Mailer {
 
 		/* translators: %s: first name of the customer */
 		$content = '<p>' . esc_html( '' !== $name ? sprintf( __( 'Hello %s,', 'fines-finest-booking' ), self::first_name( $name ) ) : __( 'Hello,', 'fines-finest-booking' ) ) . '</p>';
-		if ( ! empty( $client['message'] ) ) {
-			$content .= '<p style="padding:12px 16px;border-left:3px solid ' . esc_attr( ffbooking_get_color( 'color_accent' ) ) . ';">' . nl2br( esc_html( (string) $client['message'] ) ) . '</p>';
+		if ( ! empty( $client['note'] ) ) {
+			$content .= '<p style="padding:12px 16px;border-left:3px solid ' . esc_attr( ffbooking_get_color( 'color_accent' ) ) . ';">' . nl2br( esc_html( (string) $client['note'] ) ) . '</p>';
 		}
 		foreach ( $teile as $teil ) {
 			$content .= '<p>' . esc_html( $teil ) . '</p>';
@@ -889,7 +889,7 @@ class FFBooking_Mailer {
 	 * Schickt einen Einladungslink an die Kundin. Absender ist die Website, Antwort geht an die Webdesignerin.
 	 *
 	 * @param string $kind     Art.
-	 * @param array  $client   name, email, message.
+	 * @param array  $client   name, email, note.
 	 * @param string $url      Link.
 	 * @param int    $expires  Ablaufzeit.
 	 * @param array  $designer name und email der Webdesignerin.
@@ -923,7 +923,7 @@ class FFBooking_Mailer {
 			return false;
 		}
 		$site  = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-		$who   = isset( $args['who'] ) && '' !== $args['who'] ? (string) $args['who'] : __( 'Your customer', 'fines-finest-booking' );
+		$who   = isset( $args['who'] ) && '' !== $args['who'] ? (string) $args['who'] : __( 'The person with the link', 'fines-finest-booking' );
 		$link  = admin_url( 'admin.php?page=ffbooking-settings#ffb-tab-invite' );
 		$knopf = __( 'Open setup by link', 'fines-finest-booking' );
 		$teile = array();
@@ -960,7 +960,7 @@ class FFBooking_Mailer {
 			$title   = __( 'Google link sent', 'fines-finest-booking' );
 			/* translators: 1: name or email of the customer, 2: date and time until the link is valid */
 			$teile[] = sprintf( __( 'The link for Google went to %1$s and is valid until %2$s.', 'fines-finest-booking' ), $who, isset( $args['until'] ) ? $args['until'] : '' );
-			$teile[] = __( 'Important: Your customer creates the Google client in their own Google account. This redirect URI must be entered in that client exactly as shown. The setup page shows it to them with a copy button:', 'fines-finest-booking' );
+			$teile[] = __( 'Important: The Google client is created in the Google account that owns the calendar. This redirect URI must be entered in that client exactly as shown. The setup page shows it with a copy button:', 'fines-finest-booking' );
 			$teile[] = FFBooking_Invites::google_redirect_uri();
 		}
 
