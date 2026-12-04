@@ -156,6 +156,10 @@ class FFBooking_Admin {
 				'stepPreview'    => __( 'Example for 9:00 to 12:00: %1$d start times, %2$s', 'fines-finest-booking' ),
 				'stepNone'       => __( 'Example for 9:00 to 12:00: the appointment is longer than three hours, so this window has no start time.', 'fines-finest-booking' ),
 				'stepGap'        => __( 'Start times are further apart than the appointment lasts. Free gaps stay between the appointments.', 'fines-finest-booking' ),
+				/* translators: 1: number of entries, 2: entry titles, comma separated */
+				'alldayKeepOne'  => _n( '%1$d entry you changed individually stays as it is: %2$s', '%1$d entries you changed individually stay as they are: %2$s', 1, 'fines-finest-booking' ),
+				/* translators: 1: number of entries, 2: entry titles, comma separated */
+				'alldayKeepMore' => _n( '%1$d entry you changed individually stays as it is: %2$s', '%1$d entries you changed individually stay as they are: %2$s', 2, 'fines-finest-booking' ),
 			)
 		);
 	}
@@ -544,6 +548,7 @@ class FFBooking_Admin {
 		$einmal = ! empty( $_POST['ffb_allday_single'] );
 		$posted = isset( $_POST['ffb_allday'] ) && is_array( $_POST['ffb_allday'] ) ? wp_unslash( $_POST['ffb_allday'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Werte prueft merge_choices() gegen block und free, Schluessel gegen die geladene Liste.
 		$shown  = isset( $_POST['ffb_allday_shown'] ) && is_array( $_POST['ffb_allday_shown'] ) ? wp_unslash( $_POST['ffb_allday_shown'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Nur Vergleich mit $posted.
+		$reset   = isset( $_POST['ffb_allday_reset'] ) && is_array( $_POST['ffb_allday_reset'] ) ? array_keys( array_filter( wp_unslash( $_POST['ffb_allday_reset'] ) ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Nur die Schluessel recurring und single zaehlen, reset_choices() prueft sie.
 		$zurueck = array();
 		foreach ( array( 'ffb_s', 'ffb_f', 'ffb_n', 'ffb_p' ) as $feld ) {
 			if ( isset( $_POST[ $feld ] ) && '' !== $_POST[ $feld ] ) {
@@ -560,14 +565,15 @@ class FFBooking_Admin {
 		update_option( 'ffbooking_settings', $settings, false );
 
 		$geaendert = FFBooking_Allday::changed_rows( $posted, $shown );
-		if ( $geaendert ) {
+		if ( $geaendert || $reset ) {
 			$rules    = FFBooking_Allday::rules();
 			$liste    = FFBooking_Allday::load_entries();
+			$choices  = FFBooking_Allday::reset_choices( FFBooking_Allday::choices(), $liste['entries'], $reset );
 			$defaults = array();
 			foreach ( $liste['entries'] as $entry ) {
 				$defaults[ $entry['key'] ] = FFBooking_Allday::entry_default( $entry, $rules );
 			}
-			update_option( FFBooking_Allday::CHOICES_OPTION, FFBooking_Allday::merge_choices( FFBooking_Allday::choices(), $geaendert, $defaults ), false );
+			update_option( FFBooking_Allday::CHOICES_OPTION, FFBooking_Allday::merge_choices( $choices, $geaendert, $defaults ), false );
 		}
 
 		// Belegte Zeiten neu holen.
@@ -1903,10 +1909,31 @@ class FFBooking_Admin {
 
 				<h3><?php esc_html_e( 'Default setting', 'fines-finest-booking' ); ?></h3>
 				<p class="description"><?php esc_html_e( 'Applies to all all-day entries that you do not change individually below.', 'fines-finest-booking' ); ?></p>
-				<p><label><input type="checkbox" name="ffb_allday_recurring" value="1" <?php checked( $rules['recurring'] ); ?>> <strong><?php esc_html_e( 'Recurring all-day entries prevent bookings', 'fines-finest-booking' ); ?></strong></label><br>
-				<span class="description"><?php esc_html_e( 'For example birthdays that repeat every year in Google. Untick this and bookings are possible on these days.', 'fines-finest-booking' ); ?></span></p>
-				<p><label><input type="checkbox" name="ffb_allday_single" value="1" <?php checked( $rules['single'] ); ?>> <strong><?php esc_html_e( 'One-time all-day entries prevent bookings', 'fines-finest-booking' ); ?></strong></label><br>
-				<span class="description"><?php esc_html_e( 'For example a holiday or a day off, also over several days. Untick this and bookings are possible on these days.', 'fines-finest-booking' ); ?></span></p>
+				<?php
+				$ffbooking_ausnahmen = FFBooking_Allday::exceptions_by_type( $liste['entries'], $choices );
+				$ffbooking_regeln    = array(
+					'recurring' => array(
+						'name'  => 'ffb_allday_recurring',
+						'label' => __( 'Recurring all-day entries prevent bookings', 'fines-finest-booking' ),
+						'help'  => __( 'For example birthdays that repeat every year in Google. Untick this and bookings are possible on these days.', 'fines-finest-booking' ),
+					),
+					'single'    => array(
+						'name'  => 'ffb_allday_single',
+						'label' => __( 'One-time all-day entries prevent bookings', 'fines-finest-booking' ),
+						'help'  => __( 'For example a holiday or a day off, also over several days. Untick this and bookings are possible on these days.', 'fines-finest-booking' ),
+					),
+				);
+				?>
+				<div class="ffb-allday-rules">
+				<?php foreach ( $ffbooking_regeln as $ffbooking_art => $ffbooking_r ) : ?>
+					<p><label><input type="checkbox" class="ffb-allday-rule" data-ffb-type="<?php echo esc_attr( $ffbooking_art ); ?>" name="<?php echo esc_attr( $ffbooking_r['name'] ); ?>" value="1" <?php checked( $rules[ $ffbooking_art ] ); ?>> <strong><?php echo esc_html( $ffbooking_r['label'] ); ?></strong></label><br>
+					<span class="description"><?php echo esc_html( $ffbooking_r['help'] ); ?></span></p>
+					<div class="notice notice-info inline ffb-allday-exceptions" data-ffb-type="<?php echo esc_attr( $ffbooking_art ); ?>" data-ffb-list="<?php echo esc_attr( wp_json_encode( $ffbooking_ausnahmen[ $ffbooking_art ] ) ); ?>" hidden>
+						<p class="ffb-allday-exceptions-text"></p>
+						<p><label><input type="checkbox" class="ffb-allday-reset" name="ffb_allday_reset[<?php echo esc_attr( $ffbooking_art ); ?>]" value="1"> <?php esc_html_e( 'Also set individually changed entries to the default setting', 'fines-finest-booking' ); ?></label></p>
+					</div>
+				<?php endforeach; ?>
+				</div>
 
 				<h3><?php esc_html_e( 'Individual all-day entries', 'fines-finest-booking' ); ?></h3>
 				<p class="description" style="max-width:52em;"><?php esc_html_e( 'Here are all all-day entries from today onwards. Next to each one you see whether it prevents bookings. If that does not fit, change it. For birthdays and other recurring entries your choice applies to every year.', 'fines-finest-booking' ); ?></p>
@@ -1950,7 +1977,7 @@ class FFBooking_Admin {
 								$ffbooking_info[] = sprintf( _n( '%d day', '%d days', $ffbooking_e['days'], 'fines-finest-booking' ), $ffbooking_e['days'] );
 							}
 							?>
-							<tr>
+							<tr class="ffb-allday-row" data-ffb-type="<?php echo ! empty( $ffbooking_e['recurring'] ) ? 'recurring' : 'single'; ?>" data-ffb-key="<?php echo esc_attr( $ffbooking_e['key'] ); ?>" data-ffb-title="<?php echo esc_attr( $ffbooking_e['title'] ); ?>">
 								<td><?php echo esc_html( $ffbooking_ts ? wp_date( get_option( 'date_format' ), $ffbooking_ts ) : $ffbooking_e['next'] ); ?>
 									<?php if ( $ffbooking_info ) : ?><br><span class="description"><?php echo esc_html( implode( ', ', $ffbooking_info ) ); ?></span><?php endif; ?>
 								</td>
@@ -1965,9 +1992,7 @@ class FFBooking_Admin {
 											<input type="hidden" name="ffb_allday_shown[<?php echo esc_attr( $ffbooking_e['key'] ); ?>]" value="<?php echo $ffbooking_sperrt ? 'block' : 'free'; ?>">
 											<label style="margin-right:1em;"><input type="radio" name="ffb_allday[<?php echo esc_attr( $ffbooking_e['key'] ); ?>]" value="block" <?php checked( $ffbooking_sperrt ); ?>> <?php echo esc_html_x( 'yes', 'prevent bookings', 'fines-finest-booking' ); ?></label>
 											<label><input type="radio" name="ffb_allday[<?php echo esc_attr( $ffbooking_e['key'] ); ?>]" value="free" <?php checked( ! $ffbooking_sperrt ); ?>> <?php echo esc_html_x( 'no', 'prevent bookings', 'fines-finest-booking' ); ?></label>
-											<?php if ( $ffbooking_sperrt !== $ffbooking_regel ) : ?>
-												<br><span class="description"><?php esc_html_e( 'Changed by you, different from the default setting.', 'fines-finest-booking' ); ?></span>
-											<?php endif; ?>
+											<span class="description ffb-allday-marker" <?php echo $ffbooking_sperrt !== $ffbooking_regel ? '' : 'hidden'; ?>><br><?php esc_html_e( 'Changed by you, different from the default setting.', 'fines-finest-booking' ); ?></span>
 										</fieldset>
 									<?php endif; ?>
 								</td>

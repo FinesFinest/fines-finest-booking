@@ -94,6 +94,8 @@ Google markiert ganztägige Einträge als belegt. Ein Geburtstag verhindert dann
 
 Ab Werk sind beide Haken gesetzt. Dann bleibt alles wie vor Version 1.8.0.
 
+Setzt oder entfernst du einen Haken, springen die passenden Einträge in der Liste sofort mit um. Einträge, die du einzeln umgestellt hast, bleiben so, zum Beispiel der Geburtstag deiner Oma, den du auf „nein“ gestellt hast. Unter dem Haken steht dann, welche das sind. Setzt du dort den Haken „Auch einzeln umgestellte Einträge auf die Grundeinstellung setzen“, folgen auch sie der Grundeinstellung. Neue Einträge aus Google folgen immer der Grundeinstellung.
+
 **Einzelne ganztägige Einträge.** Die Liste zeigt alle ganztägigen Einträge ab heute aus den geprüften Kalendern. In der Spalte **Buchung verhindern?** stellst du jeden Eintrag auf ja oder nein. Ein Geburtstag steht nur einmal da, deine Wahl gilt für alle Jahre. Suche nach Titel, Filter „alle“, „nur ja“, „nur nein“ und 10, 20 oder 50 Einträge pro Seite.
 
 Gespeichert wird nur, was du einzeln umgestellt hast, und nur die Kennung des Eintrags, kein Titel. Was in Google als „verfügbar“ markiert ist, verhindert nie Buchungen.

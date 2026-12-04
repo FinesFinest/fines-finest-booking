@@ -313,4 +313,42 @@ class AlldayTest extends TestCase {
 		$c        = FFBooking_Allday::merge_choices( array(), FFBooking_Allday::changed_rows( $posted, $shown ), $defaults );
 		$this->assertSame( array(), $c );
 	}
+
+	/**
+	 * Haken setzen, die Zeilen springen im Browser mit um: Sie kommen als geaendert zurueck,
+	 * entsprechen aber der neuen Grundeinstellung und werden darum nicht gespeichert.
+	 * Oma bleibt als Ausnahme stehen.
+	 */
+	public function test_haken_setzen_zeilen_folgen_ausnahme_bleibt() {
+		$choices  = array( 'privat|oma' => 'free' );
+		$shown    = array( 'privat|oma' => 'free', 'privat|tom' => 'free' );
+		$posted   = array( 'privat|oma' => 'free', 'privat|tom' => 'block' );
+		$defaults = array( 'privat|oma' => true, 'privat|tom' => true );
+		$c        = FFBooking_Allday::merge_choices( $choices, FFBooking_Allday::changed_rows( $posted, $shown ), $defaults );
+		$this->assertSame( array( 'privat|oma' => 'free' ), $c );
+	}
+
+	public function test_ausnahmen_zuruecksetzen_nur_fuer_die_art() {
+		$entries = array(
+			array( 'key' => 'privat|oma', 'title' => 'Geburtstag Oma', 'recurring' => true, 'transparent' => false ),
+			array( 'key' => 'privat|urlaub1', 'title' => 'Urlaub', 'recurring' => false, 'transparent' => false ),
+		);
+		$choices = array( 'privat|oma' => 'free', 'privat|urlaub1' => 'free', 'alt|weg' => 'free' );
+		$this->assertSame( array( 'privat|urlaub1' => 'free', 'alt|weg' => 'free' ), FFBooking_Allday::reset_choices( $choices, $entries, array( 'recurring' ) ) );
+		$this->assertSame( array( 'alt|weg' => 'free' ), FFBooking_Allday::reset_choices( $choices, $entries, array( 'recurring', 'single' ) ) );
+		$this->assertSame( $choices, FFBooking_Allday::reset_choices( $choices, $entries, array( 'quatsch' ) ) );
+	}
+
+	public function test_ausnahmen_je_art() {
+		$entries = array(
+			array( 'key' => 'privat|oma', 'title' => 'Geburtstag Oma', 'recurring' => true, 'transparent' => false ),
+			array( 'key' => 'privat|tom', 'title' => 'Geburtstag Tom', 'recurring' => true, 'transparent' => false ),
+			array( 'key' => 'privat|frei', 'title' => 'Feiertag', 'recurring' => false, 'transparent' => true ),
+			array( 'key' => 'privat|urlaub1', 'title' => 'Urlaub', 'recurring' => false, 'transparent' => false ),
+		);
+		$choices = array( 'privat|oma' => 'free', 'privat|frei' => 'block', 'privat|urlaub1' => 'block' );
+		$a       = FFBooking_Allday::exceptions_by_type( $entries, $choices );
+		$this->assertSame( array( array( 'k' => 'privat|oma', 't' => 'Geburtstag Oma', 'c' => 'free' ) ), $a['recurring'] );
+		$this->assertSame( array( array( 'k' => 'privat|urlaub1', 't' => 'Urlaub', 'c' => 'block' ) ), $a['single'] );
+	}
 }

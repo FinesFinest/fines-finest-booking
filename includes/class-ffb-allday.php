@@ -457,6 +457,53 @@ class FFBooking_Allday {
 	}
 
 	/**
+	 * Einzelne Entscheidungen einer Art auf die Grundeinstellung zuruecksetzen.
+	 *
+	 * @param array $choices Bisherige Entscheidungen.
+	 * @param array $entries Eintraege aus load_entries().
+	 * @param array $types   recurring und/oder single.
+	 * @return array
+	 */
+	public static function reset_choices( $choices, $entries, $types ) {
+		$types = array_intersect( (array) $types, array( 'recurring', 'single' ) );
+		foreach ( (array) $entries as $entry ) {
+			$art = ! empty( $entry['recurring'] ) ? 'recurring' : 'single';
+			if ( in_array( $art, $types, true ) ) {
+				unset( $choices[ $entry['key'] ] );
+			}
+		}
+
+		return $choices;
+	}
+
+	/**
+	 * Einzelne Entscheidungen je Art, fuer den Hinweis unter der Grundeinstellung.
+	 *
+	 * @param array $entries Eintraege aus load_entries().
+	 * @param array $choices Entscheidungen.
+	 * @return array recurring und single, je Liste aus k (Schluessel), t (Titel), c (block oder free).
+	 */
+	public static function exceptions_by_type( $entries, $choices ) {
+		$out = array(
+			'recurring' => array(),
+			'single'    => array(),
+		);
+		foreach ( (array) $entries as $entry ) {
+			if ( ! empty( $entry['transparent'] ) || ! isset( $choices[ $entry['key'] ] ) ) {
+				continue;
+			}
+			$art           = ! empty( $entry['recurring'] ) ? 'recurring' : 'single';
+			$out[ $art ][] = array(
+				'k' => $entry['key'],
+				't' => $entry['title'],
+				'c' => 'block' === $choices[ $entry['key'] ] ? 'block' : 'free',
+			);
+		}
+
+		return $out;
+	}
+
+	/**
 	 * Alle ganztaegigen Eintraege ab heute aus den Kalendern, die das Plugin pruefen soll.
 	 *
 	 * @param bool $force Zwischenspeicher uebergehen.

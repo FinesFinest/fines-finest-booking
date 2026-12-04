@@ -608,3 +608,138 @@
 		ueberKalender.addEventListener( 'change', zeigeLogo );
 	}
 }() );
+
+// Ganztaegige Eintraege: Grundeinstellung schaltet die Zeilen sofort um, einzeln Umgestelltes bleibt.
+( function () {
+	'use strict';
+
+	var texte  = window.FFBOOKING_ADMIN || {};
+	var regeln = document.querySelectorAll( '.ffb-allday-rule' );
+	if ( ! regeln.length ) {
+		return;
+	}
+
+	function regelWert( art ) {
+		var feld = document.querySelector( '.ffb-allday-rule[data-ffb-type="' + art + '"]' );
+		return feld && feld.checked ? 'block' : 'free';
+	}
+
+	function zeilenWert( zeile ) {
+		var gewaehlt = zeile.querySelector( 'input[type="radio"]:checked' );
+		return gewaehlt ? gewaehlt.value : '';
+	}
+
+	function setzeZeile( zeile, wert ) {
+		var radio = zeile.querySelector( 'input[type="radio"][value="' + wert + '"]' );
+		if ( radio ) {
+			radio.checked = true;
+		}
+	}
+
+	function markiere( zeile ) {
+		var marker = zeile.querySelector( '.ffb-allday-marker' );
+		if ( marker ) {
+			marker.hidden = zeilenWert( zeile ) === regelWert( zeile.getAttribute( 'data-ffb-type' ) );
+		}
+	}
+
+	// Ausnahmen einer Art: gespeicherte Entscheidungen plus Zeilen, die auf dieser Seite umgeklickt wurden.
+	function ausnahmen( art ) {
+		var box   = document.querySelector( '.ffb-allday-exceptions[data-ffb-type="' + art + '"]' );
+		var liste = [];
+		var titel = {};
+		try {
+			liste = JSON.parse( box.getAttribute( 'data-ffb-list' ) || '[]' );
+		} catch ( e ) {
+			liste = [];
+		}
+		liste.forEach( function ( a ) {
+			titel[ a.k ] = { t: a.t, c: a.c };
+		} );
+		document.querySelectorAll( '.ffb-allday-row[data-ffb-type="' + art + '"]' ).forEach( function ( zeile ) {
+			var key = zeile.getAttribute( 'data-ffb-key' );
+			if ( zeile.getAttribute( 'data-ffb-touched' ) ) {
+				titel[ key ] = { t: zeile.getAttribute( 'data-ffb-title' ), c: zeilenWert( zeile ) };
+			}
+		} );
+		return titel;
+	}
+
+	function zeigeHinweis( art ) {
+		var box    = document.querySelector( '.ffb-allday-exceptions[data-ffb-type="' + art + '"]' );
+		var reset  = box.querySelector( '.ffb-allday-reset' );
+		var wert   = regelWert( art );
+		var alle   = ausnahmen( art );
+		var namen  = [];
+		Object.keys( alle ).forEach( function ( key ) {
+			if ( alle[ key ].c && alle[ key ].c !== wert ) {
+				namen.push( alle[ key ].t );
+			}
+		} );
+		if ( ! namen.length ) {
+			box.hidden = true;
+			reset.checked = false;
+			return;
+		}
+		var vorlage = 1 === namen.length ? texte.alldayKeepOne : texte.alldayKeepMore;
+		box.querySelector( '.ffb-allday-exceptions-text' ).textContent = String( vorlage || '%1$d: %2$s' )
+			.replace( '%1$d', String( namen.length ) )
+			.replace( '%2$s', namen.join( ', ' ) );
+		box.hidden = false;
+	}
+
+	function wendeRegelAn( art ) {
+		var wert  = regelWert( art );
+		var alle  = ausnahmen( art );
+		var reset = document.querySelector( '.ffb-allday-exceptions[data-ffb-type="' + art + '"] .ffb-allday-reset' );
+		var allesZurueck = reset && reset.checked;
+		document.querySelectorAll( '.ffb-allday-row[data-ffb-type="' + art + '"]' ).forEach( function ( zeile ) {
+			var key = zeile.getAttribute( 'data-ffb-key' );
+			if ( allesZurueck ) {
+				zeile.removeAttribute( 'data-ffb-touched' );
+				setzeZeile( zeile, wert );
+			} else if ( ! alle[ key ] ) {
+				setzeZeile( zeile, wert );
+			}
+			markiere( zeile );
+		} );
+	}
+
+	regeln.forEach( function ( feld ) {
+		var art = feld.getAttribute( 'data-ffb-type' );
+		feld.addEventListener( 'change', function () {
+			wendeRegelAn( art );
+			zeigeHinweis( art );
+		} );
+		zeigeHinweis( art );
+	} );
+
+	document.querySelectorAll( '.ffb-allday-reset' ).forEach( function ( feld ) {
+		feld.addEventListener( 'change', function () {
+			var art = feld.closest( '.ffb-allday-exceptions' ).getAttribute( 'data-ffb-type' );
+			if ( feld.checked ) {
+				wendeRegelAn( art );
+				return;
+			}
+			// Haken wieder raus: gespeicherte Ausnahmen auf dieser Seite zuruecksetzen.
+			var alle = ausnahmen( art );
+			document.querySelectorAll( '.ffb-allday-row[data-ffb-type="' + art + '"]' ).forEach( function ( zeile ) {
+				var a = alle[ zeile.getAttribute( 'data-ffb-key' ) ];
+				if ( a && a.c ) {
+					setzeZeile( zeile, a.c );
+				}
+				markiere( zeile );
+			} );
+		} );
+	} );
+
+	document.querySelectorAll( '.ffb-allday-row input[type="radio"]' ).forEach( function ( radio ) {
+		radio.addEventListener( 'change', function () {
+			var zeile = radio.closest( '.ffb-allday-row' );
+			var art   = zeile.getAttribute( 'data-ffb-type' );
+			zeile.setAttribute( 'data-ffb-touched', '1' );
+			markiere( zeile );
+			zeigeHinweis( art );
+		} );
+	} );
+}() );

@@ -94,6 +94,7 @@ The plugin answers every link with the cancellation parameter itself. If the boo
 = 1.8.1 =
 * All-day entries tab: the single switch is replaced by two default settings, "Recurring all-day entries prevent bookings" and "One-time all-day entries prevent bookings". Both are ticked by default, which is the behaviour before 1.8.0. Untick the first one so birthdays no longer prevent bookings. Sites that had switched on "Decide all-day entries individually" in 1.8.0 get the first box unticked automatically.
 * Changing a single entry now works without any switch. The column is called "Prevent bookings?" with yes and no.
+* Ticking or unticking a default setting now switches the matching entries in the list right away, before you save. Entries you changed individually stay as they are. A note below the box names them and offers to set them to the default setting as well.
 * Changing a default setting no longer turns the entries shown on the page into individual choices. Only entries you actually change are stored.
 * Clearer texts in the All-day entries tab and in the hint for private calendars.
 
