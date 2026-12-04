@@ -336,11 +336,16 @@ class FFBooking_Bookings {
 	/**
 	 * Storniert eine Buchung inklusive Google-Termin.
 	 *
-	 * @param int  $id            Buchungs-ID.
-	 * @param bool $notify_client Kund*in benachrichtigen.
+	 * Erhoeht vor der Mail den SEQUENCE-Zaehler, damit Kalenderprogramme die Absage annehmen, und
+	 * loest danach ffbooking_booking_cancelled aus. Sagt die Betreiber*in ab, geht an sie keine Mail.
+	 *
+	 * @param int    $id            Buchungs-ID.
+	 * @param bool   $notify_client Kund*in benachrichtigen.
+	 * @param string $by            client (Endkund*in) oder operator (Betreiber*in).
+	 * @param string $message       Nachricht der Betreiber*in an die Endkund*in, leer ohne.
 	 * @return bool
 	 */
-	public static function cancel( $id, $notify_client = true ) {
+	public static function cancel( $id, $notify_client = true, $by = 'client', $message = '' ) {
 		global $wpdb;
 
 		$booking = self::get( $id );
@@ -348,23 +353,374 @@ class FFBooking_Bookings {
 			return false;
 		}
 
-		$wpdb->update( // phpcs:ignore WordPress.DB
+		$by      = 'operator' === $by ? 'operator' : 'client';
+		$message = 'operator' === $by ? self::clean_message( $message ) : '';
+
+		// Nur eine bestaetigte Buchung wird abgesagt. So schickt ein doppelter Klick keine zweite Mail.
+		$changed = $wpdb->update( // phpcs:ignore WordPress.DB
 			FFBooking_Install::table_bookings(),
-			array( 'status' => 'cancelled' ),
-			array( 'id' => (int) $id ),
-			array( '%s' ),
-			array( '%d' )
+			array(
+				'status'         => 'cancelled',
+				'cancelled_by'   => $by,
+				'cancel_message' => $message,
+			),
+			array(
+				'id'     => (int) $id,
+				'status' => 'confirmed',
+			),
+			array( '%s', '%s', '%s' ),
+			array( '%d', '%s' )
 		);
+		if ( ! $changed ) {
+			return false;
+		}
 
 		foreach ( self::google_event_ids( $booking ) as $event_id ) {
 			FFBooking_Google::delete_event( $event_id );
 		}
 
-		if ( $notify_client ) {
-			FFBooking_Mailer::send_cancellation( $booking );
+		self::bump_ics_sequence( $id );
+		$fresh = self::get( $id );
+		if ( $fresh ) {
+			$booking = $fresh;
 		}
 
+		if ( $notify_client ) {
+			FFBooking_Mailer::send_cancellation(
+				$booking,
+				array(
+					'by'      => $by,
+					'message' => $message,
+				)
+			);
+		}
+
+		/**
+		 * Eine Buchung ist abgesagt, Google-Termin geloescht, Mails verschickt.
+		 *
+		 * @param array  $booking Buchung als Datenbankzeile nach der Absage.
+		 * @param string $by      client oder operator.
+		 */
+		do_action( 'ffbooking_booking_cancelled', $booking, $by );
+
 		return true;
+	}
+
+	/**
+	 * Saeubert die Nachricht der Betreiber*in zur Absage: reiner Text, hoechstens 1000 Zeichen.
+	 *
+	 * @param string $message Eingabe.
+	 * @return string
+	 */
+	public static function clean_message( $message ) {
+		$message = sanitize_textarea_field( (string) $message );
+
+		return trim( mb_substr( $message, 0, 1000 ) );
+	}
+
+	/**
+	 * Darf diese Buchung jetzt noch verschoben werden?
+	 *
+	 * Grenze ist die Vorlaufzeit des Termintyps vor dem alten Termin, mindestens die globale.
+	 *
+	 * @param array      $booking Buchung.
+	 * @param array|null $event   Termintyp der Buchung.
+	 * @param int|null   $now     Jetzt als Zeitstempel, nur fuer Tests.
+	 * @return string ok, cancelled, past, not_allowed oder too_late.
+	 */
+	public static function reschedule_state( $booking, $event, $now = null ) {
+		$now   = null === $now ? time() : (int) $now;
+		$start = strtotime( $booking['start_utc'] . ' UTC' );
+
+		if ( 'confirmed' !== $booking['status'] ) {
+			return 'cancelled';
+		}
+		if ( $start <= $now ) {
+			return 'past';
+		}
+		if ( ! is_array( $event ) || empty( $event['allow_reschedule'] ) ) {
+			return 'not_allowed';
+		}
+
+		$notice = max( (int) $event['min_notice'], (int) ffbooking_get_setting( 'global_min_notice', 0 ) );
+		if ( $now > $start - $notice * 60 ) {
+			return 'too_late';
+		}
+
+		return 'ok';
+	}
+
+	/**
+	 * Welche Fragen des Ziel-Termintyps muss die Endkund*in beim Verschieben beantworten?
+	 *
+	 * Antworten stehen unter der Beschriftung der Frage. Gleiche Beschriftung heisst gleiche Frage,
+	 * ihre Antwort wird uebernommen, ohne sie auf der Seite zu zeigen. Bleibt der Termintyp, kommen
+	 * nur Pflichtfragen ohne Antwort dazu (etwa neu angelegte). Beim Wechsel alle Fragen ohne Antwort.
+	 *
+	 * @param array $booking Buchung, answers als JSON oder Feld.
+	 * @param array $event   Ziel-Termintyp.
+	 * @return array Schluessel der Fragen, die abgefragt werden.
+	 */
+	public static function questions_to_ask( $booking, $event ) {
+		$old  = self::answers_of( $booking );
+		$same = (int) $booking['event_type_id'] === (int) $event['id'];
+		$ask  = array();
+
+		foreach ( (array) $event['questions'] as $question ) {
+			$known = isset( $old[ $question['label'] ] ) && '' !== trim( (string) $old[ $question['label'] ] );
+			if ( $known || ( $same && empty( $question['required'] ) ) ) {
+				continue;
+			}
+			$ask[] = (string) $question['key'];
+		}
+
+		return $ask;
+	}
+
+	/**
+	 * Antworten einer Buchung als Feld.
+	 *
+	 * @param array $booking Buchung.
+	 * @return array Beschriftung => Antwort.
+	 */
+	public static function answers_of( $booking ) {
+		$answers = isset( $booking['answers'] ) ? $booking['answers'] : array();
+		if ( is_string( $answers ) ) {
+			$answers = json_decode( $answers, true );
+		}
+
+		return is_array( $answers ) ? $answers : array();
+	}
+
+	/**
+	 * Antworten fuer den neuen Termin: bekannte uebernehmen, abgefragte aus der Eingabe.
+	 *
+	 * @param array $booking Buchung vor dem Verschieben.
+	 * @param array $event   Ziel-Termintyp.
+	 * @param array $raw     Eingabe, Schluessel der Frage => Text.
+	 * @return array|WP_Error Beschriftung => Antwort, Fehler bei fehlender Pflichtantwort.
+	 */
+	public static function merge_answers( $booking, $event, $raw ) {
+		$old = self::answers_of( $booking );
+		$ask = self::questions_to_ask( $booking, $event );
+		$out = array();
+
+		if ( (int) $booking['event_type_id'] === (int) $event['id'] ) {
+			// Gleicher Termintyp: alle bisherigen Antworten bleiben, auch die zu inzwischen entfernten Fragen.
+			$out = $old;
+		}
+
+		foreach ( (array) $event['questions'] as $question ) {
+			$label = (string) $question['label'];
+			if ( ! in_array( (string) $question['key'], $ask, true ) ) {
+				if ( isset( $old[ $label ] ) && '' !== trim( (string) $old[ $label ] ) ) {
+					$out[ $label ] = $old[ $label ];
+				}
+				continue;
+			}
+
+			$value = isset( $raw[ $question['key'] ] ) && is_scalar( $raw[ $question['key'] ] ) ? (string) $raw[ $question['key'] ] : '';
+			$value = 'textarea' === $question['type'] ? sanitize_textarea_field( $value ) : sanitize_text_field( $value );
+
+			if ( ! empty( $question['required'] ) && '' === trim( $value ) ) {
+				return new WP_Error(
+					'ffbooking_required',
+					sprintf(
+						/* translators: %s: label of the form field */
+						__( 'Please fill in the field "%s".', 'fines-finest-booking' ),
+						$label
+					)
+				);
+			}
+			if ( '' !== $value ) {
+				$out[ $label ] = mb_substr( $value, 0, 2000 );
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Alter Termin fuer die Spalte rescheduled_from: JSON mit start_utc, end_utc und event_type_id.
+	 *
+	 * @param array $booking Buchung vor dem Verschieben.
+	 * @return string
+	 */
+	public static function encode_previous( $booking ) {
+		return (string) wp_json_encode(
+			array(
+				'start_utc'     => (string) $booking['start_utc'],
+				'end_utc'       => (string) $booking['end_utc'],
+				'event_type_id' => (int) $booking['event_type_id'],
+			)
+		);
+	}
+
+	/**
+	 * Liest rescheduled_from. Leer, wenn nichts oder etwas Unlesbares drinsteht.
+	 *
+	 * @param array $booking Buchung.
+	 * @return array start_utc, end_utc, event_type_id oder leer.
+	 */
+	public static function decode_previous( $booking ) {
+		$raw  = isset( $booking['rescheduled_from'] ) ? (string) $booking['rescheduled_from'] : '';
+		$data = '' !== $raw ? json_decode( $raw, true ) : null;
+		if ( ! is_array( $data ) || empty( $data['start_utc'] ) ) {
+			return array();
+		}
+
+		return array(
+			'start_utc'     => (string) $data['start_utc'],
+			'end_utc'       => isset( $data['end_utc'] ) ? (string) $data['end_utc'] : '',
+			'event_type_id' => isset( $data['event_type_id'] ) ? (int) $data['event_type_id'] : 0,
+		);
+	}
+
+	/**
+	 * Daten einer Buchung in der Form, die Google und Brevo bei der Buchung bekommen.
+	 *
+	 * @param array $booking Buchung als Datenbankzeile.
+	 * @return array
+	 */
+	public static function payload( $booking ) {
+		$tz      = ffbooking_timezone();
+		$utc     = new DateTimeZone( 'UTC' );
+		$local_s = ( new DateTimeImmutable( $booking['start_utc'], $utc ) )->setTimezone( $tz );
+		$local_e = ( new DateTimeImmutable( $booking['end_utc'], $utc ) )->setTimezone( $tz );
+
+		$payload                     = $booking;
+		$payload['id']               = (int) $booking['id'];
+		$payload['event_type_id']    = (int) $booking['event_type_id'];
+		$payload['answers']          = self::answers_of( $booking );
+		$payload['start_local']      = $local_s->format( 'Y-m-d\TH:i:s' );
+		$payload['end_local']        = $local_e->format( 'Y-m-d\TH:i:s' );
+		$payload['start_local_date'] = $local_s->format( 'Y-m-d' );
+
+		return $payload;
+	}
+
+	/**
+	 * Legt eine Buchung auf eine neue Zeit und, wenn gewaehlt, einen anderen Termintyp.
+	 *
+	 * Prueft unter derselben Sperre wie create(), ob die Zeit frei ist. Die eigene Buchung zaehlt dabei
+	 * nicht. Danach: Google-Termin verschieben, SEQUENCE erhoehen, Mails an beide Seiten, Brevo-Kontakt
+	 * aktualisieren und ffbooking_booking_rescheduled ausloesen.
+	 *
+	 * @param array             $booking Buchung vor dem Verschieben (Datenbankzeile).
+	 * @param array             $event   Ziel-Termintyp.
+	 * @param DateTimeImmutable $start   Neuer Start (UTC).
+	 * @param array             $answers Antworten fuer den neuen Termin, Beschriftung => Text.
+	 * @return array|WP_Error Buchung nach dem Verschieben.
+	 */
+	public static function reschedule( $booking, $event, $start, $answers ) {
+		global $wpdb;
+
+		$lock = self::acquire_lock();
+		if ( is_wp_error( $lock ) ) {
+			return $lock;
+		}
+
+		$old = self::get( (int) $booking['id'] );
+		if ( ! $old || 'confirmed' !== $old['status'] ) {
+			self::release_lock();
+			return new WP_Error( 'ffbooking_not_found', __( 'This appointment has already been cancelled.', 'fines-finest-booking' ) );
+		}
+
+		$end = $start->modify( '+' . (int) $event['duration'] . ' minutes' );
+
+		$conflict = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle, unter der Buchungssperre.
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND id <> %d AND start_utc < %s AND end_utc > %s",
+				(int) $old['id'],
+				$end->format( 'Y-m-d H:i:s' ),
+				$start->format( 'Y-m-d H:i:s' )
+			)
+		);
+
+		if ( $conflict > 0 || FFBooking_Availability::conflicts_with_bookings( $event, $start, $end, (int) $old['id'] ) ) {
+			self::release_lock();
+			return new WP_Error( 'ffbooking_taken', __( 'This slot has just been taken. Please pick another one.', 'fines-finest-booking' ) );
+		}
+
+		$reminder = FFBooking_Cron::initial_fields( $event, $start );
+
+		$updated = $wpdb->update( // phpcs:ignore WordPress.DB
+			FFBooking_Install::table_bookings(),
+			array(
+				'event_type_id'    => (int) $event['id'],
+				'start_utc'        => $start->format( 'Y-m-d H:i:s' ),
+				'end_utc'          => $end->format( 'Y-m-d H:i:s' ),
+				'answers'          => wp_json_encode( $answers ),
+				'rescheduled_from' => self::encode_previous( $old ),
+				'rescheduled_at'   => current_time( 'mysql', true ),
+				'reminder_sent'    => FFBooking_Cron::STATE_OPEN === $reminder['reminder_state'] ? 0 : 1,
+				'reminder_at'      => $reminder['reminder_at'],
+				'reminder_state'   => $reminder['reminder_state'],
+			),
+			array(
+				'id'     => (int) $old['id'],
+				'status' => 'confirmed',
+			),
+			array( '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s' ),
+			array( '%d', '%s' )
+		);
+
+		self::release_lock();
+
+		if ( ! $updated ) {
+			return new WP_Error( 'ffbooking_db', __( 'The appointment could not be moved. Please try again.', 'fines-finest-booking' ) );
+		}
+
+		$old_event = FFBooking_Event_Types::get( (int) $old['event_type_id'] );
+		$moved     = self::get( (int) $old['id'] );
+		$payload   = self::payload( $moved );
+
+		if ( FFBooking_Google::is_connected() ) {
+			$google = FFBooking_Google::move_event( $payload, $event, $old, $old_event );
+			if ( is_wp_error( $google ) ) {
+				// Der alte Eintrag stand dann womoeglich noch zur alten Zeit im Kalender: weg damit, sonst blockiert er.
+				foreach ( self::google_event_ids( $old ) as $google_id ) {
+					FFBooking_Google::delete_event( $google_id );
+				}
+				self::set_google( (int) $old['id'], '', '' );
+				FFBooking_Google::log(
+					sprintf(
+						/* translators: 1: booking ID, 2: error message from Google */
+						__( 'Booking #%1$d was moved, but the calendar entry could not be moved: %2$s', 'fines-finest-booking' ),
+						(int) $old['id'],
+						$google->get_error_message()
+					)
+				);
+			} else {
+				self::set_google( (int) $old['id'], $google['id'], $google['meet_url'], $google['before_id'], $google['after_id'] );
+			}
+		}
+
+		self::bump_ics_sequence( (int) $old['id'] );
+		$moved = self::get( (int) $old['id'] );
+
+		FFBooking_Mailer::send_rescheduled(
+			$moved,
+			$old,
+			array(
+				'event'     => $event,
+				'old_event' => $old_event,
+			)
+		);
+
+		if ( FFBooking_Brevo::is_configured() ) {
+			FFBooking_Brevo::upsert_contact( self::payload( $moved ), $event );
+		}
+
+		/**
+		 * Eine Buchung ist verschoben, Google-Termin und Mails sind erledigt.
+		 *
+		 * @param array $moved Buchung nach dem Verschieben (Datenbankzeile).
+		 * @param array $old   Buchung vor dem Verschieben (Datenbankzeile).
+		 */
+		do_action( 'ffbooking_booking_rescheduled', $moved, $old );
+
+		return $moved;
 	}
 
 	/**

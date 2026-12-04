@@ -80,6 +80,27 @@ class FFBooking_Rest {
 				'permission_callback' => '__return_true',
 			)
 		);
+
+		// Der Schluessel aus dem Mail-Link ist der Schutz, wie bei der Absage.
+		register_rest_route(
+			self::NS,
+			'/reschedule',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'reschedule' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/operator-cancel',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'operator_cancel' ),
+				'permission_callback' => '__return_true',
+			)
+		);
 	}
 
 	/**
@@ -236,9 +257,28 @@ class FFBooking_Rest {
 			$days = 14;
 		}
 
-		$data = FFBooking_Availability::get_slots( $event, $from, $days );
+		// Beim Verschieben zaehlt die eigene Buchung nicht als belegt.
+		$ignore = null;
+		$token  = (string) $request->get_param( 'reschedule' );
+		if ( '' !== $token ) {
+			$ignore = self::reschedulable( $token );
+			if ( is_wp_error( $ignore ) ) {
+				return $ignore;
+			}
+			$allowed = self::check_target( $ignore, $event );
+			if ( is_wp_error( $allowed ) ) {
+				return $allowed;
+			}
+		}
+
+		$data = FFBooking_Availability::get_slots( $event, $from, $days, null, $ignore );
 		if ( is_wp_error( $data ) ) {
 			return self::busy_unavailable_error();
+		}
+
+		if ( $ignore ) {
+			// Nur die Schluessel der offenen Fragen. Alte Antworten verlassen den Server nie.
+			$data['reschedule'] = array( 'ask' => FFBooking_Bookings::questions_to_ask( $ignore, $event ) );
 		}
 
 		$data['event'] = array(
@@ -468,6 +508,145 @@ class FFBooking_Rest {
 			array(
 				'ok'      => true,
 				'message' => __( 'The appointment is cancelled. You will get a confirmation by email shortly.', 'fines-finest-booking' ),
+			),
+			200
+		);
+	}
+	/**
+	 * Buchung zum Verschieben-Link, wenn sie sich jetzt verschieben laesst.
+	 *
+	 * @param string $token Schluessel aus dem Link (derselbe wie fuer die Absage).
+	 * @return array|WP_Error
+	 */
+	protected static function reschedulable( $token ) {
+		$booking = FFBooking_Bookings::get_by_token( $token );
+		if ( ! $booking ) {
+			return new WP_Error( 'ffbooking_not_found', __( 'There is no appointment for this link.', 'fines-finest-booking' ), array( 'status' => 404 ) );
+		}
+
+		$state = FFBooking_Bookings::reschedule_state( $booking, FFBooking_Event_Types::get( (int) $booking['event_type_id'] ) );
+		if ( 'ok' !== $state ) {
+			return new WP_Error( 'ffbooking_reschedule_' . $state, FFBooking_Shortcode::reschedule_state_text( $state ), array( 'status' => 409 ) );
+		}
+
+		return $booking;
+	}
+
+	/**
+	 * Darf die Buchung auf diesen Termintyp wechseln? Gleicher Typ immer, ein anderer nur,
+	 * wenn er buchbar ist und den Wechsel beim Verschieben erlaubt.
+	 *
+	 * @param array      $booking Buchung.
+	 * @param array|null $event   Ziel-Termintyp.
+	 * @return true|WP_Error
+	 */
+	public static function check_target( $booking, $event ) {
+		if ( ! is_array( $event ) || empty( $event['active'] ) ) {
+			return new WP_Error( 'ffbooking_unknown_event', __( 'This appointment type does not exist.', 'fines-finest-booking' ), array( 'status' => 404 ) );
+		}
+		if ( (int) $event['id'] !== (int) $booking['event_type_id'] && empty( $event['allow_switch_to'] ) ) {
+			return new WP_Error( 'ffbooking_no_switch', __( 'You cannot switch to this appointment type.', 'fines-finest-booking' ), array( 'status' => 403 ) );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Verschiebt eine Buchung per Schluessel aus dem Mail-Link.
+	 *
+	 * @param WP_REST_Request $request Anfrage.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function reschedule( $request ) {
+		$guard = self::check_guard( $request, 0 );
+		if ( is_wp_error( $guard ) ) {
+			return $guard;
+		}
+
+		$booking = self::reschedulable( (string) $request->get_param( 'reschedule_token' ) );
+		if ( is_wp_error( $booking ) ) {
+			return $booking;
+		}
+
+		$event   = FFBooking_Event_Types::get_by_slug( (string) $request->get_param( 'event' ) );
+		$allowed = self::check_target( $booking, $event );
+		if ( is_wp_error( $allowed ) ) {
+			return $allowed;
+		}
+
+		try {
+			$start = new DateTimeImmutable( (string) $request->get_param( 'start' ), new DateTimeZone( 'UTC' ) );
+			$start = $start->setTimezone( new DateTimeZone( 'UTC' ) );
+			$start = $start->setTime( (int) $start->format( 'H' ), (int) $start->format( 'i' ), 0 );
+		} catch ( Exception $e ) {
+			return new WP_Error( 'ffbooking_start', __( 'The selected time is invalid.', 'fines-finest-booking' ), array( 'status' => 400 ) );
+		}
+
+		$answers = FFBooking_Bookings::merge_answers( $booking, $event, (array) $request->get_param( 'answers' ) );
+		if ( is_wp_error( $answers ) ) {
+			return new WP_Error( $answers->get_error_code(), $answers->get_error_message(), array( 'status' => 400 ) );
+		}
+
+		$valid = FFBooking_Availability::validate_slot( $event, $start, $booking );
+		if ( is_wp_error( $valid ) ) {
+			if ( 'ffbooking_slot_gone' === $valid->get_error_code() ) {
+				return new WP_Error( $valid->get_error_code(), $valid->get_error_message(), array( 'status' => 409 ) );
+			}
+			return self::busy_unavailable_error();
+		}
+
+		$moved = FFBooking_Bookings::reschedule( $booking, $event, $start, $answers );
+		if ( is_wp_error( $moved ) ) {
+			return new WP_Error( $moved->get_error_code(), $moved->get_error_message(), array( 'status' => 409 ) );
+		}
+
+		return new WP_REST_Response(
+			array(
+				'ok'       => true,
+				'when'     => FFBooking_Mailer::format_datetime( $moved['start_utc'] ),
+				'title'    => $event['title'],
+				'meet_url' => isset( $moved['meet_url'] ) ? (string) $moved['meet_url'] : '',
+				'message'  => __( 'Your appointment has been moved. You will get an email with the new time shortly.', 'fines-finest-booking' ),
+			),
+			200
+		);
+	}
+
+	/**
+	 * Absage durch die Betreiber*in per Link aus der Mail "Neue Buchung", mit optionaler Nachricht.
+	 *
+	 * @param WP_REST_Request $request Anfrage.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function operator_cancel( $request ) {
+		$guard = self::check_guard( $request, 0 );
+		if ( is_wp_error( $guard ) ) {
+			return $guard;
+		}
+
+		$booking = FFBooking_Bookings::get_by_operator_token( (string) $request->get_param( 'operator_token' ) );
+		if ( ! $booking ) {
+			return new WP_Error( 'ffbooking_not_found', __( 'There is no appointment for this link.', 'fines-finest-booking' ), array( 'status' => 404 ) );
+		}
+		if ( 'cancelled' === $booking['status'] ) {
+			return new WP_REST_Response(
+				array(
+					'ok'      => true,
+					'message' => __( 'This appointment had already been cancelled.', 'fines-finest-booking' ),
+				),
+				200
+			);
+		}
+		if ( strtotime( $booking['start_utc'] . ' UTC' ) < time() ) {
+			return new WP_Error( 'ffbooking_past', __( 'This appointment is in the past.', 'fines-finest-booking' ), array( 'status' => 409 ) );
+		}
+
+		FFBooking_Bookings::cancel( (int) $booking['id'], true, 'operator', (string) $request->get_param( 'message' ) );
+
+		return new WP_REST_Response(
+			array(
+				'ok'      => true,
+				'message' => __( 'The appointment is cancelled. The email has been sent.', 'fines-finest-booking' ),
 			),
 			200
 		);

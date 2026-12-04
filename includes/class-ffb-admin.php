@@ -265,7 +265,9 @@ class FFBooking_Admin {
 
 			if ( 'cancel_booking' === $do ) {
 				check_admin_referer( 'ffbooking_cancel_booking' );
-				FFBooking_Bookings::cancel( isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0, true );
+				// Absage aus dem Backend kommt von der Betreiber*in: mit ihrer Nachricht, ohne Mail an sie selbst.
+				$nachricht = isset( $_POST['cancel_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['cancel_message'] ) ) : '';
+				FFBooking_Bookings::cancel( isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0, true, 'operator', $nachricht );
 				wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_notice=cancelled' ) );
 				exit;
 			}
@@ -1608,6 +1610,36 @@ class FFBooking_Admin {
 	}
 
 	/**
+	 * Zeile unter dem Termin in der Buchungsliste: verschoben am ..., vorher ...
+	 *
+	 * @param array $row Buchung.
+	 * @return string HTML mit br und span.
+	 */
+	public static function booking_history( $row ) {
+		$previous = FFBooking_Bookings::decode_previous( $row );
+		if ( ! $previous || empty( $row['rescheduled_at'] ) ) {
+			return '';
+		}
+
+		$before = FFBooking_Mailer::format_datetime( $previous['start_utc'] );
+		if ( $previous['event_type_id'] && (int) $previous['event_type_id'] !== (int) $row['event_type_id'] ) {
+			$old_type = FFBooking_Event_Types::get( $previous['event_type_id'] );
+			if ( $old_type ) {
+				$before = $old_type['title'] . ', ' . $before;
+			}
+		}
+
+		return '<br><span class="description">' . esc_html(
+			sprintf(
+				/* translators: 1: date and time of the move, 2: previous appointment */
+				__( 'moved on %1$s, previously %2$s', 'fines-finest-booking' ),
+				FFBooking_Mailer::format_datetime( $row['rescheduled_at'] ),
+				$before
+			)
+		) . '</span>';
+	}
+
+	/**
 	 * Seite: Buchungen.
 	 */
 	public static function page_bookings() {
@@ -1657,7 +1689,10 @@ class FFBooking_Admin {
 				<?php foreach ( $data['rows'] as $row ) : ?>
 					<?php $event = FFBooking_Event_Types::get( $row['event_type_id'] ); ?>
 					<tr>
-						<td><strong><?php echo esc_html( FFBooking_Mailer::format_datetime( $row['start_utc'] ) ); ?></strong></td>
+						<td>
+							<strong><?php echo esc_html( FFBooking_Mailer::format_datetime( $row['start_utc'] ) ); ?></strong>
+							<?php echo wp_kses( self::booking_history( $row ), array( 'br' => array(), 'span' => array( 'class' => true ) ) ); ?>
+						</td>
 						<td>
 							<?php echo esc_html( $row['name'] ); ?><br>
 							<a href="mailto:<?php echo esc_attr( $row['email'] ); ?>"><?php echo esc_html( $row['email'] ); ?></a>
@@ -1677,12 +1712,31 @@ class FFBooking_Admin {
 						</td>
 						<td>
 							<?php if ( 'confirmed' === $row['status'] ) : ?>
-								<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_do=cancel_booking&id=' . (int) $row['id'] ), 'ffbooking_cancel_booking' ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Really cancel this appointment? The person will get an email.', 'fines-finest-booking' ) ); ?>');"><?php echo esc_html_x( 'Cancel', 'cancel an appointment', 'fines-finest-booking' ); ?></a>
+								<details class="ffb-cancel-box">
+									<summary class="button button-small"><?php echo esc_html_x( 'Cancel', 'cancel an appointment', 'fines-finest-booking' ); ?></summary>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_do=cancel_booking&id=' . (int) $row['id'] ) ); ?>">
+										<?php wp_nonce_field( 'ffbooking_cancel_booking' ); ?>
+										<label for="ffb-cancel-message-<?php echo (int) $row['id']; ?>">
+										<?php
+										/* translators: %s: name of the person who booked */
+										echo esc_html( sprintf( __( 'Message to %s (optional)', 'fines-finest-booking' ), $row['name'] ) );
+										?>
+										</label>
+										<textarea id="ffb-cancel-message-<?php echo (int) $row['id']; ?>" name="cancel_message" rows="3" maxlength="1000" class="widefat"></textarea>
+										<button type="submit" class="button button-primary button-small"><?php esc_html_e( 'Cancel and send email', 'fines-finest-booking' ); ?></button>
+									</form>
+								</details>
 								<?php if ( strtotime( $row['start_utc'] . ' UTC' ) > time() ) : ?>
 									<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_do=resend_confirmation&id=' . (int) $row['id'] ), 'ffbooking_resend_confirmation' ) ); ?>" title="<?php esc_attr_e( 'Sends the confirmation email with the calendar file again.', 'fines-finest-booking' ); ?>"><?php esc_html_e( 'Resend email', 'fines-finest-booking' ); ?></a>
 								<?php endif; ?>
 							<?php else : ?>
 								<span class="ffb-badge"><?php esc_html_e( 'cancelled', 'fines-finest-booking' ); ?></span>
+								<?php if ( ! empty( $row['cancelled_by'] ) ) : ?>
+									<br><span class="description"><?php echo esc_html( 'operator' === $row['cancelled_by'] ? __( 'by you', 'fines-finest-booking' ) : __( 'by the person', 'fines-finest-booking' ) ); ?></span>
+								<?php endif; ?>
+								<?php if ( ! empty( $row['cancel_message'] ) ) : ?>
+									<br><span class="description"><?php echo esc_html( wp_trim_words( $row['cancel_message'], 30 ) ); ?></span>
+								<?php endif; ?>
 							<?php endif; ?>
 						</td>
 					</tr>

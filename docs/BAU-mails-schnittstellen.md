@@ -155,3 +155,14 @@ Paket 4:
 - Vor den Mails `bump_ics_sequence()`, dann `send_rescheduled()` oder `send_cancellation( $booking, array( 'by' => …, 'message' => … ) )`.
 - Buchungen vor 1.9.0 haben keinen `operator_token`, ihre Mail an die Betreiber*in zeigt keinen Absage-Link.
 - Export und Löschen von `cancel_message` und `rescheduled_from` im Datenschutz-Werkzeug macht Paket 5.
+
+## Ergänzt von Paket 4 (Verschieben und Absage)
+
+- `rescheduled_from` ist JSON: `{"start_utc":"…","end_utc":"…","event_type_id":1}`. Schreiben mit `FFBooking_Bookings::encode_previous( $booking )`, lesen mit `decode_previous( $booking )` (leer bei Unlesbarem). `FFBooking_Placeholders::values()` liest das JSON für `{alter_termin}`, wenn kein `old_booking` mitkommt (kleine Ergänzung in Paket 1).
+- `FFBooking_Bookings::cancel( $id, $notify_client = true, $by = 'client', $message = '' )`: setzt `cancelled_by` und (nur bei `operator`) `cancel_message`, sagt nur `confirmed` ab, erhöht `ics_sequence`, schickt die Mails, löst `ffbooking_booking_cancelled( $booking, $by )` aus. `$booking` ist die Zeile nach der Absage.
+- `FFBooking_Bookings::reschedule( $booking, $event, $start, $answers )`: Prüfung unter `GET_LOCK` ohne die eigene Buchung, schreibt Zeit, Termintyp, Antworten, `rescheduled_from`, `rescheduled_at`, `reminder_at`, `reminder_state` (über `FFBooking_Cron::initial_fields()`; `brevo_reminder_id` bleibt stehen, Paket 3 löscht die alte Erinnerung über `$old_booking`). Danach Google, `bump_ics_sequence()`, `send_rescheduled()`, `FFBooking_Brevo::upsert_contact()` wie bei der Buchung, dann `ffbooking_booking_rescheduled( $moved, $old )`.
+- Weitere: `reschedule_state( $booking, $event, $now )` (`ok`, `cancelled`, `past`, `not_allowed`, `too_late`), `questions_to_ask()`, `merge_answers()`, `payload( $row )` (Daten wie bei der Buchung für Google und Brevo), `clean_message()`.
+- Verfügbarkeit: `get_slots( …, $now, $ignore )`, `validate_slot( $event, $start, $ignore )`, `booked_spans( $from, $to, $ignore_id )`, `conflicts_with_bookings( …, $ignore_id )`, `own_google_spans()`, `subtract_spans()`.
+- Google: `FFBooking_Google::move_event( $booking, $event, $old, $old_event )`, `build_description()`.
+- REST: `GET slots?reschedule=<token>` (ohne Selbstblockade, Antwort mit `reschedule.ask`), `POST reschedule`, `POST operator-cancel`.
+- Filter `ffbooking_reschedule_available` hängt `FFBooking_Shortcode::reschedule_available()` an: true, wenn `allow_reschedule` des Termintyps an ist.
