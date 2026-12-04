@@ -30,6 +30,12 @@ if ( ! defined( 'FFBOOKING_DONATE_URL' ) ) {
 	define( 'FFBOOKING_DONATE_URL', 'https://www.paypal.com/paypalme/finesfinest' );
 }
 
+// Feedback-Formular auf fines-finest.com (Reiter "About & feedback"). Der Link schickt selbst keine Daten.
+// TODO BP-57: Adresse der Formularseite eintragen, sobald das Formular gebaut ist.
+if ( ! defined( 'FFBOOKING_FEEDBACK_URL' ) ) {
+	define( 'FFBOOKING_FEEDBACK_URL', 'https://fines-finest.com/' );
+}
+
 require_once FFBOOKING_DIR . 'includes/class-ffb-install.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-event-types.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-bookings.php';
