@@ -37,7 +37,7 @@ Der Reiter E-Mails bekommt oben die bisherigen Felder (Benachrichtigung an, Abse
 4. Knöpfe: „Test-E-Mail an mich“ (an die Adresse der angemeldeten Person, mit Beispieldaten und `[Test]` im Betreff) und „Auf Standard zurücksetzen“ (mit Rückfrage, löscht nur die Texte dieser Mail).
 5. Ein Haken „Diese E-Mail verschicken“ für die Erinnerung und die beiden Mails an die Betreiber*in. Bestätigung, Absage und Verschoben an die Endkund*in lassen sich nicht abschalten, weil sonst der Absage-Link fehlt.
 
-Standardtexte stehen als Platzhaltertext in den leeren Feldern. Leer gespeichert heißt: Standard, und der Standard ist übersetzt. Erst wer etwas einträgt, hat eigenen Text. So bleiben Mails nach einem Update mit verbesserten Standardtexten aktuell, solange niemand sie geändert hat.
+Standardtexte stehen als Platzhaltertext in den leeren Feldern. Leer gespeichert heißt: Standard. Der Standard ist übersetzt. Erst wer etwas einträgt, hat eigenen Text. So bleiben Mails nach einem Update mit verbesserten Standardtexten aktuell, solange niemand sie geändert hat.
 
 Was das Plugin immer selbst setzt und was nicht im Editor steht: Logo, Farbbalken, der Block mit Termin, Wann, Dauer, Wo, der Button „Videocall beitreten“, die Zeile mit Absage- und Verschieben-Link, die Kalenderdatei, die Kalender-Knöpfe, die Fußzeile.
 
