@@ -335,3 +335,31 @@ Keine. Alle Fragen aus fünf Runden sind entschieden. Offen sind nur Fines Freig
 - Produkthaftungsrichtlinie (EU) 2024/2853, Erwägungsgrund 14 zu Open-Source-Software: https://eur-lex.europa.eu/eli/dir/2024/2853/oj
 - Cyber Resilience Act (EU) 2024/2847, Erwägungsgründe 18 und 19 zu Open-Source-Software: https://eur-lex.europa.eu/eli/reg/2024/2847/oj
 - Richtlinien für Plugins auf wordpress.org (10: keine Links ohne Zustimmung im Frontend, 11: kein Drängen im Dashboard): https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/
+
+## Bau in Paketen (Freigabe Fine, 04.12.2026)
+
+Fine hat den Plan am 04.12.2026 freigegeben und will, dass Unterchats einzelne Pakete parallel bauen (Fable darf genutzt werden). Alles landet am Ende zusammen in 1.9.0. Ausgangspunkt für alle: Branch `claude/plan-mails-ux-190-d86f23` ab Commit c7ce875 (1.9.0-Stand a256409 plus dieser Plan). Jedes Paket baut auf einem eigenen Branch, das Zusammenführen macht der Unterchat Mails (Paket 6). Nichts wird gepusht, kein Tag, nichts live.
+
+Reihenfolge:
+- Paket 1 zuerst, allein. Paket 5 läuft gleichzeitig, weil es kaum Dateien mit 1 teilt.
+- Pakete 2, 3 und 4 starten, wenn Paket 1 fertig ist, jeweils vom Branch von Paket 1 aus, und laufen parallel.
+- Paket 6 zum Schluss.
+
+| Paket | Inhalt | Dateien (Schwerpunkt) |
+|---|---|---|
+| 1 · Fundament | Speicher (DB-Version 6, alle neuen Felder, Umstellung `reminder_sent`), Textbausteine mit Standardtexten, Platzhalter inkl. `{wann}`, Mailer rendert aus Textbausteinen, Sprache je Termintyp, Gestaltung (Fußzeile, Schrift, Ecken, Handy, dunkler Modus, Tabellen-Buttons), Outlook-Link, SEQUENCE-Zähler, Adresse für technische Hinweise, Erinnerung mit `reminder_at` und 15-Minuten-Cron, Schnittstellen für 2 bis 4 | `class-ffb-install.php`, `class-ffb-mailer.php`, neu `class-ffb-mail-texts.php`, neu `class-ffb-placeholders.php`, `class-ffb-cron.php`, `class-ffb-bookings.php` (nur Felder), Tests |
+| 2 · Reiter E-Mails | Karten je Mail mit Editor, Platzhalter-Leiste, Live-Vorschau, Test-E-Mail, Zurücksetzen, „verschicken“ (drei Stufen beim Termintyp), Felder beim Termintyp (Texte, Sprache, Erinnerung Std./Min., Verschieben erlauben, Wechsel erlauben), Fragezeichen-Hinweise, Zeile im Einrichtungsstand, Kontrastwarnung im Design-Reiter | `class-ffb-admin.php`, `class-ffb-event-types.php`, `assets/ffb-admin.*` |
+| 3 · Brevo-Vorlagen | Auswahl je Mail an die Endkund*in, Versand mit Rückfall, Prüfung auf `params.ABSAGE_LINK`, 5 Sek. und 15 Min. Pause, Startvorlagen, Erinnerung per `scheduledAt` im 72-Std.-Fenster, Löschen und neu Einplanen, `FFB_TERMIN_DATUM` und `FFB_STATUS` | `class-ffb-brevo.php`, neu `class-ffb-brevo-mails.php`, Tests |
+| 4 · Verschieben und Absage | Verschieben-Seite (auch Termintyp-Wechsel, ohne Personendaten, ohne Selbstblockade), Google-Termin verschieben, Absage durch Betreiber*in per Link (`operator_token`) und in der Buchungsliste mit Nachricht | `class-ffb-shortcode.php`, `class-ffb-bookings.php`, `class-ffb-google.php`, `class-ffb-availability.php`, `class-ffb-rest.php`, Buchungsliste in `class-ffb-admin.php` (nur deren Methoden), `assets/ffb-frontend.*` |
+| 5 · Über & Feedback | Neuer Reiter, Haftungstexte, readme (`== Disclaimer ==`, External services), Datenschutz-Leitfaden, INSTALL-Abschnitte | `class-ffb-admin.php` (nur neuer Reiter), `readme.txt`, `docs/INSTALL.md`, `class-ffb-privacy.php` |
+| 6 · Zusammenführen | Branches 1 bis 5 zusammenführen, Übersetzung, Plugin Check, alle Tests, Klicktest auf der Testseite, Projektstand | alle |
+
+Schnittstellen, die Paket 1 anlegt und in `docs/BAU-mails-schnittstellen.md` beschreibt (2 bis 4 halten sich daran):
+- Mail-Schlüssel: `confirmation`, `reminder`, `rescheduled`, `cancellation` (an die Endkund*in), `operator_new`, `operator_rescheduled`, `operator_cancellation` (an die Betreiber*in).
+- `FFBooking_Mail_Texts::get( $mail_key, $event_type_id = 0 )` liefert die wirksamen Texte (global plus Abweichung des Termintyps), `::defaults( $mail_key )`, `::save_global()`, `::sanitize()`, `::allowed_user_html()`. Speicher: Option `ffbooking_mail_texts`, Spalte `mail_texts` am Termintyp.
+- `FFBooking_Placeholders::values( $booking, $mail_key, $extra = array() )` und `::replace( $text, $values )`, `::brevo_params( $values )`.
+- `FFBooking_Mailer::render( $mail_key, $booking, $extra = array() )` gibt Betreff, HTML und Text zurück. Versand und Vorschau nutzen genau diese Funktion.
+- Filter `ffbooking_mail_transport` vor dem Versand: Gibt ein Paket `true` zurück, hat es die Mail selbst verschickt (Brevo), sonst geht die Plugin-Mail raus.
+- Aktion `ffbooking_mail_card_after_mode` in der Karte jeder Mail (Paket 2 ruft sie auf, Paket 3 zeigt dort die Brevo-Auswahl).
+- Aktionen `ffbooking_booking_created`, `ffbooking_booking_rescheduled( $booking, $old_booking )`, `ffbooking_booking_cancelled( $booking, $by )` (Paket 4 löst die beiden letzten aus, Paket 3 hört darauf).
+- `FFBooking_Mailer::notify_tech( $subject, $message )` für technische Hinweise, höchstens einmal am Tag je Betreff.
