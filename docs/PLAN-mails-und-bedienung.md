@@ -16,7 +16,8 @@ Stand: 04.12.2026 · Status: Plan, nichts gebaut, alle Fragen entschieden, warte
 Nachgefragt und entschieden (Fine, 04.12.2026, zweite Runde):
 - Erinnerungszeitpunkt je Termintyp frei wählbar in Stunden und Minuten vor dem Termin, ohne vorgegebene Auswahl. Ab Werk 24 Std. 0 Min. wie heute. Ausschalten über den Haken „Diese E-Mail verschicken“.
 - Beim Verschieben darf die Endkund*in auch den Termintyp wechseln.
-- Startvorlagen in Brevo bekommen neutrale Namen („Buchung: Bestätigung“ usw.), ohne Hinweis auf Fines Finest.
+- Startvorlagen in Brevo heißen „Fines Finest Booking: Bestätigung“, „Fines Finest Booking: Erinnerung“ usw. (Fine, dritte Runde: ihr Name soll auftauchen). Das widerspricht nicht der Entscheidung vom 04.12.2026, denn die Vorlagennamen sieht nur, wer das Brevo-Konto nutzt, keine Endkund*in.
+- Erinnerung über Brevo (Fine, dritte Runde): Ist für die Erinnerung eine Brevo-Vorlage gewählt, plant das Plugin sie bei der Buchung direkt bei Brevo ein. Zusätzlich schreibt es Termin-Datum und Status an den Kontakt, damit eigene Brevo-Automationen möglich sind. Bleibt die Erinnerung eine Plugin-Mail, weist ein Hinweis auf WP-Cron und einen echten Cronjob beim Hosting hin.
 - Getestet wird mit Fines eigenem Brevo-Konto (Fines Finest).
 
 ## Wer bekommt wann welche E-Mail
@@ -86,7 +87,7 @@ Fakten von Brevo (Quellen am Ende):
 - Aktive Vorlagen für die Auswahlliste: `GET /v3/smtp/templates?templateStatus=true` liefert `id`, `name`, `subject`, `isActive`, `sender` und mehr. Grenze: 300 Anfragen je Stunde für alle Endpunkte unter `/v3/smtp/` außer dem Versand. Die Liste wird darum 10 Minuten gespeichert und mit „Neu laden“ frisch geholt.
 - Vorlage anlegen per Schnittstelle: `POST /v3/smtp/templates` (Endpunkt im Index der Brevo-Referenz gelistet, Felder beim Bau nachlesen).
 - Tracking: Öffnungen und Klicks lassen sich nur im Enterprise-Tarif abschalten (`removeTrackingPixel` wird sonst still ignoriert). Daneben gibt es je Empfänger*in `contactPixelTrackingConsent`, das nur wirkt, wenn das Konto die Einwilligung zum Tracking pro Kontakt eingeschaltet hat.
-- Brevo kann Mails zeitversetzt schicken (`scheduledAt`, bis zu 5 Minuten später, Absage per `DELETE /v3/smtp/email/{messageId}`). Die Erinnerung bleibt trotzdem beim WP-Cron des Plugins, weil sie sonst beim Verschieben und Absagen an zwei Stellen gelöscht werden müsste.
+- Brevo kann Mails zeitversetzt schicken (`scheduledAt` im Format `YYYY-MM-DDTHH:mm:ss.SSSZ`, Antwort 202, Versand bis zu 5 Minuten später). Löschen per `DELETE /v3/smtp/email/{identifier}` mit `messageId` oder `batchId`, Antwort 204. Nicht belegt: wie weit im Voraus Brevo eine Mail annimmt. Das Plugin nutzt das für die Erinnerung (siehe unten).
 
 Nicht belegt bei Brevo (beim Bau mit einem echten Konto prüfen): Bedingungen und Ersatzwerte in Vorlagen (`{% if %}`, `default`), ob `params` HTML maskieren, die Größengrenze für Anhänge, die genaue Antwort bei einer IP, die nicht unter „Autorisierte IPs“ steht (Brevo schreibt nur, dass solche Anfragen sofort abgelehnt werden), das Tageslimit im kostenlosen Tarif und ob es Transaktionsmails einschließt.
 
@@ -98,7 +99,7 @@ Ablauf beim Versand über Brevo:
 4. Jede andere Antwort, Zeitüberschreitung (10 Sekunden) oder fehlender Schlüssel: Plugin schickt sofort seine eigene Mail mit den Texten aus dem Reiter. Der Fehler landet in der Liste „Letzte Fehler“, die Betreiber*in bekommt höchstens einmal am Tag eine Mail „Brevo-Vorlage konnte nicht verschickt werden, die Plugin-Mail ist rausgegangen“ und das Dashboard zeigt einen gelben Hinweis, bis der nächste Versand über Brevo klappt.
 5. Ist die gewählte Vorlage in Brevo gelöscht oder deaktiviert, zeigt der Reiter das beim Laden der Liste rot an.
 
-Startvorlage: Der Knopf „Startvorlage in Brevo anlegen“ legt je Mail eine Vorlage im neuen Format an, mit dem Aufbau der Plugin-Mail, den Farben aus dem Design-Reiter, dem Logo als Bildadresse und allen Platzhaltern. Danach steht sie in der Auswahl. Die Webdesigner*in kann sie im Brevo-Editor weiter gestalten.
+Startvorlage: Der Knopf „Startvorlage in Brevo anlegen“ legt je Mail eine Vorlage im neuen Format an, Name „Fines Finest Booking: Bestätigung“ usw., mit dem Aufbau der Plugin-Mail, den Farben aus dem Design-Reiter, dem Logo als Bildadresse und allen Platzhaltern. Danach steht sie in der Auswahl. Die Webdesigner*in kann sie im Brevo-Editor weiter gestalten.
 
 Hinweis im Reiter, ehrlich formuliert: Bei Brevo zählt Brevo Öffnungen und Klicks, auch bei Buchungsmails. Abschalten geht nur im Enterprise-Tarif. Das gilt auch für Plugin-Mails, wenn Fluent SMTP oder ein anderes Plugin sie über Brevo schickt. Der Absage-Link bleibt sicher, weil die Absage erst nach einem Klick auf „Ja, Termin absagen“ passiert. Ein Link-Scanner, der die Adresse öffnet, sagt nichts ab.
 
@@ -107,7 +108,25 @@ Hinweis im Reiter, ehrlich formuliert: Bei Brevo zählt Brevo Öffnungen und Kli
 - Neues Feld beim Termintyp „Erinnerung … Std. … Min. vor dem Termin“, frei eintragbar, ab Werk 24 Std. 0 Min. Höchstens 30 Tage, mindestens 5 Minuten.
 - Die Regel „keine Erinnerung, wenn kurz vorher gebucht“ rechnet mit dem eingestellten Wert plus einer Stunde statt fest mit 25 Stunden.
 - Der Cron läuft heute stündlich. Bei kurzen Abständen (unter 2 Std.) läuft er alle 15 Minuten, sonst käme eine Erinnerung „10 Minuten vorher“ bis zu einer Stunde zu spät. Auf ruhigen Seiten ohne echten Cronjob kann WP-Cron trotzdem zu spät laufen, das sagt ein Hinweis beim Feld.
-- Bestehende Buchungen behalten ihren Zeitpunkt nicht fest: Ändert man den Wert, gilt er für alle noch nicht erinnerten Termine dieses Typs.
+- Bestehende Buchungen behalten ihren Zeitpunkt nicht fest: Ändert man den Wert, gilt er für alle noch nicht erinnerten Termine dieses Typs. Bei Erinnerungen, die schon bei Brevo eingeplant sind, plant das Plugin sie dabei neu ein.
+- Hinweis beim Feld, wenn die Erinnerung eine Plugin-Mail ist: „WordPress verschickt die Erinnerung nur, wenn jemand die Website aufruft. Für pünktliche Erinnerungen richte beim Hosting einen Cronjob ein oder wähle für die Erinnerung eine Brevo-Vorlage.“ Dazu der Zeitpunkt des letzten Laufs aus dem Einrichtungsstand.
+
+### Erinnerung bei Brevo einplanen
+
+- Ist für die Erinnerung eine Brevo-Vorlage gewählt, schickt das Plugin sie gleich nach der Buchung mit `scheduledAt` an Brevo. Brevo verschickt sie pünktlich, auch wenn niemand die Website aufruft. Die Antwort (202 mit `messageId` bzw. `batchId`) speichert das Plugin an der Buchung.
+- Absage: Das Plugin löscht die eingeplante Mail bei Brevo (`DELETE`). Verschieben: löschen und neu einplanen. Ändert sich der Erinnerungszeitpunkt beim Termintyp, ebenso.
+- Scheitert das Einplanen (Brevo lehnt ab, etwa weil der Termin zu weit in der Zukunft liegt, oder ist nicht erreichbar), merkt sich das Plugin die Erinnerung und der Cron verschickt sie wie heute, über Brevo sofort oder als Plugin-Mail im Rückfall.
+- Scheitert das Löschen bei einer Absage, versucht der Cron es stündlich bis zum Versandzeitpunkt erneut. Klappt es bis dahin nicht, bekommt die Betreiber*in eine Mail, dass eine Erinnerung zu einem abgesagten Termin rausgehen könnte.
+- Der Klicktest prüft mit Fines Brevo-Konto, wie weit im Voraus Brevo einplant und ob das Löschen sofort greift.
+
+### Termin-Datum und Status für eigene Brevo-Automationen
+
+- Neben dem Textfeld `FFB_TERMIN_AM` schreibt das Plugin zwei neue Kontaktattribute: `FFB_TERMIN_DATUM` (Typ Datum in Brevo, nur der Tag) und `FFB_STATUS` (Text: gebucht, abgesagt, verschoben). „Verbindung testen“ legt beide an, so wie heute die anderen FFB-Attribute.
+- Bei Absage und Verschieben aktualisiert das Plugin beide Werte. Eine eigene Automation in Brevo kann so „1 Tag vor FFB_TERMIN_DATUM“ auslösen und Kontakte mit Status „abgesagt“ überspringen.
+- Brevo-Attribute vom Typ Datum kennen keine Uhrzeit. Für Erinnerungen auf die Stunde genau bleibt das Einplanen über das Plugin der bessere Weg. Das steht in der Anleitung.
+- Grenze: Ein Kontakt mit zwei offenen Terminen hat nur ein Datum, und zwar das des zuletzt gebuchten oder geänderten Termins. Steht auch in der Anleitung.
+- Wer die Erinnerung ganz über eine eigene Automation schickt, nimmt beim Termintyp den Haken „Diese E-Mail verschicken“ raus.
+- INSTALL bekommt einen Abschnitt „Erinnerung als Automation in Brevo“ mit Schritten.
 
 ## Sprache je Termintyp
 
@@ -164,7 +183,7 @@ Endkund*in (bucht und bekommt Mails):
 ## Regeln von wordpress.org und Datenschutz
 
 - Brevo bleibt freiwillig. Ohne Schlüssel funktioniert alles mit Plugin-Mails, die Auswahl „Brevo-Vorlage“ ist dann nicht sichtbar. Kein Hinweis, der Brevo nahelegt, kein Partnerlink.
-- readme, Abschnitt „External services“: Brevo um den Versand über Vorlagen ergänzen (welche Daten: Name, E-Mail, Termin, Meet-Link, Absage-Link, Kalenderdatei, bei Mails an die Betreiber*in auch Telefon, Quelle und Antworten; wann: nur bei gewählter Brevo-Vorlage). Google Kalender und Outlook als Ziel der Kalender-Knöpfe nennen (nur Link, nichts wird vorab gesendet).
+- readme, Abschnitt „External services“: Brevo um den Versand über Vorlagen ergänzen (welche Daten: Name, E-Mail, Termin, Meet-Link, Absage-Link, Kalenderdatei, bei Mails an die Betreiber*in auch Telefon, Quelle und Antworten; wann: nur bei gewählter Brevo-Vorlage; die Erinnerung liegt bis zum Versand eingeplant bei Brevo; neu an den Kontakt: Termin-Datum und Status). Google Kalender und Outlook als Ziel der Kalender-Knöpfe nennen (nur Link, nichts wird vorab gesendet).
 - Datenschutz-Leitfaden im Plugin (Einstellungen, Datenschutz): Satz zum Versand über Brevo und zum Tracking dort ergänzen.
 - Fines eigene Datenschutzerklärung nennt Brevo-Mails schon. Nach dem Update prüfen, ob der Satz zum Verschieben passt (BP-Folgeaufgabe, kein Bau).
 
@@ -184,10 +203,12 @@ Endkund*in (bucht und bekommt Mails):
 | Verschieben mit Wechsel des Termintyps | 3 |
 | Erinnerungszeitpunkt je Termintyp in Std. und Min. | 1,5 |
 | Absage durch Betreiber*in mit Nachricht | 2 |
+| Erinnerung bei Brevo einplanen, löschen, neu einplanen, Rückfall | 2,5 |
+| Termin-Datum und Status an den Kontakt, Anleitung für die Automation | 2 |
 | Tests, Übersetzung (geschätzt 150 neue Texte), readme, INSTALL, Plugin Check, Klicktest | 6,5 |
-| Summe | 52,5 |
+| Summe | 57 |
 
-Die Schätzung in der ersten Fragerunde (30 Std.) galt nur für die Mails ohne Verschieben und ohne die Extras. Die zweite Runde brachte 4,5 Std. dazu (Wechsel des Termintyps, Erinnerungszeitpunkt).
+Die Schätzung in der ersten Fragerunde (30 Std.) galt nur für die Mails ohne Verschieben und ohne die Extras. Die zweite Runde brachte 4,5 Std. dazu (Wechsel des Termintyps, Erinnerungszeitpunkt), die dritte 4,5 Std. (Erinnerung bei Brevo einplanen, Datum und Status für Automationen).
 
 ## Reihenfolge beim Bau
 
