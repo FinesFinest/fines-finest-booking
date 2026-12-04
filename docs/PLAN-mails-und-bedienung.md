@@ -1,6 +1,6 @@
 # Plan: Buchungs-E-Mails bearbeiten, Brevo-Vorlagen und Bedienung
 
-Stand: 04.12.2026 · Status: Plan, nichts gebaut, Gegenprüfung eingearbeitet, vier Entscheidungen offen (siehe „Offene Fragen“), danach Fines Freigabe (BP-56) · Basis: Branch `claude/eager-goldberg-d0907f` bis Commit f9f0da7 (1.9.0 mit geheimen Feldern und Einrichtung per Link) · Geschrieben auf Branch `claude/plan-mails-ux-190-d86f23`
+Stand: 04.12.2026 · Status: Plan, nichts gebaut, Gegenprüfung eingearbeitet, drei der vier neuen Fragen entschieden, offen nur der Google-Kalender-Knopf (siehe „Offene Fragen“), danach Fines Freigabe (BP-56) · Basis: Branch `claude/eager-goldberg-d0907f` bis Commit f9f0da7 (1.9.0 mit geheimen Feldern und Einrichtung per Link) · Geschrieben auf Branch `claude/plan-mails-ux-190-d86f23`
 
 ## Fines Entscheidungen vom 04.12.2026
 
@@ -25,6 +25,13 @@ Vierte Runde (Fine, 04.12.2026, nach der Gegenprüfung):
 - Reihenfolge der Links: Bewertung auf wordpress.org zuerst, dann Google-Bewertung für Fines Finest.
 - Haftung: Hinweis in der readme und im neuen Reiter.
 
+Fünfte Runde (Fine, 04.12.2026):
+- Alles kommt zusammen in 1.9.0, keine Aufteilung in 1.10.0 und 1.11.0. Begründung: Das Plugin hat derzeit zwei Nutzer*innen, ein großes Update ist für sie kein Risiko.
+- Absage durch die Betreiber*in auch per Link aus der Mail „Neue Buchung“, ohne WP-Admin.
+- Brevo-Vorlagen nur für die Mails an die Endkund*in. Die drei Mails an die Betreiber*in bleiben Plugin-Mails mit bearbeitbaren Texten.
+- Link zur Google-Bewertung: https://share.google/FSGKjoGcEkldpiQUQ (im Klicktest prüfen, ob er direkt zum Bewertungsfenster führt).
+- Das Feedback-Formular baut Fine (BP-57).
+
 ## Wer bekommt wann welche E-Mail
 
 | E-Mail | An | Wann | Heute | Neu |
@@ -33,9 +40,9 @@ Vierte Runde (Fine, 04.12.2026, nach der Gegenprüfung):
 | Erinnerung | Endkund*in | etwa 24 Std. vorher (nicht bei Buchung unter 25 Std.) | fester Text | Zeitpunkt je Termintyp in Std. und Min., Textbausteine oder Brevo-Vorlage, Link „Verschieben“ |
 | Verschoben | Endkund*in | nach dem Verschieben | gibt es nicht | neue Mail mit neuer Kalenderdatei (alte wird abgesagt) |
 | Absage | Endkund*in | nach Absage durch Endkund*in oder Betreiber*in | fester Text | Textbausteine oder Brevo-Vorlage, bei Absage durch die Betreiber*in mit deren Nachricht |
-| Neue Buchung | Betreiber*in | sofort | fester Text, Reply-To auf die Endkund*in | Textbausteine oder Brevo-Vorlage |
+| Neue Buchung | Betreiber*in | sofort | fester Text, Reply-To auf die Endkund*in | Textbausteine, Link „Termin absagen“ |
 | Verschoben | Betreiber*in | nach dem Verschieben | gibt es nicht | neue Mail, alter und neuer Termin |
-| Absage | Betreiber*in | nach Absage durch Endkund*in | fester Text | Textbausteine oder Brevo-Vorlage |
+| Absage | Betreiber*in | nach Absage durch Endkund*in | fester Text | Textbausteine |
 
 Nicht bearbeitbar bleiben die Technik-Mails: Testmail, Störungsmeldung Google, die Mails der Einrichtung per Link. Ihr Grundtext ist absichtlich fest (Entscheidung vom 04.12.2026).
 
@@ -44,10 +51,11 @@ Nicht bearbeitbar bleiben die Technik-Mails: Testmail, Störungsmeldung Google, 
 Der Reiter E-Mails bekommt oben die bisherigen Felder (Benachrichtigung an, Absender, Buchungsseite) und darunter eine Liste der sieben Mails aus der Tabelle. Je Mail eine aufklappbare Karte:
 
 1. Weg: „Plugin-Mail“ oder „Brevo-Vorlage“ (Auswahl erst sichtbar, wenn ein Brevo-Schlüssel gespeichert ist).
-2. Bei Plugin-Mail: Betreff (einzeilig), Überschrift (einzeilig), Text oben, Text unten. Die beiden Textfelder sind einfache Textfelder mit einer kleinen Leiste für Fett, Kursiv und Link (kein TinyMCE: es lädt schwer, verträgt sich schlecht mit der Live-Vorschau in aufklappbaren Karten und erzeugt HTML, das die Filterliste wieder entfernt). Leerzeile heißt neuer Absatz. Darüber eine Leiste mit Knöpfen für die Platzhalter, ein Klick setzt `{vorname}` an die Stelle des Cursors.
-3. Rechts die Vorschau mit Beispieldaten (Sophie Beispiel, morgen 10 Uhr, Meet-Link, Absage-Link), die sich beim Tippen sofort ändert. Die Vorschau rendert genau dieselbe Funktion wie der Versand, nicht eine Nachbildung.
-4. Knöpfe: „Test-E-Mail an mich“ (an die Adresse der angemeldeten Person, mit Beispieldaten und `[Test]` im Betreff) und „Auf Standard zurücksetzen“ (mit Rückfrage, löscht nur die Texte dieser Mail).
-5. Ein Haken „Diese E-Mail verschicken“ für die Erinnerung und die beiden Mails an die Betreiber*in. Beim Termintyp ist das eine Auswahl mit drei Stufen: „wie global“ (ab Werk), „an“, „aus“. Ein einfacher Haken könnte nicht ausdrücken, dass der Termintyp der globalen Einstellung folgen soll. Bestätigung, Absage und Verschoben an die Endkund*in lassen sich nicht abschalten, weil sonst der Absage-Link fehlt.
+2. Die Auswahl „Brevo-Vorlage“ gibt es nur bei den vier Mails an die Endkund*in (Fines Entscheidung, fünfte Runde).
+3. Bei Plugin-Mail: Betreff (einzeilig), Überschrift (einzeilig), Text oben, Text unten. Die beiden Textfelder sind einfache Textfelder mit einer kleinen Leiste für Fett, Kursiv und Link (kein TinyMCE: es lädt schwer, verträgt sich schlecht mit der Live-Vorschau in aufklappbaren Karten und erzeugt HTML, das die Filterliste wieder entfernt). Leerzeile heißt neuer Absatz. Darüber eine Leiste mit Knöpfen für die Platzhalter, ein Klick setzt `{vorname}` an die Stelle des Cursors.
+4. Rechts die Vorschau mit Beispieldaten (Sophie Beispiel, morgen 10 Uhr, Meet-Link, Absage-Link), die sich beim Tippen sofort ändert. Die Vorschau rendert genau dieselbe Funktion wie der Versand, nicht eine Nachbildung.
+5. Knöpfe: „Test-E-Mail an mich“ (an die Adresse der angemeldeten Person, mit Beispieldaten und `[Test]` im Betreff) und „Auf Standard zurücksetzen“ (mit Rückfrage, löscht nur die Texte dieser Mail).
+6. Ein Haken „Diese E-Mail verschicken“ für die Erinnerung und die beiden Mails an die Betreiber*in. Beim Termintyp ist das eine Auswahl mit drei Stufen: „wie global“ (ab Werk), „an“, „aus“. Ein einfacher Haken könnte nicht ausdrücken, dass der Termintyp der globalen Einstellung folgen soll. Bestätigung, Absage und Verschoben an die Endkund*in lassen sich nicht abschalten, weil sonst der Absage-Link fehlt.
 
 Standardtexte stehen als Platzhaltertext in den leeren Feldern. Leer gespeichert heißt: Standard. Der Standard ist übersetzt. Erst wer etwas einträgt, hat eigenen Text. So bleiben Mails nach einem Update mit verbesserten Standardtexten aktuell, solange niemand sie geändert hat.
 
@@ -170,7 +178,9 @@ Unter dem Termin-Block ein Textlink „In Outlook eintragen“ (`outlook.live.co
 
 ### Absage durch die Betreiber*in mit Nachricht
 
-Der Absagen-Knopf in der Buchungsliste öffnet statt des Browser-Dialogs ein kleines Feld „Nachricht an {name} (optional)“ und „Absagen und E-Mail schicken“. Die Nachricht steht in der Absage-Mail über dem Button „Neuen Termin buchen“ und ist als `{nachricht}` verfügbar. Ohne Nachricht bleibt alles wie heute. Die Betreiber*in bekommt bei eigener Absage keine Absage-Mail an sich selbst.
+Zwei Wege, beide mit demselben Ablauf (Fines Entscheidung, fünfte Runde: auch ohne WP-Admin):
+- Per Link: Die Mail „Neue Buchung“ an die Betreiber*in enthält den Link „Termin absagen“. Er trägt einen eigenen Schlüssel, nicht den der Endkund*in (neue Spalte `operator_token` an der Buchung). Die Seite zeigt den Termin, das Feld „Nachricht an {vorname} (optional)“ und den Knopf „Absagen und E-Mail schicken“. Ein Link-Scanner, der die Adresse öffnet, sagt nichts ab, erst der Klick.
+- Im Backend: Der Absagen-Knopf in der Buchungsliste öffnet statt des Browser-Dialogs ein kleines Feld „Nachricht an {name} (optional)“ und „Absagen und E-Mail schicken“. Die Nachricht steht in der Absage-Mail über dem Button „Neuen Termin buchen“ und ist als `{nachricht}` verfügbar. Ohne Nachricht bleibt alles wie heute. Die Betreiber*in bekommt bei eigener Absage keine Absage-Mail an sich selbst.
 
 ## Gegenprüfung durch ein zweites Modell (04.12.2026)
 
@@ -209,7 +219,7 @@ Name im Menü: „Über & Feedback“ (englisch „About & feedback“), letzter
 
 Inhalt, von oben nach unten:
 1. Zwei Sätze über Fines Finest: wer das Plugin gebaut hat, dass es kostenlos ist und bleibt.
-2. „Wie gefällt dir das Plugin?“ mit zwei Links: „Auf wordpress.org bewerten“ (zuerst) und „Fines Finest bei Google bewerten“. Keine Gegenleistung für Bewertungen, keine Sterne zum Anklicken im Plugin, kein Zwang.
+2. „Wie gefällt dir das Plugin?“ mit zwei Links: „Auf wordpress.org bewerten“ (zuerst) und „Fines Finest bei Google bewerten“ (https://share.google/FSGKjoGcEkldpiQUQ). Keine Gegenleistung für Bewertungen, keine Sterne zum Anklicken im Plugin, kein Zwang.
 3. „Wünsche, Ideen, Fehler“: Link „Zum Feedback-Formular“ auf fines-finest.com. Darunter: „Ich lese alles und prüfe jeden Vorschlag. Antworten kann ich nicht auf jede Nachricht, gute Ideen landen aber in einem der nächsten Updates.“ Für dringende Fehler steht daneben der Link zum Support-Forum auf wordpress.org.
 4. Links: Website fines-finest.com, Kaffeekasse (wie heute bei den Plugin-Links).
 5. Aufklappbar „Haftung“ (siehe nächster Abschnitt).
@@ -222,7 +232,6 @@ Regeln von wordpress.org, die das erfüllt:
 
 Für Fine zu tun, bevor 1.9.0 rausgeht:
 - Formular auf fines-finest.com bauen (Fluent Forms): Name, E-Mail, Art (Lob, Wunsch, Fehler), Text, Bewertung 1 bis 5, Upload für Screenshots, Einwilligung. Adresse der Seite an Claude geben.
-- Link zur Google-Bewertung für Fines Finest heraussuchen (Google-Unternehmensprofil, „Rezensionen erhalten“). In Drive war er nicht zu finden.
 
 ## Haftung
 
@@ -244,7 +253,7 @@ Webdesigner*in (richtet ein, oft für mehrere Kund*innen):
 Betreiber*in der Website (bekommt die Buchungen, will nichts im WP-Admin tun):
 - Gut: Benachrichtigung mit Reply-To, Störungsmail bei Google, alles Zuarbeiten über Links.
 - Verbessern in 1.9.0: Absage mit Nachricht, Mail beim Verschieben. Technische Fehlermeldungen gehen nicht mehr an sie, sondern an die Adresse für technische Hinweise.
-- Lücke laut Gegenprüfung: Absagen mit Nachricht geht nur in der Buchungsliste im WP-Admin. Das widerspricht dem Ziel „nichts im WP-Admin“. Vorschlag siehe Offene Fragen.
+- Absagen mit Nachricht geht auch per Link aus der Mail „Neue Buchung“, ohne WP-Admin (die Gegenprüfung hatte die Lücke gefunden, Fine hat zugestimmt).
 - Später: Benachrichtigung an mehrere Adressen, tägliche Übersicht der Termine des Tages per Mail, Buchungen als Liste per Link ohne Login (bewusst später, weil Personendaten ohne Login heikel sind).
 
 Endkund*in (bucht und bekommt Mails):
@@ -266,7 +275,7 @@ Endkund*in (bucht und bekommt Mails):
 |---|---|
 | Textbausteine, Platzhalter, Speicher, neuer Reiter E-Mails mit Editor | 9 |
 | Vorschau, Test-E-Mail, Zurücksetzen, Haken „verschicken“ | 3 |
-| Brevo-Vorlage je Mail: Auswahlliste, Versand, Rückfall, Hinweise | 7 |
+| Brevo-Vorlage je Mail an die Endkund*in: Auswahlliste, Versand, Rückfall, Hinweise | 5,5 |
 | Startvorlage in Brevo anlegen | 2 |
 | Abweichende Texte und Vorlage je Termintyp | 4 |
 | Sprache je Termintyp | 3 |
@@ -276,6 +285,7 @@ Endkund*in (bucht und bekommt Mails):
 | Verschieben mit Wechsel des Termintyps | 3 |
 | Erinnerungszeitpunkt je Termintyp in Std. und Min. | 1,5 |
 | Absage durch Betreiber*in mit Nachricht | 2 |
+| Absage durch Betreiber*in per Link aus der Mail | 2,5 |
 | Erinnerung bei Brevo einplanen, löschen, neu einplanen, Rückfall | 2,5 |
 | Termin-Datum und Status an den Kontakt, Anleitung für die Automation | 2 |
 | Gegenprüfung: Erinnerung mit drei Feldern, 15-Minuten-Cron, Brevo-Fenster 72 Std. | 3,5 |
@@ -288,9 +298,9 @@ Endkund*in (bucht und bekommt Mails):
 | Speicher vollständig, Datenschutz-Export, Deinstallation | 2 |
 | Reiter „Über & Feedback“, Haftungstexte | 2,5 |
 | Tests, Übersetzung (geschätzt 220 neue Texte), readme, INSTALL, Plugin Check, Klicktest | 8 |
-| Summe | 77,5 |
+| Summe | 78,5 |
 
-Die Schätzung in der ersten Fragerunde (30 Std.) galt nur für die Mails ohne Verschieben und ohne die Extras. Die zweite Runde brachte 4,5 Std. dazu (Wechsel des Termintyps, Erinnerungszeitpunkt), die dritte 4,5 Std. (Erinnerung bei Brevo einplanen, Datum und Status für Automationen). Die Gegenprüfung und der neue Reiter bringen 20,5 Std. dazu. Die Gegenprüfung hält 85 bis 100 Std. für realistisch, weil Verschieben und Brevo-Einplanen viele Sonderfälle haben. Mit Puffer für Fehlersuche: 85 bis 95 Std. Kommt die Absage per Link für die Betreiber*in dazu (Offene Fragen), sind es 2,5 Std. mehr.
+Die Schätzung in der ersten Fragerunde (30 Std.) galt nur für die Mails ohne Verschieben und ohne die Extras. Die zweite Runde brachte 4,5 Std. dazu (Wechsel des Termintyps, Erinnerungszeitpunkt), die dritte 4,5 Std. (Erinnerung bei Brevo einplanen, Datum und Status für Automationen). Die Gegenprüfung und der neue Reiter bringen 20,5 Std. dazu. Die Gegenprüfung hält 85 bis 100 Std. für realistisch, weil Verschieben und Brevo-Einplanen viele Sonderfälle haben. Mit Puffer für Fehlersuche: 85 bis 95 Std. Die fünfte Runde gleicht sich fast aus: Absage per Link plus 2,5 Std., Brevo-Vorlagen nur für Endkund*innen minus 1,5 Std.
 
 ## Reihenfolge beim Bau
 
@@ -307,14 +317,11 @@ Gebaut wird auf dem Branch von 1.9.0, sobald der Unterchat einladungslinks-190 d
 
 ## Offene Fragen
 
-Die vier Fragen der ersten Fassung sind entschieden. Aus der Gegenprüfung kommen vier neue, die nur Fine entscheiden kann:
+Aus der Gegenprüfung kamen vier Fragen. Entschieden (fünfte Runde): alles in 1.9.0, Absage per Link für die Betreiber*in, Brevo-Vorlagen nur für Mails an die Endkund*in. Offen:
 
-1. Alles in 1.9.0 oder aufteilen? Die Gegenprüfung rät: 1.9.0 so veröffentlichen, wie es heute gebaut ist (geheime Felder, Einrichtung per Link), die Mails als 1.10.0, Verschieben als 1.11.0. Vorteil: Das Fertige geht in Tagen statt Wochen raus, jeder Teil wird einzeln getestet, ein Fehler im Verschieben hält nicht die Mails auf. Fine hatte „alles zusammen in 1.9.0“ entschieden, die Schätzung lag da bei 48 Std., jetzt bei 85 bis 95.
-2. Absage durch die Betreiber*in ohne WP-Admin: In der Mail „Neue Buchung“ steht ein Link „Termin absagen“ mit eigenem Schlüssel (nicht dem der Endkund*in). Er öffnet eine Seite mit dem Nachrichtenfeld. Vorschlag: ja, 2,5 Std.
-3. Brevo-Vorlagen nur für die Mails an die Endkund*in? Die drei Mails an die Betreiber*in sind Arbeitsmails, eine schöne Brevo-Gestaltung bringt dort wenig. Außerdem kann so weniger schiefgehen. Vorschlag: ja, spart etwa 1,5 Std.
-4. Kalender-Knopf für Google weglassen, nur Outlook und die Kalenderdatei? Vorschlag: ja (Grund im Abschnitt Kalender-Knöpfe).
+- Knopf „In Google Kalender eintragen“: Es gibt ihn heute nicht. Der erste Plan sah ihn neu in der Bestätigungsmail vor, als Textlink unter dem Kasten mit Datum, Uhrzeit und Ort, neben „In Outlook eintragen“. Vorschlag: weglassen, weil die Endkund*in den Termin über die Einladung im Google-Termin schon hat und ein zweiter Eintrag beim Verschieben und Absagen stehen bliebe. Outlook-Link und Kalenderdatei bleiben.
 
-Dazu von Fine: Adresse des Feedback-Formulars und Link zur Google-Bewertung.
+Von Fine noch: Adresse des Feedback-Formulars (BP-57).
 
 ## Quellen (Brevo, gelesen am 04.12.2026)
 
