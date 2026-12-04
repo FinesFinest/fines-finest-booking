@@ -419,3 +419,4 @@ require_once ABSPATH . 'includes/class-ffb-rest.php';
 require_once ABSPATH . 'includes/class-ffb-campaign.php';
 require_once ABSPATH . 'includes/class-ffb-secrets.php';
 require_once ABSPATH . 'includes/class-ffb-invites.php';
+require_once ABSPATH . 'includes/class-ffb-mails-admin.php';

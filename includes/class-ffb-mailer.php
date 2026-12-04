@@ -1216,6 +1216,27 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Verschickt eine fertig gebaute Mail aus render() als Plugin-Mail, mit Kalenderdatei.
+	 * Ohne Pruefung auf enabled() und ohne den Filter ffbooking_mail_transport. Fuer die
+	 * Test-Mail im Reiter E-Mails (Paket 2).
+	 *
+	 * @param array $mail    Ergebnis von render().
+	 * @param array $booking Buchung, fuer den Namen der Kalenderdatei (id, token).
+	 * @return bool Ob wp_mail() den Versand angenommen hat.
+	 */
+	public static function deliver( $mail, $booking ) {
+		if ( empty( $mail['to'] ) || ! is_email( $mail['to'] ) ) {
+			return false;
+		}
+
+		$file = '' !== $mail['ics'] ? self::write_ics( $booking, $mail['ics'], $mail['ics_method'] ) : '';
+		$sent = self::dispatch( $mail['to'], $mail['subject'], $mail['html'], $file ? array( $file ) : array(), $mail['headers'] );
+		self::cleanup( $file );
+
+		return $sent;
+	}
+
+	/**
 	 * Bestaetigung an die Person, die gebucht hat.
 	 *
 	 * @param array $booking Buchung.

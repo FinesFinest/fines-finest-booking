@@ -39,6 +39,7 @@ class FFBooking_Admin {
 		add_action( 'admin_init', array( __CLASS__, 'handle_actions' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'wp_ajax_ffbooking_preview_slots', array( __CLASS__, 'ajax_preview_slots' ) );
+		FFBooking_Mails_Admin::init();
 		add_action( 'admin_notices', array( __CLASS__, 'activation_notice' ) );
 		add_action( 'admin_notices', array( 'FFBooking_Install', 'admin_notices' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'secrets_notice' ) );
@@ -168,6 +169,7 @@ class FFBooking_Admin {
 			'alldayKeepOne'  => _n( '%1$d entry you changed individually stays as it is: %2$s', '%1$d entries you changed individually stay as they are: %2$s', 1, 'fines-finest-booking' ),
 			/* translators: 1: number of entries, 2: entry titles, comma separated */
 			'alldayKeepMore' => _n( '%1$d entry you changed individually stays as it is: %2$s', '%1$d entries you changed individually stay as they are: %2$s', 2, 'fines-finest-booking' ),
+			'mail'           => FFBooking_Mails_Admin::script_texts(),
 		);
 	}
 
@@ -528,8 +530,15 @@ class FFBooking_Admin {
 				$ids           = is_array( $value ) ? $value : preg_split( '/[\s,;]+/', (string) $value );
 				$ids           = array_filter( array_map( 'sanitize_text_field', (array) $ids ) );
 				$clean[ $key ] = implode( ', ', array_unique( $ids ) );
-			} elseif ( in_array( $key, array( 'notify_email', 'from_email' ), true ) ) {
+			} elseif ( in_array( $key, array( 'notify_email', 'from_email', 'tech_email' ), true ) ) {
 				$clean[ $key ] = sanitize_email( $value );
+			} elseif ( 'mail_footer' === $key ) {
+				// Fett, Kursiv und Link wie in den Mailtexten, Zeilenumbrueche bleiben.
+				$clean[ $key ] = FFBooking_Mail_Texts::sanitize_text( $value );
+			} elseif ( 'mail_font' === $key ) {
+				$clean[ $key ] = array_key_exists( (string) $value, FFBooking_Mailer::fonts() ) ? (string) $value : 'helvetica';
+			} elseif ( 'mail_corners' === $key ) {
+				$clean[ $key ] = 'square' === $value ? 'square' : 'round';
 			} elseif ( in_array( $key, array( 'privacy_url', 'booking_page_url' ), true ) ) {
 				$clean[ $key ] = esc_url_raw( $value );
 			} elseif ( 0 === strpos( $key, 'color_' ) ) {
@@ -547,6 +556,11 @@ class FFBooking_Admin {
 		}
 
 		update_option( 'ffbooking_settings', $clean, false );
+
+		// Texte der sieben Mails, nur wenn der Reiter E-Mails mitgeschickt wurde.
+		if ( isset( $_POST['ffb_mail'] ) && is_array( $_POST['ffb_mail'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce prueft handle_actions().
+			FFBooking_Mails_Admin::save_global( wp_unslash( $_POST['ffb_mail'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Missing -- save_global() saeubert ueber FFBooking_Mail_Texts::sanitize().
+		}
 
 		wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_notice=saved' ) );
 		exit;
@@ -682,6 +696,10 @@ class FFBooking_Admin {
 			exit;
 		}
 
+		if ( isset( $input['mail_section'] ) ) {
+			FFBooking_Mails_Admin::after_event_saved( (int) $result );
+		}
+
 		wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . (int) $result . '&ffbooking_notice=saved' ) );
 		exit;
 	}
@@ -709,7 +727,7 @@ class FFBooking_Admin {
 
 		$questions = self::parse_questions( isset( $input['questions'] ) ? (string) $input['questions'] : '' );
 
-		return array(
+		$data = array(
 			'title'            => $input['title'] ?? '',
 			'slug'             => $input['slug'] ?? '',
 			'description'      => $input['description'] ?? '',
@@ -730,6 +748,13 @@ class FFBooking_Admin {
 			'active'           => ! empty( $input['active'] ),
 			'sort_order'       => $input['sort_order'] ?? 0,
 		);
+
+		// Abschnitt E-Mails im Termintyp: Texte, Sprache, Erinnerung, Verschieben.
+		if ( isset( $input['mail_section'] ) ) {
+			$data = array_merge( $data, FFBooking_Mails_Admin::event_data_from_input( $input ) );
+		}
+
+		return $data;
 	}
 
 	/**
@@ -1225,10 +1250,10 @@ class FFBooking_Admin {
 
 		if ( $cron['last'] ) {
 			/* translators: 1: date and time of the last run, 2: when the next run is due */
-			$cron_gut = sprintf( __( 'Runs hourly via WP-Cron. Last run %1$s, next run %2$s.', 'fines-finest-booking' ), wp_date( $format, $cron['last'] ), $next );
+			$cron_gut = sprintf( __( 'Runs every 15 minutes via WP-Cron. Last run %1$s, next run %2$s.', 'fines-finest-booking' ), wp_date( $format, $cron['last'] ), $next );
 		} else {
 			/* translators: %s: when the next run is due */
-			$cron_gut = sprintf( __( 'Runs hourly via WP-Cron. Not run yet, next run %s.', 'fines-finest-booking' ), $next );
+			$cron_gut = sprintf( __( 'Runs every 15 minutes via WP-Cron. Not run yet, next run %s.', 'fines-finest-booking' ), $next );
 		}
 
 		if ( 'missing' === $cron['state'] ) {
@@ -1236,7 +1261,7 @@ class FFBooking_Admin {
 		} else {
 			$cron_schlecht = sprintf(
 				/* translators: 1: human readable duration, e.g. "3 hours", 2: URL of wp-cron.php in code formatting */
-				__( 'The reminder task was due %1$s ago but has not run. WP-Cron only runs when the site gets visitors. On a quiet site, set up a real cron job at your host that calls %2$s every hour.', 'fines-finest-booking' ),
+				__( 'The reminder task was due %1$s ago but has not run. WP-Cron only runs when the site gets visitors. On a quiet site, set up a real cron job at your host that calls %2$s every 15 minutes.', 'fines-finest-booking' ),
 				human_time_diff( $cron['next'], time() ),
 				$cron_url
 			);
@@ -1324,6 +1349,7 @@ class FFBooking_Admin {
 				'link'     => wp_nonce_url( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_do=run_reminders' ), 'ffbooking_run_reminders' ),
 				'aktion'   => __( 'Run now', 'fines-finest-booking' ),
 			),
+			FFBooking_Mails_Admin::status_row(),
 		);
 
 		// Brevo und ganztaegige Eintraege sind freiwillig. Gehen sie per Link raus, stehen sie im Einrichtungsstand.
@@ -1973,6 +1999,8 @@ class FFBooking_Admin {
 					</tr>
 				</table>
 
+				<?php FFBooking_Mails_Admin::render_event_section( $event, (int) $id ); ?>
+
 				<p class="submit">
 					<?php submit_button( __( 'Save', 'fines-finest-booking' ), 'primary', 'submit', false ); ?>
 					<a class="button button-secondary" style="margin-left:8px;" href="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-event-types' ) ); ?>"><?php echo esc_html_x( 'Cancel', 'abort editing', 'fines-finest-booking' ); ?></a>
@@ -2596,7 +2624,9 @@ class FFBooking_Admin {
 							<p class="description"><?php esc_html_e( 'The page with the shortcode. Cancellation links in the emails open it. Without it, or if the page disappears, they open a plain cancellation page instead.', 'fines-finest-booking' ); ?></p>
 						</td>
 					</tr>
+					<?php FFBooking_Mails_Admin::render_tech_row(); ?>
 				</table>
+				<?php FFBooking_Mails_Admin::render_global_section(); ?>
 				</div>
 
 				<div class="ffb-panel" data-ffb-panel="brevo">
@@ -2708,6 +2738,18 @@ class FFBooking_Admin {
 				<div class="ffb-panel" data-ffb-panel="design">
 				<h2><?php esc_html_e( 'Design', 'fines-finest-booking' ); ?></h2>
 				<p class="description"><?php esc_html_e( 'Every change shows up in the preview at the bottom straight away. It only counts once you save.', 'fines-finest-booking' ); ?></p>
+				<p class="description">
+				<?php
+				echo wp_kses(
+					sprintf(
+						/* translators: %s: link to the tab "Emails" */
+						__( 'Logo and colours also apply to the emails. Font, corners and footer of the emails are in the tab %s.', 'fines-finest-booking' ),
+						'<a href="#ffb-tab-mails">' . esc_html__( 'Emails', 'fines-finest-booking' ) . '</a>'
+					),
+					array( 'a' => array( 'href' => array() ) )
+				);
+				?>
+				</p>
 
 				<h3><?php esc_html_e( 'Logo', 'fines-finest-booking' ); ?></h3>
 				<?php
@@ -2772,6 +2814,11 @@ class FFBooking_Admin {
 							<td>
 								<input id="ffb-<?php echo esc_attr( $key ); ?>" name="ffb[<?php echo esc_attr( $key ); ?>]" type="text" class="small-text" value="<?php echo esc_attr( ffbooking_get_setting( $key ) ); ?>" data-ffb-color="<?php echo esc_attr( str_replace( '_', '-', substr( $key, 6 ) ) ); ?>"> <input type="color" value="<?php echo esc_attr( ffbooking_get_color( $key ) ); ?>" data-ffb-swatch="ffb-<?php echo esc_attr( $key ); ?>">
 								<p class="description"><?php echo esc_html( $info[1] ); ?></p>
+								<?php
+								if ( 'color_accent' === $key ) {
+									FFBooking_Mails_Admin::render_contrast_warning();
+								}
+								?>
 							</td>
 						</tr>
 					<?php endforeach; ?>
@@ -2790,7 +2837,7 @@ class FFBooking_Admin {
 					<tr>
 						<th scope="row"><label for="ffb-fb"><?php esc_html_e( 'Body font', 'fines-finest-booking' ); ?></label></th>
 						<td><input id="ffb-fb" name="ffb[font_body]" type="text" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'font_body' ) ); ?>" data-ffb-font="body">
-						<p class="description"><?php esc_html_e( 'Everything else. The emails always use Helvetica or Arial, because mail programs rarely load other fonts.', 'fines-finest-booking' ); ?></p></td>
+						<p class="description"><?php esc_html_e( 'Everything else. The emails have their own font in the tab Emails, because mail programs rarely load web fonts.', 'fines-finest-booking' ); ?></p></td>
 					</tr>
 				</table>
 

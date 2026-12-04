@@ -155,3 +155,42 @@ Paket 4:
 - Vor den Mails `bump_ics_sequence()`, dann `send_rescheduled()` oder `send_cancellation( $booking, array( 'by' => …, 'message' => … ) )`.
 - Buchungen vor 1.9.0 haben keinen `operator_token`, ihre Mail an die Betreiber*in zeigt keinen Absage-Link.
 - Export und Löschen von `cancel_message` und `rescheduled_from` im Datenschutz-Werkzeug macht Paket 5.
+
+## Ergänzungen aus Paket 2 (Reiter E-Mails, 05.12.2026)
+
+Branch `claude/mails-2-reiter-c479ba`. Neue Klasse `FFBooking_Mails_Admin` in `includes/class-ffb-mails-admin.php`, damit `class-ffb-admin.php` nur Einhängepunkte bekommt.
+
+Karte je Mail (global im Reiter E-Mails, beim Termintyp im Abschnitt E-Mails):
+
+```html
+<details class="ffb-mail-card" data-ffb-mail="{key}" data-ffb-event="{event_type_id}">
+  <summary>…</summary>
+  <div class="ffb-mail-card__body">
+    <!-- do_action( 'ffbooking_mail_card_after_mode', $key, $event_type_id ) -->
+    <div class="ffb-mail-card__grid">
+      <div class="ffb-mail-plugin-fields">… Haken/Auswahl verschicken, Betreff, Überschrift, Platzhalter, Texte, Knöpfe …</div>
+      <div class="ffb-mail-preview">… Vorschau …</div>
+    </div>
+  </div>
+</details>
+```
+
+- Die Karten stehen im selben Formular wie die übrigen Felder: global im Einstellungsformular (`save_settings`), beim Termintyp im Termintyp-Formular (`save_event_type`). Nonce und `manage_options` sind beim Speichern geprüft.
+- Feldnamen: global `ffb_mail[{key}][subject|heading|intro|outro|send]`, Termintyp `ffb[mail_texts][{key}][…]`. Global kommt `send` als `0` (verstecktes Feld) oder `1`, beim Termintyp `''`, `on`, `off`.
+- Ist Brevo gewählt, blendet die Klasse `ffb-mail-card--brevo` an der Karte die Felder der Plugin-Mail aus (CSS ist da). Paket 3 setzt die Klasse per JS.
+
+Neue Filter und Aktionen:
+
+| Name | Art | Argumente | Wer |
+|---|---|---|---|
+| `ffbooking_mail_texts_saved` | Aktion | `$event_type_id` (0 global) | Paket 2 löst aus, nachdem die Texte gespeichert sind, im selben Aufruf vor der Weiterleitung. Paket 3 liest dort seine eigenen `$_POST`-Felder aus den Karten und speichert sie. |
+| `ffbooking_reminder_via_brevo` | Filter, Standard `false` | `$via_brevo, $event_type_id` | Paket 3 gibt `true`, wenn die Erinnerung des Termintyps als Brevo-Vorlage rausgeht. Dann fehlt beim Erinnerungsfeld der Hinweis zu WP-Cron. |
+| `ffbooking_mail_brevo_count` | Filter, Standard `0` | `$count` | Paket 3 liefert, wie viele der sieben Mails global als Brevo-Vorlage rausgehen. Der Einrichtungsstand zeigt dann „Brevo-Vorlage für 3 von 7“. |
+
+Neue Funktionen außerhalb der neuen Klasse:
+
+- `FFBooking_Mailer::deliver( $mail, $booking )`: verschickt ein Ergebnis von `render()` als Plugin-Mail mit Kalenderdatei, ohne `enabled()` und ohne `ffbooking_mail_transport`. Für die Test-Mail.
+- `FFBooking_Event_Types::mail_fields( $data )` und `clean_language( $value )`. `save()` speichert die Spalten ab Schema 6 jetzt, aber nur wenn die Schlüssel in `$data` stehen. Duplizieren übernimmt sie damit.
+- Nach dem Speichern eines Termintyps ruft `FFBooking_Mails_Admin::after_event_saved()` `FFBooking_Cron::recalculate()` auf. Ändert sich global „Erinnerung verschicken“, rechnet `save_global()` alle Termintypen neu.
+
+AJAX (Nonce `ffbooking_mail`, Feld `nonce`): `ffbooking_mail_preview` und `ffbooking_mail_test` mit `mail_key`, `event_id`, `is_event`, `texts[…]`, `language`, `design[mail_font|mail_corners|mail_footer]`. Ungespeicherte globale Texte und Gestaltung kommen über Filter auf `option_ffbooking_mail_texts` und `option_ffbooking_settings` in `render()`.

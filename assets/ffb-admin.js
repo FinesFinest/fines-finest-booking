@@ -353,10 +353,17 @@
 			timer = window.setTimeout( load, delay );
 		}
 
-		form.addEventListener( 'change', function () {
+		form.addEventListener( 'change', function ( event ) {
+			// Der Abschnitt E-Mails aendert keine freien Zeiten.
+			if ( event.target.closest( '[data-ffb-no-slots]' ) ) {
+				return;
+			}
 			schedule( 400 );
 		} );
 		form.addEventListener( 'input', function ( event ) {
+			if ( event.target.closest( '[data-ffb-no-slots]' ) ) {
+				return;
+			}
 			if ( 'number' === event.target.type || 'ffb-blackouts' === event.target.id ) {
 				schedule( 800 );
 			}
@@ -482,7 +489,21 @@
 		}
 	};
 
+	// Kontrast der Buttonschrift zur Akzentfarbe, Warnung unter 4,5 : 1 wie in den Mails.
+	var pruefeKontrast = function () {
+		var warnung = document.querySelector( '[data-ffb-contrast-warn]' );
+		var akzent = feld( 'accent' );
+		if ( ! warnung || ! akzent || ! istHex( akzent.value ) ) {
+			return;
+		}
+		var a = leucht( akzent.value );
+		var b = leucht( aufFarbe( akzent.value ) );
+		var verhaeltnis = ( Math.max( a, b ) + 0.05 ) / ( Math.min( a, b ) + 0.05 );
+		warnung.hidden = verhaeltnis >= 4.5;
+	};
+
 	var aktualisiere = function () {
+		pruefeKontrast();
 		document.querySelectorAll( '[data-ffb-color]' ).forEach( function ( eingabe ) {
 			if ( istHex( eingabe.value ) ) {
 				vorschau.style.setProperty( '--ffb-' + eingabe.getAttribute( 'data-ffb-color' ), eingabe.value.trim() );
@@ -751,5 +772,259 @@
 			markiere( zeile );
 			zeigeHinweis( art );
 		} );
+	} );
+}() );
+
+// Mail-Karten im Reiter E-Mails und beim Termintyp: Editor, Live-Vorschau, Test-Mail, Zuruecksetzen.
+( function () {
+	'use strict';
+
+	var alle = window.FFBOOKING_ADMIN || {};
+	var texte = alle.mail || {};
+	var karten = Array.prototype.slice.call( document.querySelectorAll( '.ffb-mail-card' ) );
+
+	if ( ! karten.length || ! alle.ajaxUrl ) {
+		return;
+	}
+
+	// Zuletzt benutztes Feld je Karte, dorthin setzt die Platzhalter-Leiste.
+	var letztesFeld = new WeakMap();
+
+	function felder( karte ) {
+		return Array.prototype.slice.call( karte.querySelectorAll( '[data-ffb-mail-field]' ) );
+	}
+
+	function formular( karte ) {
+		return karte.closest( 'form' );
+	}
+
+	function daten( karte, extra ) {
+		var body = new FormData();
+		body.append( 'action', extra || 'ffbooking_mail_preview' );
+		body.append( 'nonce', texte.nonce || '' );
+		body.append( 'mail_key', karte.getAttribute( 'data-ffb-mail' ) );
+		body.append( 'event_id', karte.getAttribute( 'data-ffb-event' ) || '0' );
+		felder( karte ).forEach( function ( feld ) {
+			body.append( 'texts[' + feld.getAttribute( 'data-ffb-mail-field' ) + ']', feld.value );
+		} );
+
+		var form = formular( karte );
+		if ( form ) {
+			var sprache = form.querySelector( '[data-ffb-mail-language]' );
+			if ( sprache ) {
+				body.append( 'is_event', '1' );
+				body.append( 'language', sprache.value );
+			}
+			// Gestaltung aus dem Reiter E-Mails, auch ungespeichert.
+			[ 'mail_font', 'mail_footer' ].forEach( function ( name ) {
+				var feld = form.querySelector( '[name="ffb[' + name + ']"]' );
+				if ( feld ) {
+					body.append( 'design[' + name + ']', feld.value );
+				}
+			} );
+			var ecke = form.querySelector( '[name="ffb[mail_corners]"]:checked' );
+			if ( ecke ) {
+				body.append( 'design[mail_corners]', ecke.value );
+			}
+		}
+		return body;
+	}
+
+	function senden( body ) {
+		return fetch( alle.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body } )
+			.then( function ( antwort ) {
+				return antwort.json().catch( function () {
+					return null;
+				} );
+			} );
+	}
+
+	function status( karte, text, fehler ) {
+		var ziel = karte.querySelector( '[data-ffb-mail-status]' );
+		if ( ziel ) {
+			ziel.textContent = text || '';
+			ziel.classList.toggle( 'is-error', !! fehler );
+		}
+	}
+
+	function vorschau( karte ) {
+		var rahmen = karte.querySelector( '[data-ffb-mail-frame]' );
+		var betreff = karte.querySelector( '[data-ffb-mail-subject]' );
+		var unbekannt = karte.querySelector( '[data-ffb-mail-unknown]' );
+		var nr = ( karte.ffbAnfrage || 0 ) + 1;
+		karte.ffbAnfrage = nr;
+		karte.setAttribute( 'aria-busy', 'true' );
+		if ( betreff && ! betreff.textContent ) {
+			betreff.textContent = texte.loading || '';
+		}
+
+		senden( daten( karte ) )
+			.then( function ( ergebnis ) {
+				// Eine aeltere Antwort darf eine neuere nicht ueberschreiben.
+				if ( nr !== karte.ffbAnfrage ) {
+					return;
+				}
+				karte.removeAttribute( 'aria-busy' );
+				if ( ! ergebnis || ! ergebnis.success ) {
+					if ( betreff ) {
+						betreff.textContent = ( ergebnis && ergebnis.data && ergebnis.data.message ) || texte.error || '';
+					}
+					return;
+				}
+				if ( betreff ) {
+					betreff.textContent = '';
+					var b = document.createElement( 'span' );
+					b.className = 'ffb-mail-preview__label';
+					b.textContent = ( texte.subject || 'Subject:' ) + ' ';
+					betreff.appendChild( b );
+					betreff.appendChild( document.createTextNode( ergebnis.data.subject ) );
+				}
+				if ( rahmen ) {
+					rahmen.srcdoc = ergebnis.data.html;
+				}
+				var liste = ergebnis.data.unknown || [];
+				if ( unbekannt ) {
+					unbekannt.hidden = ! liste.length;
+					unbekannt.textContent = liste.length ? String( texte.unknown || '%s' ).replace( '%s', liste.join( ', ' ) ) : '';
+				}
+				felder( karte ).forEach( function ( feld ) {
+					var drin = liste.some( function ( name ) {
+						return feld.value.indexOf( name ) !== -1;
+					} );
+					feld.classList.toggle( 'ffb-is-unknown', drin );
+				} );
+			} )
+			.catch( function () {
+				if ( nr === karte.ffbAnfrage ) {
+					karte.removeAttribute( 'aria-busy' );
+					if ( betreff ) {
+						betreff.textContent = texte.error || '';
+					}
+				}
+			} );
+	}
+
+	function spaeter( karte, ms ) {
+		window.clearTimeout( karte.ffbTimer );
+		karte.ffbTimer = window.setTimeout( function () {
+			vorschau( karte );
+		}, ms );
+	}
+
+	// Text an der Cursorstelle einsetzen oder die Auswahl umschliessen.
+	function einsetzen( feld, vorne, hinten, ersatz ) {
+		var start = feld.selectionStart || 0;
+		var ende = feld.selectionEnd || 0;
+		var auswahl = feld.value.substring( start, ende );
+		var mitte = undefined !== ersatz ? ersatz : auswahl;
+		feld.value = feld.value.substring( 0, start ) + vorne + mitte + hinten + feld.value.substring( ende );
+		var pos = start + vorne.length + mitte.length + ( auswahl || undefined !== ersatz ? hinten.length : 0 );
+		feld.focus();
+		feld.setSelectionRange( pos, pos );
+		feld.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+	}
+
+	function format( feld, art ) {
+		if ( 'a' === art ) {
+			var adresse = window.prompt( texte.linkPrompt || 'URL', 'https://' );
+			if ( ! adresse || 'https://' === adresse ) {
+				return;
+			}
+			var auswahl = feld.value.substring( feld.selectionStart || 0, feld.selectionEnd || 0 );
+			if ( ! auswahl ) {
+				auswahl = window.prompt( texte.linkText || 'Text', '' ) || adresse;
+			}
+			var sicher = adresse.replace( /"/g, '%22' );
+			einsetzen( feld, '<a href="' + sicher + '">', '</a>', auswahl );
+			return;
+		}
+		einsetzen( feld, '<' + art + '>', '</' + art + '>' );
+	}
+
+	// Leisten fuer Fett, Kursiv, Link: wirken auf das Textfeld daneben (auch die Fusszeile).
+	document.addEventListener( 'click', function ( event ) {
+		var knopf = event.target.closest( '[data-ffb-format]' );
+		if ( ! knopf ) {
+			return;
+		}
+		var behaelter = knopf.closest( '.ffb-mail-toolbar' ).parentNode;
+		var feld = behaelter.querySelector( 'textarea' );
+		if ( feld ) {
+			format( feld, knopf.getAttribute( 'data-ffb-format' ) );
+		}
+	} );
+
+	karten.forEach( function ( karte ) {
+		karte.addEventListener( 'toggle', function () {
+			if ( karte.open && ! karte.ffbGeladen ) {
+				karte.ffbGeladen = true;
+				vorschau( karte );
+			}
+		} );
+
+		karte.addEventListener( 'focusin', function ( event ) {
+			if ( event.target.hasAttribute( 'data-ffb-mail-field' ) ) {
+				letztesFeld.set( karte, event.target );
+			}
+		} );
+
+		karte.addEventListener( 'input', function ( event ) {
+			if ( event.target.hasAttribute( 'data-ffb-mail-field' ) ) {
+				status( karte, '' );
+				spaeter( karte, 450 );
+			}
+		} );
+
+		karte.addEventListener( 'click', function ( event ) {
+			var platz = event.target.closest( '[data-ffb-insert]' );
+			if ( platz ) {
+				var feld = letztesFeld.get( karte ) || karte.querySelector( '[data-ffb-mail-field="intro"]' );
+				if ( feld ) {
+					einsetzen( feld, platz.getAttribute( 'data-ffb-insert' ), '', '' );
+				}
+				return;
+			}
+
+			if ( event.target.closest( '[data-ffb-mail-reset]' ) ) {
+				if ( window.confirm( texte.resetConfirm || '' ) ) {
+					felder( karte ).forEach( function ( feld ) {
+						feld.value = '';
+					} );
+					status( karte, texte.resetDone || '' );
+					vorschau( karte );
+				}
+				return;
+			}
+
+			var test = event.target.closest( '[data-ffb-mail-test]' );
+			if ( test ) {
+				test.disabled = true;
+				status( karte, texte.sending || '' );
+				senden( daten( karte, 'ffbooking_mail_test' ) )
+					.then( function ( ergebnis ) {
+						var ok = ergebnis && ergebnis.success;
+						status( karte, ( ergebnis && ergebnis.data && ergebnis.data.message ) || texte.error || '', ! ok );
+					} )
+					.catch( function () {
+						status( karte, texte.error || '', true );
+					} )
+					.then( function () {
+						test.disabled = false;
+					} );
+			}
+		} );
+	} );
+
+	// Gestaltung aendert alle offenen Vorschauen.
+	document.querySelectorAll( '[data-ffb-mail-design], [data-ffb-mail-language]' ).forEach( function ( bereich ) {
+		var neu = function () {
+			karten.forEach( function ( karte ) {
+				if ( karte.open ) {
+					spaeter( karte, 600 );
+				}
+			} );
+		};
+		bereich.addEventListener( 'input', neu );
+		bereich.addEventListener( 'change', neu );
 	} );
 }() );

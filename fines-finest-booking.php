@@ -48,6 +48,7 @@ require_once FFBOOKING_DIR . 'includes/class-ffb-shortcode.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-cron.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-privacy.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-admin.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-mails-admin.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-css.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-campaign.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-secrets.php';

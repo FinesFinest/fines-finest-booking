@@ -217,6 +217,12 @@ class FFBooking_Event_Types {
 
 		$formats = array( '%s', '%s', '%s', '%d', '%d', '%d', '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d', '%d' );
 
+		// Felder ab Schema 6, nur wenn sie mitkommen. Fehlen sie, bleibt der gespeicherte Wert.
+		foreach ( self::mail_fields( $data ) as $column => $value ) {
+			$fields[ $column ] = $value;
+			$formats[]         = is_int( $value ) ? '%d' : '%s';
+		}
+
 		if ( $id > 0 ) {
 			$wpdb->update( $table, $fields, array( 'id' => (int) $id ), $formats, array( '%d' ) ); // phpcs:ignore WordPress.DB
 			return (int) $id;
@@ -228,6 +234,49 @@ class FFBooking_Event_Types {
 		$wpdb->insert( $table, $fields, $formats ); // phpcs:ignore WordPress.DB
 
 		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * Gesaeuberte Werte der Mail-Spalten (ab Schema 6), nur fuer die Schluessel, die in $data stehen.
+	 *
+	 * @param array $data Daten aus dem Formular oder einem anderen Termintyp (Duplizieren).
+	 * @return array Spalte => Wert.
+	 */
+	public static function mail_fields( $data ) {
+		$out = array();
+
+		if ( array_key_exists( 'mail_texts', $data ) ) {
+			$texts = $data['mail_texts'];
+			if ( is_string( $texts ) ) {
+				$texts = json_decode( $texts, true );
+			}
+			$out['mail_texts'] = FFBooking_Mail_Texts::encode_event( is_array( $texts ) ? $texts : array() );
+		}
+		if ( array_key_exists( 'mail_language', $data ) ) {
+			$out['mail_language'] = self::clean_language( $data['mail_language'] );
+		}
+		if ( array_key_exists( 'reminder_minutes', $data ) ) {
+			$out['reminder_minutes'] = (int) FFBooking_Cron::clamp_minutes( $data['reminder_minutes'] );
+		}
+		foreach ( array( 'allow_reschedule', 'allow_switch_to' ) as $key ) {
+			if ( array_key_exists( $key, $data ) ) {
+				$out[ $key ] = empty( $data[ $key ] ) ? 0 : 1;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Sprache der Mails: leer (wie die Website) oder ein Locale wie de_DE.
+	 *
+	 * @param mixed $value Rohwert.
+	 * @return string
+	 */
+	public static function clean_language( $value ) {
+		$value = trim( (string) $value );
+
+		return preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', $value ) ? $value : '';
 	}
 
 	/**

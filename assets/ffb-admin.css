@@ -354,3 +354,193 @@
 
 /* WordPress setzt den Rand von Labels in Tabellen mit !important auf 0, sonst kleben die Auswahlknoepfe aneinander. */
 .ffb-admin .ffb-invite .form-table td fieldset label { margin: .35em 1.5em .5em 0 !important; }
+
+/* ---------- Fragezeichen mit aufklappbarem Hinweis (details) ---------- */
+.ffb-admin .ffb-q {
+	position: relative;
+	display: inline-block;
+	margin-left: .4em;
+	vertical-align: middle;
+	font-weight: 400;
+}
+
+.ffb-admin .ffb-q > summary {
+	display: inline-block;
+	width: 20px;
+	height: 20px;
+	line-height: 18px;
+	text-align: center;
+	font-size: 12px;
+	font-weight: 700;
+	color: #2271b1;
+	background: #fff;
+	border: 1px solid #2271b1;
+	border-radius: 50%;
+	cursor: pointer;
+	list-style: none;
+}
+
+.ffb-admin .ffb-q > summary::-webkit-details-marker { display: none; }
+.ffb-admin .ffb-q > summary:hover,
+.ffb-admin .ffb-q[open] > summary { color: #fff; background: #2271b1; }
+.ffb-admin .ffb-q > summary:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
+
+
+.ffb-admin .ffb-q__text {
+	position: absolute;
+	z-index: 20;
+	top: 26px;
+	left: -8px;
+	width: 34em;
+	max-width: calc(100vw - 60px);
+	box-sizing: border-box;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, .12);
+	color: #1d2327;
+	text-transform: none;
+	letter-spacing: normal;
+	padding: .75em 1em;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-left: 3px solid #2271b1;
+	font-size: 13px;
+	font-weight: 400;
+	line-height: 1.6;
+}
+
+.ffb-admin .ffb-q__text p { margin: 0 0 .6em; }
+.ffb-admin .ffb-q__text p:last-child { margin-bottom: 0; }
+
+.ffb-admin .ffb-warn { color: #b32d2e; }
+
+/* ---------- Gestaltung der Mails ---------- */
+.ffb-admin .ffb-choice label { display: inline-flex; align-items: center; gap: 6px; margin-right: 1.5em; }
+
+.ffb-admin .ffb-corner {
+	display: inline-block;
+	width: 22px;
+	height: 14px;
+	background: #2271b1;
+}
+
+.ffb-admin .ffb-corner--round { border-radius: 5px; }
+.ffb-admin .ffb-corner--square { border-radius: 0; }
+
+.ffb-admin .ffb-mail-toolbar { display: inline-flex; gap: 4px; margin: 0 0 4px; }
+.ffb-admin .ffb-mail-toolbar .button-small { min-width: 30px; }
+
+/* ---------- Karten der Mails ---------- */
+.ffb-admin .ffb-mails-title { margin-top: 2em; }
+.ffb-admin .ffb-mail-group { margin: 1.5em 0 .5em; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #50575e; }
+.ffb-admin .ffb-mail-cards { display: grid; gap: 8px; max-width: 1200px; }
+
+.ffb-admin .ffb-mail-card {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+}
+
+.ffb-admin .ffb-mail-card[open] { border-color: #2271b1; box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
+
+.ffb-admin .ffb-mail-card > summary {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 16px;
+	cursor: pointer;
+	list-style: none;
+}
+
+.ffb-admin .ffb-mail-card > summary::-webkit-details-marker { display: none; }
+
+.ffb-admin .ffb-mail-card > summary::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-right: 2px solid #50575e;
+	border-bottom: 2px solid #50575e;
+	transform: rotate(-45deg);
+	transition: transform .15s;
+	flex: none;
+}
+
+.ffb-admin .ffb-mail-card[open] > summary::before { transform: rotate(45deg); }
+.ffb-admin .ffb-mail-card > summary:focus-visible { outline: 2px solid #2271b1; outline-offset: -2px; }
+
+.ffb-admin .ffb-mail-card__name { font-weight: 600; font-size: 14px; }
+
+.ffb-admin .ffb-mail-card__state {
+	margin-left: auto;
+	padding: 2px 10px;
+	border-radius: 999px;
+	font-size: 12px;
+	background: #f0f0f1;
+	color: #50575e;
+}
+
+.ffb-admin .ffb-mail-card__state--own { background: #e7f0f8; color: #135e96; }
+.ffb-admin .ffb-mail-card__state--off { background: #fcf0f1; color: #8a2424; }
+
+.ffb-admin .ffb-mail-card__body { padding: 4px 16px 16px; border-top: 1px solid #f0f0f1; }
+.ffb-admin .ffb-mail-card--brevo .ffb-mail-plugin-fields { display: none; }
+
+.ffb-admin .ffb-mail-card__grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 24px;
+	align-items: start;
+}
+
+.ffb-admin .ffb-mail-field { margin: 12px 0; }
+.ffb-admin .ffb-mail-field > label { display: block; margin-bottom: 4px; font-weight: 600; }
+.ffb-admin .ffb-mail-send label { font-weight: 600; }
+.ffb-admin .ffb-mail-text { font-family: inherit; }
+.ffb-admin .ffb-is-unknown { border-color: #d63638; box-shadow: 0 0 0 1px #d63638; }
+
+.ffb-admin .ffb-mail-placeholders {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin: 12px 0;
+	padding: 8px;
+	background: #f6f7f7;
+	border-radius: 4px;
+}
+
+.ffb-admin .ffb-mail-placeholders__label { margin-right: 4px; color: #50575e; font-size: 12px; }
+
+.ffb-admin .ffb-mail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.ffb-admin .ffb-mail-status { color: #50575e; }
+.ffb-admin .ffb-mail-status.is-error { color: #b32d2e; }
+
+.ffb-admin .ffb-mail-preview { position: sticky; top: 40px; }
+
+.ffb-admin .ffb-mail-preview__subject {
+	margin: 12px 0 8px;
+	padding: 8px 10px;
+	min-height: 1.4em;
+	background: #f6f7f7;
+	border-radius: 4px;
+	overflow-wrap: anywhere;
+}
+
+.ffb-admin .ffb-mail-preview__label { color: #50575e; }
+
+.ffb-admin .ffb-mail-preview__frame {
+	display: block;
+	width: 100%;
+	height: 560px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.ffb-admin .ffb-mail-card[aria-busy="true"] .ffb-mail-preview__frame { opacity: .6; }
+
+.ffb-admin .ffb-reminder-time label { margin-right: 1em; }
+.ffb-admin .ffb-event-mails { margin-top: 2em; padding-top: 1em; border-top: 1px solid #dcdcde; }
+
+@media (max-width: 960px) {
+	.ffb-admin .ffb-mail-card__grid { grid-template-columns: minmax(0, 1fr); }
+	.ffb-admin .ffb-mail-preview { position: static; }
+}
