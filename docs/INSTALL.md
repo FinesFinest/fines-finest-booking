@@ -75,14 +75,25 @@ Im **anderen** Google-Konto, also dem, dem der Kalender gehört:
 2. Daneben auf das Dreipunkt-Menü, dann **Einstellungen und Freigabe**.
 3. Links auf **Geteilt mit**, dann **Personen und Gruppen hinzufügen**.
 4. Die Adresse des verbundenen Kontos eintragen, also das Konto, mit dem das Plugin verbunden ist.
-5. Als Berechtigung **„Nur Verfügbarkeit anzeigen (keine Details)"** wählen. Mehr braucht das Plugin nicht – es muss nur wissen, wann du belegt bist, nicht womit.
+5. Als Berechtigung **„Alle Termindetails anzeigen"** wählen. Dann kannst du ganztägige Einträge wie Geburtstage im Reiter **Ganztägige Einträge** einzeln entscheiden (Abschnitt 3c). **„Nur Verfügbarkeit anzeigen (keine Details)"** reicht auch. Dann weiß das Plugin nur, wann du belegt bist, und jeder ganztägige Eintrag sperrt den ganzen Tag.
 6. Auf **Senden** klicken. Das verbundene Konto bekommt eine Mail und muss den Link darin einmal anklicken.
 
-Danach erscheint der Kalender in den Plugin-Einstellungen in der Ankreuzliste. Die Liste ist zehn Minuten zwischengespeichert, warte also kurz oder lade die Seite später neu.
+Danach erscheint der Kalender in den Plugin-Einstellungen in der Ankreuzliste. Die Liste ist zehn Minuten zwischengespeichert. Mit **Kalenderliste neu laden** unter „Privaten Kalender aus einem anderen Google-Konto dazunehmen“ holst du sie sofort.
 
 Googles eigene Anleitung dazu: https://support.google.com/calendar/answer/37082?hl=de
 
 Ob die niedrigste Berechtigungsstufe für den Abruf über die Kalender-Schnittstelle genügt, steht bei Google nicht ausdrücklich. Die Probe ist einfach: Taucht der Kalender in der Ankreuzliste auf, reicht sie.
+
+## 3c. Ganztägige Einträge einzeln entscheiden
+
+Google meldet ganztägige Einträge oft als belegt. Ein Geburtstag im privaten Kalender sperrt dann den ganzen Tag. Unter **Buchungen → Einstellungen → Ganztägige Einträge** entscheidest du das selbst.
+
+- Schalter **Ganztägige Einträge einzeln entscheiden**. Ab Werk aus, dann bleibt alles wie bisher.
+- Ist er an, gilt diese Regel: Einträge, die sich wiederholen (Geburtstage), sperren nicht. Einmalige Einträge (Urlaub, auch über mehrere Tage) sperren. Einträge mit Uhrzeit sperren immer. Was in Google als „verfügbar“ markiert ist, sperrt nie.
+- Die Liste zeigt alle ganztägigen Einträge ab heute aus den geprüften Kalendern. Eine Serie steht nur einmal da, die Entscheidung gilt für alle Wiederholungen.
+- Suche nach Titel, Filter „alle“, „nur sperrt“, „nur sperrt nicht“ und 10, 20 oder 50 Einträge pro Seite.
+- Gespeichert wird nur, was von der Regel abweicht, und nur die Kennung des Eintrags, kein Titel. Dein Google Kalender bleibt unverändert.
+- Kalender, die nur mit „Nur Verfügbarkeit anzeigen“ freigegeben sind, kann das Plugin nicht einzeln lesen. Dort sperrt jeder ganztägige Eintrag weiter, der Reiter nennt diese Kalender.
 
 ---
 

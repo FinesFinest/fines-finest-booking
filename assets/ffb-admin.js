@@ -158,7 +158,7 @@
 			} );
 			// Im Fehlerprotokoll gibt es nichts zu speichern.
 			if ( submit ) {
-				submit.hidden = 'log' === key;
+				submit.hidden = 'log' === key || 'allday' === key;
 			}
 			remember( key );
 		}

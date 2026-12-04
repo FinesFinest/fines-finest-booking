@@ -106,6 +106,9 @@ The plugin answers every link with the cancellation parameter itself. If the boo
 * New shortcode attribute events="a,b": a page shows only these appointment types, in the order given.
 * The interval field is now called "Start times every … min" and shows the resulting start times for a sample window from 9:00 to 12:00 while you type.
 * New setting under Design: show times with their end, for example 11:00–11:45.
+* New tab "All-day entries" (off by default). Google often reports all-day entries as busy, so a birthday blocked the whole day. When switched on, entries that repeat, such as birthdays, do not block, one-time entries such as holidays do, entries with a time always do. You can override this per entry, a choice for a series applies to all its dates. The list shows all all-day entries from today onwards with search by title, a filter for blocking or not blocking and 10, 20 or 50 entries per page. Only the entry ID and your choice are stored, Google Calendar stays unchanged.
+* Calendars shared only as free/busy keep blocking on all-day entries. The tab names them.
+* The Google tab explains how to add a private calendar from another Google account and has a button to reload the calendar list right away.
 
 = 1.7.0 =
 * If Google ends the calendar connection or no longer accepts the client, the plugin now emails the notification address once, shows a red notice on the plugin pages, the dashboard and the plugin list, and marks the connection as interrupted in the setup status and on the Google tab. A short outage at Google only triggers an email if it lasts more than six hours.

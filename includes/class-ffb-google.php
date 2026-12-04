@@ -387,6 +387,7 @@ class FFBooking_Google {
 			$calendars[ $item['id'] ] = array(
 				'name'      => isset( $item['summary'] ) ? $item['summary'] : $item['id'],
 				'schreiben' => in_array( $rolle, array( 'owner', 'writer' ), true ),
+				'lesen'     => in_array( $rolle, array( 'owner', 'writer', 'reader' ), true ),
 				'primaer'   => ! empty( $item['primary'] ),
 			);
 		}
@@ -394,6 +395,76 @@ class FFBooking_Google {
 		set_transient( $cache_key, $calendars, 10 * MINUTE_IN_SECONDS );
 
 		return $calendars;
+	}
+
+	/**
+	 * Kalender, die das Plugin auf belegte Zeiten prueft: Zielkalender und die angehakten.
+	 *
+	 * @return array
+	 */
+	public static function checked_calendar_ids() {
+		return self::busy_calendar_ids();
+	}
+
+	/**
+	 * Darf das Plugin einzelne Eintraege dieses Kalenders lesen, nicht nur "frei oder belegt"?
+	 *
+	 * Ohne Kalenderliste wird es versucht, ein Fehler faellt dann auf freeBusy zurueck.
+	 *
+	 * @param string $calendar_id Kalender.
+	 * @return bool
+	 */
+	public static function can_read_details( $calendar_id ) {
+		if ( 'primary' === $calendar_id ) {
+			return true;
+		}
+		$kalender = self::get_calendars();
+		if ( ! is_array( $kalender ) || ! isset( $kalender[ $calendar_id ] ) ) {
+			return true;
+		}
+
+		// Aeltere Zwischenspeicher ohne "lesen": dann versuchen.
+		return ! isset( $kalender[ $calendar_id ]['lesen'] ) || $kalender[ $calendar_id ]['lesen'];
+	}
+
+	/**
+	 * Eintraege eines Kalenders ueber events.list, alle Seiten.
+	 *
+	 * @param string $calendar_id Kalender.
+	 * @param array  $query       Zusaetzliche Parameter (timeMin, timeMax, singleEvents).
+	 * @return array|WP_Error Liste der Eintraege.
+	 */
+	public static function list_events( $calendar_id, $query ) {
+		$items = array();
+		$token = '';
+
+		// Hoechstens 20 Seiten zu je 2500 Eintraegen, damit ein riesiger Kalender die Seite nicht aufhaelt.
+		for ( $seite = 0; $seite < 20; $seite++ ) {
+			$params = array_merge(
+				array(
+					'maxResults'  => 2500,
+					'showDeleted' => 'false',
+					'fields'      => 'nextPageToken,items(id,status,summary,start,end,transparency,recurrence,recurringEventId,attendees(self,responseStatus))',
+				),
+				$query
+			);
+			if ( '' !== $token ) {
+				$params['pageToken'] = $token;
+			}
+
+			$result = self::request( 'GET', '/calendars/' . rawurlencode( $calendar_id ) . '/events', null, $params );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+
+			$items = array_merge( $items, (array) ( $result['items'] ?? array() ) );
+			$token = isset( $result['nextPageToken'] ) ? (string) $result['nextPageToken'] : '';
+			if ( '' === $token ) {
+				break;
+			}
+		}
+
+		return $items;
 	}
 
 	/**
@@ -434,14 +505,46 @@ class FFBooking_Google {
 		}
 
 		$version   = (int) get_option( 'ffbooking_busy_cache_version', 1 );
-		$cache_key = 'ffbooking_busy_' . md5( $version . $from->format( 'c' ) . $to->format( 'c' ) . implode( ',', self::busy_calendar_ids() ) );
+		$allday    = FFBooking_Allday::enabled();
+		$cache_key = 'ffbooking_busy_' . md5( $version . $from->format( 'c' ) . $to->format( 'c' ) . implode( ',', self::busy_calendar_ids() ) . ( $allday ? '|allday|' . wp_json_encode( FFBooking_Allday::choices() ) : '' ) );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
 		}
 
-		$items = array();
+		$ziel     = (string) ffbooking_get_setting( 'google_calendar_id', 'primary' );
+		$busy     = array();
+		$fb_ids   = array();
+		$time_min = gmdate( 'Y-m-d\TH:i:s\Z', $from->getTimestamp() );
+		$time_max = gmdate( 'Y-m-d\TH:i:s\Z', $to->getTimestamp() );
+
 		foreach ( self::busy_calendar_ids() as $id ) {
+			// Ganztaegige Eintraege einzeln entscheiden: dafuer die Eintraege selbst lesen.
+			if ( $allday && self::can_read_details( $id ) ) {
+				$events = self::list_events(
+					$id,
+					array(
+						'singleEvents' => 'true',
+						'timeMin'      => $time_min,
+						'timeMax'      => $time_max,
+					)
+				);
+				if ( ! is_wp_error( $events ) ) {
+					$busy = array_merge( $busy, FFBooking_Allday::busy_from_events( $id, $events, FFBooking_Allday::choices(), ffbooking_timezone() ) );
+					continue;
+				}
+				// Kein Einblick in Einzelheiten: wie bisher ueber freeBusy, dort zaehlen ganztaegige Eintraege als belegt.
+			}
+			$fb_ids[] = $id;
+		}
+
+		if ( ! $fb_ids ) {
+			set_transient( $cache_key, $busy, 120 );
+			return $busy;
+		}
+
+		$items = array();
+		foreach ( $fb_ids as $id ) {
 			$items[] = array( 'id' => $id );
 		}
 
@@ -449,8 +552,8 @@ class FFBooking_Google {
 			'POST',
 			'/freeBusy',
 			array(
-				'timeMin' => gmdate( 'Y-m-d\TH:i:s\Z', $from->getTimestamp() ),
-				'timeMax' => gmdate( 'Y-m-d\TH:i:s\Z', $to->getTimestamp() ),
+				'timeMin' => $time_min,
+				'timeMax' => $time_max,
 				'items'   => $items,
 			)
 		);
@@ -466,8 +569,6 @@ class FFBooking_Google {
 			return $result;
 		}
 
-		$ziel = (string) ffbooking_get_setting( 'google_calendar_id', 'primary' );
-		$busy = array();
 		if ( ! empty( $result['calendars'] ) && is_array( $result['calendars'] ) ) {
 			foreach ( $result['calendars'] as $kalender_id => $calendar ) {
 				// Google meldet Probleme pro Kalender, nicht als HTTP-Fehler.

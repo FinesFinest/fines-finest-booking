@@ -34,6 +34,7 @@ require_once FFBOOKING_DIR . 'includes/class-ffb-install.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-event-types.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-bookings.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-availability.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-allday.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-google.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-google-check.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-google-wizard.php';
@@ -189,6 +190,7 @@ function ffbooking_default_settings() {
 		'logo_widget'           => 0,
 		'load_css'              => 1,
 		'show_end_time'         => 0,
+		'allday_smart'          => 0,
 		'delete_on_uninstall'   => 0,
 	);
 }
