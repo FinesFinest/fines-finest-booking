@@ -13,6 +13,9 @@
  * Muster wie Buchung und Absage. Die Seite darf nur die Werte aus
  * FFBooking_Invites::allowed_writes() schreiben, dazu die Google-Token nach der Rueckkehr.
  *
+ * Vorschau fuer das Backend: ?ffbooking_setup=preview&kind=<Art> mit Nonce und manage_options zeigt
+ * dieselbe Anleitung ohne Link. Formulare und Buttons sind darin ausgeschaltet, nichts wird gespeichert.
+ *
  * @package FinesFinestBooking
  */
 
@@ -33,6 +36,13 @@ class FFBooking_Setup_Page {
 	protected static $found = array();
 
 	/**
+	 * Vorschau fuer das Backend: Formulare aus, keine gespeicherten Werte.
+	 *
+	 * @var bool
+	 */
+	protected static $preview = false;
+
+	/**
 	 * Hooks registrieren.
 	 */
 	public static function init() {
@@ -51,6 +61,10 @@ class FFBooking_Setup_Page {
 		// phpcs:enable
 
 		self::send_headers();
+
+		if ( 'preview' === $param ) {
+			self::render_preview();
+		}
 
 		if ( ! is_ssl() && ! self::is_local() ) {
 			if ( 0 === strpos( (string) home_url(), 'https://' ) && isset( $_SERVER['HTTP_HOST'], $_SERVER['REQUEST_URI'] ) ) {
@@ -216,6 +230,9 @@ class FFBooking_Setup_Page {
 	 * @param string $action Aktion des Formulars.
 	 */
 	public static function form_fields( $action ) {
+		if ( self::$preview ) {
+			return;
+		}
 		$issued = time();
 		$hash   = isset( self::$found['hash'] ) ? self::$found['hash'] : '';
 		?>
@@ -522,6 +539,68 @@ class FFBooking_Setup_Page {
 	}
 
 	/**
+	 * Adresse der Vorschau einer Anleitung, nur fuer das Backend.
+	 *
+	 * @param string $kind Art.
+	 * @return string
+	 */
+	public static function preview_url( $kind ) {
+		return wp_nonce_url(
+			add_query_arg(
+				array(
+					'ffbooking_setup' => 'preview',
+					'kind'            => $kind,
+				),
+				home_url( '/' )
+			),
+			'ffbooking_setup_preview'
+		);
+	}
+
+	/**
+	 * Vorschau einer Anleitung fuer die Webdesignerin. Ohne Link, ohne Speichern.
+	 */
+	protected static function render_preview() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Nonce wird hier geprueft.
+		$nonce = isset( $_GET['_wpnonce'] ) && is_string( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+		$kind  = isset( $_GET['kind'] ) && is_string( $_GET['kind'] ) ? sanitize_key( wp_unslash( $_GET['kind'] ) ) : '';
+		// phpcs:enable
+		if ( ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( $nonce, 'ffbooking_setup_preview' ) || ! in_array( $kind, FFBooking_Invites::kinds(), true ) ) {
+			self::render_message( 'error', __( 'This preview only works for administrators who are logged in. Open it again from the backend.', 'fines-finest-booking' ) );
+		}
+
+		self::$preview = true;
+		self::page_start();
+		self::notice( 'info', __( 'Preview. This is the page the link opens. Fields and buttons are switched off here, nothing is saved.', 'fines-finest-booking' ) );
+		self::render_personal_message( $kind );
+		if ( 'google' === $kind ) {
+			self::render_google( array() );
+		} elseif ( 'brevo' === $kind ) {
+			self::render_brevo();
+		} else {
+			self::render_allday();
+		}
+		?>
+		<p class="ffb-setup__muted">
+		<?php
+		/* translators: %s: date and time until the link is valid */
+		echo esc_html( sprintf( __( 'This link is valid until %s.', 'fines-finest-booking' ), FFBooking_Mailer::format_timestamp( time() + FFBooking_Invites::default_days( $kind ) * DAY_IN_SECONDS ) ) );
+		?>
+		</p>
+		<?php
+		self::page_end();
+	}
+
+	/**
+	 * Schaltet Felder und Buttons in der Vorschau aus.
+	 */
+	protected static function off() {
+		if ( self::$preview ) {
+			echo ' disabled';
+		}
+	}
+
+	/**
 	 * Name oder Adresse der Kundin fuer die Mails an die Webdesignerin.
 	 *
 	 * @return string
@@ -667,15 +746,17 @@ class FFBooking_Setup_Page {
 	}
 
 	/**
-	 * Persoenliche Nachricht der Webdesignerin, nur als Text.
+	 * Ergaenzung zur Anleitung, nur als Text.
+	 *
+	 * @param string $kind Art.
 	 */
-	protected static function render_personal_message() {
-		$data = FFBooking_Invites::data();
-		if ( '' === trim( $data['client']['message'] ) ) {
+	protected static function render_personal_message( $kind ) {
+		$note = FFBooking_Invites::note( $kind );
+		if ( '' === trim( $note ) ) {
 			return;
 		}
 		?>
-		<blockquote class="ffb-setup__message"><p><?php echo nl2br( esc_html( $data['client']['message'] ) ); ?></p></blockquote>
+		<blockquote class="ffb-setup__message"><p><?php echo nl2br( esc_html( $note ) ); ?></p></blockquote>
 		<?php
 	}
 
@@ -689,7 +770,7 @@ class FFBooking_Setup_Page {
 		$rec   = FFBooking_Invites::record( $kind );
 
 		self::page_start();
-		self::render_personal_message();
+		self::render_personal_message( $kind );
 		if ( $flash ) {
 			self::notice( $flash['type'], $flash['text'] );
 		}
@@ -718,10 +799,10 @@ class FFBooking_Setup_Page {
 	 * @param array $rec Datensatz.
 	 */
 	protected static function render_google( $rec ) {
-		$client_id = (string) ffbooking_get_setting( 'google_client_id' );
-		$secret    = (string) ffbooking_get_setting( 'google_client_secret' );
+		$client_id = self::$preview ? '' : (string) ffbooking_get_setting( 'google_client_id' );
+		$secret    = self::$preview ? '' : (string) ffbooking_get_setting( 'google_client_secret' );
 		$format    = FFBooking_Google_Check::format_check( $client_id, $secret );
-		$check     = isset( $rec['check'] ) && is_array( $rec['check'] ) && isset( $rec['check']['fingerprint'] ) && hash_equals( (string) $rec['check']['fingerprint'], self::client_fingerprint() ) ? $rec['check'] : null;
+		$check     = ! self::$preview && isset( $rec['check'] ) && is_array( $rec['check'] ) && isset( $rec['check']['fingerprint'] ) && hash_equals( (string) $rec['check']['fingerprint'], self::client_fingerprint() ) ? $rec['check'] : null;
 		$fehler    = false;
 		if ( $check ) {
 			foreach ( $check['items'] as $item ) {
@@ -747,13 +828,13 @@ class FFBooking_Setup_Page {
 					<?php self::form_fields( 'google_save' ); ?>
 					<p>
 						<label for="ffb-cid"><?php esc_html_e( 'Client ID', 'fines-finest-booking' ); ?></label>
-						<input id="ffb-cid" name="ffb_client_id" type="text" value="<?php echo esc_attr( $client_id ); ?>" spellcheck="false">
+						<input id="ffb-cid" name="ffb_client_id" type="text" value="<?php echo esc_attr( $client_id ); ?>" spellcheck="false"<?php self::off(); ?>>
 					</p>
 					<p>
 						<label for="ffb-cs"><?php esc_html_e( 'Client secret', 'fines-finest-booking' ); ?></label>
-						<input id="ffb-cs" name="ffb_client_secret" type="password" value="" autocomplete="new-password" spellcheck="false" placeholder="<?php echo esc_attr( FFBooking_Secrets::has( 'google_client_secret' ) ? __( 'Saved. Leave empty to keep it.', 'fines-finest-booking' ) : '' ); ?>">
+						<input id="ffb-cs" name="ffb_client_secret" type="password" value="" autocomplete="new-password" spellcheck="false" placeholder="<?php echo esc_attr( ! self::$preview && FFBooking_Secrets::has( 'google_client_secret' ) ? __( 'Saved. Leave empty to keep it.', 'fines-finest-booking' ) : '' ); ?>"<?php self::off(); ?>>
 					</p>
-					<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Check and save', 'fines-finest-booking' ); ?></button></p>
+					<p><button type="submit" class="button button-primary"<?php self::off(); ?>><?php esc_html_e( 'Check and save', 'fines-finest-booking' ); ?></button></p>
 				</form>
 				<?php
 				if ( $check ) {
@@ -769,6 +850,7 @@ class FFBooking_Setup_Page {
 				<?php if ( '' !== $auth_url ) : ?>
 					<p><a class="button button-primary" href="<?php echo esc_url( $auth_url ); ?>"><?php esc_html_e( 'Connect with Google', 'fines-finest-booking' ); ?></a></p>
 				<?php else : ?>
+					<p><button type="button" class="button button-primary" disabled><?php esc_html_e( 'Connect with Google', 'fines-finest-booking' ); ?></button></p>
 					<p class="ffb-setup__muted"><?php esc_html_e( 'Available as soon as step 5 is done.', 'fines-finest-booking' ); ?></p>
 				<?php endif; ?>
 				<?php FFBooking_Google_Wizard::step_close(); ?>
@@ -790,9 +872,9 @@ class FFBooking_Setup_Page {
 				<?php self::form_fields( 'brevo_save' ); ?>
 				<p>
 					<label for="ffb-brevo-key"><?php esc_html_e( 'Brevo API key', 'fines-finest-booking' ); ?></label>
-					<input id="ffb-brevo-key" name="ffb_brevo_key" type="password" value="" autocomplete="new-password" spellcheck="false">
+					<input id="ffb-brevo-key" name="ffb_brevo_key" type="password" value="" autocomplete="new-password" spellcheck="false"<?php self::off(); ?>>
 				</p>
-				<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Check and save', 'fines-finest-booking' ); ?></button></p>
+				<p><button type="submit" class="button button-primary"<?php self::off(); ?>><?php esc_html_e( 'Check and save', 'fines-finest-booking' ); ?></button></p>
 			</form>
 			<p class="ffb-setup__muted"><?php esc_html_e( 'The plugin first asks Brevo whether the key works. Only then does it save it, encrypted. Nobody gets to see it afterwards.', 'fines-finest-booking' ); ?></p>
 		</section>
@@ -806,7 +888,12 @@ class FFBooking_Setup_Page {
 		?>
 		<section class="ffb-setup__card">
 			<h2><?php esc_html_e( 'All-day entries in your calendar', 'fines-finest-booking' ); ?></h2>
-			<?php if ( ! FFBooking_Google::is_connected() ) : ?>
+			<?php if ( self::$preview ) : ?>
+				<p><?php esc_html_e( 'Google marks all-day entries as busy. A birthday then prevents bookings for the whole day. Here you decide which all-day entries prevent bookings. Entries with a time always prevent bookings at their time. Your Google Calendar stays as it is.', 'fines-finest-booking' ); ?></p>
+				<p class="ffb-setup__muted"><?php esc_html_e( 'Here follows the list of all-day entries from the Google Calendar, the same as in the All-day entries tab. For each entry or each recurring series a switch decides whether it prevents bookings.', 'fines-finest-booking' ); ?></p>
+				<p><?php esc_html_e( 'Saved everything? Then click Done. The link stops working afterwards.', 'fines-finest-booking' ); ?></p>
+				<p><button type="button" class="button" disabled><?php esc_html_e( 'Done', 'fines-finest-booking' ); ?></button></p>
+			<?php elseif ( ! FFBooking_Google::is_connected() ) : ?>
 				<?php self::notice( 'error', __( 'Your Google Calendar is not connected right now. This step only works with the connection. Please contact the person who sent you the link.', 'fines-finest-booking' ) ); ?>
 			<?php else : ?>
 				<p><?php esc_html_e( 'Google marks all-day entries as busy. A birthday then prevents bookings for the whole day. Here you decide which all-day entries prevent bookings. Entries with a time always prevent bookings at their time. Your Google Calendar stays as it is.', 'fines-finest-booking' ); ?></p>

@@ -293,9 +293,16 @@ class InvitesTest extends TestCase {
 	}
 
 	public function test_message_clipped_to_thousand_characters() {
-		FFBooking_Invites::save_client( 'Anna', 'anna@example.com', str_repeat( 'ä', 1200 ) );
+		FFBooking_Invites::save_note( 'brevo', str_repeat( 'ä', 1200 ) );
 
-		$this->assertSame( 1000, mb_strlen( FFBooking_Invites::data()['client']['message'] ) );
+		$this->assertSame( 1000, mb_strlen( FFBooking_Invites::note( 'brevo' ) ) );
+		$this->assertSame( '', FFBooking_Invites::note( 'google' ) );
+	}
+
+	public function test_note_only_for_known_kinds() {
+		FFBooking_Invites::save_note( 'anything', 'Hallo' );
+
+		$this->assertArrayNotHasKey( 'anything', FFBooking_Invites::data()['notes'] );
 	}
 
 	public function test_designer_falls_back_to_admin_email() {

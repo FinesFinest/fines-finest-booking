@@ -1265,14 +1265,14 @@ class FFBooking_Admin {
 			$google_schlecht = __( 'Without the connection, appointments are not added to your calendar and busy times are not checked.', 'fines-finest-booking' );
 		}
 
-		// Einrichtung per Link: Wartet die Aufgabe auf die Kundin, verweist der Punkt auf den Reiter.
-		$einladung = FFBooking_Invites::data();
+		// Einrichtung per Link: Geht die Aufgabe per Link raus, zeigt der Punkt den Stand des Links und verweist auf den Reiter.
+		$einladung   = FFBooking_Invites::data();
 		$google_link = '#ffb-google';
 		$google_tun  = __( 'Go to Google setup', 'fines-finest-booking' );
 		if ( 'link' === $einladung['mode']['google'] && ! FFBooking_Google::is_connected() ) {
-			$google_schlecht = FFBooking_Invites_Admin::status_text( 'google' );
+			$google_schlecht = FFBooking_Invites_Admin::way_text( 'google' );
 			$google_link     = '#ffb-tab-invite';
-			$google_tun      = __( 'Open setup by link', 'fines-finest-booking' );
+			$google_tun      = __( 'Go to setup by link', 'fines-finest-booking' );
 		}
 
 		$punkte = array(
@@ -1326,15 +1326,25 @@ class FFBooking_Admin {
 			),
 		);
 
-		// Brevo ist freiwillig. Nur wenn die Kundin den Schluessel per Link eintragen soll, steht es im Einrichtungsstand.
+		// Brevo und ganztaegige Eintraege sind freiwillig. Gehen sie per Link raus, stehen sie im Einrichtungsstand.
 		if ( 'link' === $einladung['mode']['brevo'] ) {
 			$punkte[] = array(
 				'ok'       => FFBooking_Brevo::is_configured(),
 				'titel'    => __( 'Brevo key entered', 'fines-finest-booking' ),
 				'gut'      => __( 'Saved.', 'fines-finest-booking' ),
-				'schlecht' => FFBooking_Invites_Admin::status_text( 'brevo' ),
+				'schlecht' => FFBooking_Invites_Admin::way_text( 'brevo' ),
 				'link'     => '#ffb-tab-invite',
-				'aktion'   => __( 'Open setup by link', 'fines-finest-booking' ),
+				'aktion'   => __( 'Go to setup by link', 'fines-finest-booking' ),
+			);
+		}
+		if ( 'link' === $einladung['mode']['allday'] ) {
+			$punkte[] = array(
+				'ok'       => 'done' === FFBooking_Invites::current_status( 'allday' ),
+				'titel'    => __( 'All-day entries decided', 'fines-finest-booking' ),
+				'gut'      => FFBooking_Invites_Admin::way_text( 'allday' ),
+				'schlecht' => FFBooking_Invites_Admin::way_text( 'allday' ),
+				'link'     => '#ffb-tab-invite',
+				'aktion'   => __( 'Go to setup by link', 'fines-finest-booking' ),
 			);
 		}
 
@@ -1380,6 +1390,8 @@ class FFBooking_Admin {
 			</ul>
 
 			<?php
+			FFBooking_Invites_Admin::render_status_overview();
+
 			$zeitzone = wp_timezone_string();
 			$utc_only = (bool) preg_match( '/^[+-]?\d{2}:\d{2}$|^UTC/i', $zeitzone );
 			?>

@@ -8,7 +8,8 @@
  * Geheimnis des Plugins, nie der Link selbst. Jede Art hat hoechstens einen aktiven Link.
  *
  * Alles liegt in der Option ffbooking_invites (autoload aus):
- * client (name, email, message), mode (Art => self oder link), links (Art => Datensatz).
+ * client (name, email), notes (Art => Ergaenzung zur Anleitung), mode (Art => self oder link),
+ * links (Art => Datensatz).
  *
  * @package FinesFinestBooking
  */
@@ -125,10 +126,15 @@ class FFBooking_Invites {
 
 		$client = isset( $data['client'] ) && is_array( $data['client'] ) ? $data['client'] : array();
 		$data['client'] = array(
-			'name'    => isset( $client['name'] ) ? (string) $client['name'] : '',
-			'email'   => isset( $client['email'] ) ? (string) $client['email'] : '',
-			'message' => isset( $client['message'] ) ? (string) $client['message'] : '',
+			'name'  => isset( $client['name'] ) ? (string) $client['name'] : '',
+			'email' => isset( $client['email'] ) ? (string) $client['email'] : '',
 		);
+
+		$notes         = isset( $data['notes'] ) && is_array( $data['notes'] ) ? $data['notes'] : array();
+		$data['notes'] = array();
+		foreach ( self::kinds() as $kind ) {
+			$data['notes'][ $kind ] = isset( $notes[ $kind ] ) ? (string) $notes[ $kind ] : '';
+		}
 
 		$mode  = isset( $data['mode'] ) && is_array( $data['mode'] ) ? $data['mode'] : array();
 		$links = isset( $data['links'] ) && is_array( $data['links'] ) ? $data['links'] : array();
@@ -674,24 +680,49 @@ class FFBooking_Invites {
 	}
 
 	/**
-	 * Speichert Name, Mailadresse und persoenliche Nachricht der Kundin.
+	 * Speichert Name und Mailadresse der Person, die die Links bekommt.
 	 *
-	 * @param string $name    Name.
-	 * @param string $email   Mailadresse.
-	 * @param string $message Nachricht, nur Text, hoechstens 1.000 Zeichen.
+	 * @param string $name  Name.
+	 * @param string $email Mailadresse.
 	 */
-	public static function save_client( $name, $email, $message ) {
+	public static function save_client( $name, $email ) {
 		$data           = self::data();
 		$data['client'] = array(
-			'name'    => (string) $name,
-			'email'   => (string) $email,
-			'message' => self::clip_message( $message ),
+			'name'  => (string) $name,
+			'email' => (string) $email,
 		);
 		self::save_data( $data );
 	}
 
 	/**
-	 * Kuerzt die persoenliche Nachricht auf 1.000 Zeichen.
+	 * Speichert die Ergaenzung zur Anleitung eines Links.
+	 *
+	 * @param string $kind Art.
+	 * @param string $text Ergaenzung, nur Text, hoechstens 1.000 Zeichen.
+	 */
+	public static function save_note( $kind, $text ) {
+		if ( ! in_array( $kind, self::kinds(), true ) ) {
+			return;
+		}
+		$data                   = self::data();
+		$data['notes'][ $kind ] = self::clip_message( $text );
+		self::save_data( $data );
+	}
+
+	/**
+	 * Ergaenzung zur Anleitung eines Links.
+	 *
+	 * @param string $kind Art.
+	 * @return string
+	 */
+	public static function note( $kind ) {
+		$data = self::data();
+
+		return isset( $data['notes'][ $kind ] ) ? $data['notes'][ $kind ] : '';
+	}
+
+	/**
+	 * Kuerzt die Ergaenzung auf 1.000 Zeichen.
 	 *
 	 * @param string $message Nachricht.
 	 * @return string

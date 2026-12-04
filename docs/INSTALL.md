@@ -133,22 +133,24 @@ Eine Sache noch: Eine Terminbuchung ist keine Newsletter-Einwilligung. Nimm eine
 
 ## 5b. Einrichtung per Link
 
-Seit 1.9.0. Für Webdesigner*innen, die den Buchungskalender für eine Kund*in einrichten. Statt dir Zugangsdaten per E-Mail oder Chat schicken zu lassen, schickst du deiner Kund*in einen Link. Sie erledigt die Aufgabe selbst, du siehst nur den Stand.
+Seit 1.9.0. Für alle, die den Buchungskalender für jemand anderen einrichten. Statt dir Zugangsdaten per E-Mail oder Chat schicken zu lassen, schickst du einen Link. Wer ihn bekommt, erledigt die Aufgabe selbst. Du siehst nur den Stand.
 
-**Einstellungen → Einrichtung per Link**.
+**Einstellungen → Einrichtung per Link**. Den Stand siehst du auch oben im Kasten „Einrichtung“: Dort steht je Aufgabe, ob du sie selbst machst oder per Link verschickst, und wie weit der Link ist.
 
-1. Trag Name und E-Mail-Adresse deiner Kund*in ein. Die persönliche Nachricht ist freiwillig, nur Text, höchstens 1.000 Zeichen. Sie steht oben in der E-Mail und auf der Seite.
-2. Wähl je Aufgabe „Mach ich selbst“ oder „Macht meine Kund*in“ und speichere. Mischen geht.
-3. Für jede Aufgabe deiner Kund*in gibt es einen eigenen Link:
-   - **Link 1: Google-Kalender.** Deine Kund*in legt das Google-Projekt in ihrem eigenen Google-Konto an, trägt Client-ID und Client-Secret ein und verbindet. Das Plugin prüft die Werte gleich bei Google.
-   - **Link 2: Brevo-Schlüssel.** Deine Kund*in trägt ihren API-Key ein. Das Plugin speichert ihn erst, wenn Brevo ihn angenommen hat, und dann verschlüsselt.
-   - **Link 3: Ganztägige Einträge.** Geht erst, wenn Google verbunden ist. Deine Kund*in sieht dieselbe Liste wie der Reiter „Ganztägige Einträge“ und entscheidet, welche Einträge Buchungen verhindern. Die Fertig-Seite von Link 1 bietet diesen Schritt auch gleich an.
-4. Wähl die Gültigkeit: 24 Stunden, 3 Tage oder 7 Tage, bei Link 3 auch 14 Tage. Ab Werk 7 Tage, bei Link 3 14 Tage.
-5. **Link schicken** verschickt die E-Mail. Absender ist deine Website, Antworten gehen an dich. **Link kopieren** zeigt den Link genau einmal, zum Beispiel für einen Messenger. Unter **Vorschau der E-Mail** siehst du vorher, was ankommt.
+1. Trag unter **Wer bekommt die Links?** Name und E-Mail-Adresse ein.
+2. Wähl unter **Wer macht was?** je Aufgabe „Mach ich selbst“ oder „Per Link verschicken“ und speichere. Mischen geht.
+3. Für jede Aufgabe per Link gibt es einen eigenen Kasten mit eigenem Link:
+   - **Link 1: Google-Kalender.** Das Google-Projekt entsteht in dem Google-Konto, dem der Kalender gehört. Auf der Seite werden Client-ID und Client-Secret eingetragen und verbunden. Das Plugin prüft die Werte gleich bei Google.
+   - **Link 2: Brevo-Schlüssel.** Auf der Seite wird der API-Key eingetragen. Das Plugin speichert ihn erst, wenn Brevo ihn angenommen hat, und dann verschlüsselt.
+   - **Link 3: Ganztägige Einträge.** Geht erst, wenn Google verbunden ist. Die Seite zeigt dieselbe Liste wie der Reiter „Ganztägige Einträge“. Dort wird entschieden, welche Einträge Buchungen verhindern. Die Fertig-Seite von Link 1 bietet diesen Schritt auch gleich an.
+4. **Anleitung hinter dem Link ansehen** öffnet die Seite, die der Link öffnet, als Vorschau in einem neuen Tab. Felder und Buttons sind dort ausgeschaltet.
+5. Unter **Ergänzung zur Anleitung** kannst du je Link etwas Eigenes dazuschreiben, zum Beispiel „Wie am Telefon besprochen …“. Freiwillig, nur Text, höchstens 1.000 Zeichen. Die Ergänzung steht in der E-Mail und auf der Seite über der Anleitung. Die Anleitung selbst ist immer dabei. **Nur Ergänzung speichern** speichert sie, ohne einen Link zu erstellen.
+6. Wähl die Gültigkeit: 24 Stunden, 3 Tage oder 7 Tage, bei Link 3 auch 14 Tage. Ab Werk 7 Tage, bei Link 3 14 Tage.
+7. **Link schicken** verschickt die E-Mail. Absender ist deine Website, Antworten gehen an dich. **Link kopieren** zeigt den Link genau einmal, zum Beispiel für einen Messenger. Unter **Vorschau der E-Mail** siehst du vorher, was ankommt.
 
-**Wichtig bei Link 1:** Im Google-Client deiner Kund*in muss eine zweite Weiterleitungs-URI stehen: `https://deine-domain.de/?ffbooking_setup=google`. Die Einrichtungsseite zeigt sie deiner Kund*in mit einem Button zum Kopieren, und du bekommst sie in der E-Mail nach dem Verschicken noch einmal. Fehlt sie, meldet Google beim Verbinden `redirect_uri_mismatch`.
+**Wichtig bei Link 1:** Im Google-Client muss eine zweite Weiterleitungs-URI stehen: `https://deine-domain.de/?ffbooking_setup=google`. Die Einrichtungsseite zeigt sie mit einem Button zum Kopieren. Du bekommst sie in der E-Mail nach dem Verschicken noch einmal. Fehlt sie, meldet Google beim Verbinden `redirect_uri_mismatch`.
 
-Der Stand steht in jedem Kasten: wartet, geöffnet, erledigt, abgelaufen, gesperrt oder widerrufen. Für jeden erledigten Link bekommst du eine E-Mail. Nach Link 2 wählst du im Reiter Brevo noch die Liste aus, das geht mit dem gespeicherten Schlüssel.
+Der Stand steht in jedem Kasten: noch nicht verschickt, verschickt, geöffnet, erledigt, abgelaufen, gesperrt oder widerrufen. Für jeden erledigten Link bekommst du eine E-Mail. Nach Link 2 wählst du im Reiter Brevo noch die Liste aus, das geht mit dem gespeicherten Schlüssel.
 
 So ist der Link geschützt:
 
@@ -161,7 +163,7 @@ So ist der Link geschützt:
 
 Grenze: Wer Admin-Zugang zur Website hat, kann gespeicherte Schlüssel technisch trotzdem auslesen. Der Link verhindert nur, dass sie per E-Mail oder Chat verschickt werden.
 
-Blockiert Brevo Anfragen wegen der Einstellung *Sicherheit → Autorisierte IPs*, erkennt das Plugin das und sagt deiner Kund*in, was sie in Brevo umstellen muss.
+Blockiert Brevo Anfragen wegen der Einstellung *Sicherheit → Autorisierte IPs*, erkennt das Plugin das. Die Seite sagt dann, was in Brevo umzustellen ist.
 
 ---
 

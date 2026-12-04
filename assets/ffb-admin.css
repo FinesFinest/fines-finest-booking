@@ -98,6 +98,29 @@
 
 .ffb-admin .ffb-status__warn { color: #b32d2e; }
 
+.ffb-admin .ffb-status__invite {
+	margin: 1em 0 0;
+	padding-top: .75em;
+	border-top: 1px solid #f0f0f1;
+	color: #50575e;
+}
+
+.ffb-admin .ffb-status__invite p { margin: 0 0 .4em; }
+.ffb-admin .ffb-status__invite strong { color: #1d2327; margin-right: .6em; }
+.ffb-admin .ffb-status__invite ul { margin: 0 0 .4em 1.2em; list-style: disc; }
+.ffb-admin .ffb-status__invite li { display: list-item; margin: 0 0 .2em; }
+
+.ffb-admin .ffb-invite-box {
+	max-width: 60em;
+	margin: 1.5em 0 0;
+	padding: 4px 16px 12px;
+	border: 1px solid #dcdcde;
+	background: #fff;
+}
+
+.ffb-admin .ffb-invite-box h4 { margin: 1.2em 0 .3em; }
+.ffb-admin .ffb-invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
 /* ---------- Aufklappbare Hilfe ---------- */
 .ffb-admin .ffb-hint-toggle {
 	width: 20px;
@@ -328,3 +351,6 @@
 	background: #f0f6fc;
 	border-left: 4px solid #72aee6;
 }
+
+/* WordPress setzt den Rand von Labels in Tabellen mit !important auf 0, sonst kleben die Auswahlknoepfe aneinander. */
+.ffb-admin .ffb-invite .form-table td fieldset label { margin: .35em 1.5em .5em 0 !important; }
