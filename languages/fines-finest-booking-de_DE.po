@@ -288,7 +288,7 @@ msgstr "Google-Kalender verbunden"
 #. translators: %s: email address of the connected Google account
 #: includes/class-ffb-admin.php:1284
 #: includes/class-ffb-admin.php:2315
-#: includes/class-ffb-invites-admin.php:295
+#: includes/class-ffb-invites-admin.php:333
 #, php-format
 msgid "Connected as %s"
 msgstr "Verbunden als %s"
@@ -569,8 +569,8 @@ msgstr "Status"
 #: includes/class-ffb-admin.php:1738
 #: includes/class-ffb-admin.php:2338
 #: includes/class-ffb-google-wizard.php:61
-#: includes/class-ffb-invites-admin.php:372
-#: includes/class-ffb-invites-admin.php:520
+#: includes/class-ffb-invites-admin.php:405
+#: includes/class-ffb-invites-admin.php:553
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -812,7 +812,7 @@ msgstr "Nach dem ersten Speichern kannst du dir hier den Buchungskalender ansehe
 #: includes/class-ffb-admin.php:2210
 #: includes/class-ffb-admin.php:2212
 #: includes/class-ffb-admin.php:2802
-#: includes/class-ffb-invites-admin.php:407
+#: includes/class-ffb-invites-admin.php:440
 msgid "Save"
 msgstr "Speichern"
 
@@ -1993,7 +1993,7 @@ msgid "Appointment confirmed"
 msgstr "Termin bestätigt"
 
 #: includes/class-ffb-admin.php:1489
-#: includes/class-ffb-invites-admin.php:383
+#: includes/class-ffb-invites-admin.php:416
 #: includes/class-ffb-mailer.php:653
 #: includes/class-ffb-privacy.php:83
 #: includes/class-ffb-shortcode.php:349
@@ -2001,7 +2001,7 @@ msgid "Name"
 msgstr "Name"
 
 #: includes/class-ffb-admin.php:1493
-#: includes/class-ffb-invites-admin.php:387
+#: includes/class-ffb-invites-admin.php:420
 #: includes/class-ffb-mailer.php:654
 #: includes/class-ffb-privacy.php:87
 #: includes/class-ffb-shortcode.php:350
@@ -2950,8 +2950,8 @@ msgid "List loaded from Google at %s. Changes in Google show up here after at mo
 msgstr "Liste um %s aus Google geladen. Änderungen in Google erscheinen hier nach höchstens zehn Minuten."
 
 #: includes/class-ffb-admin.php:2258
-#: includes/class-ffb-invites-admin.php:270
-#: includes/class-ffb-invites-admin.php:359
+#: includes/class-ffb-invites-admin.php:300
+#: includes/class-ffb-invites-admin.php:392
 msgid "Setup by link"
 msgstr "Einrichtung per Link"
 
@@ -3006,7 +3006,7 @@ msgid "The email could not be sent. The link was created anyway. Copy it below a
 msgstr "Die E-Mail ließ sich nicht verschicken. Der Link ist trotzdem erstellt. Kopier ihn unten und schick ihn selbst."
 
 #: includes/class-ffb-invites-admin.php:73
-#: includes/class-ffb-invites-admin.php:364
+#: includes/class-ffb-invites-admin.php:397
 msgid "Setup links only work when your website can be reached over https."
 msgstr "Einladungslinks gehen nur, wenn deine Website über https erreichbar ist."
 
@@ -3045,18 +3045,18 @@ msgid "No link sent yet."
 msgstr "Noch kein Link verschickt."
 
 #. translators: %s: last four characters of the key
-#: includes/class-ffb-invites-admin.php:300
+#: includes/class-ffb-invites-admin.php:338
 #, php-format
 msgid "Key saved, ends in …%s"
 msgstr "Schlüssel gespeichert, endet auf …%s"
 
 #. translators: %s: last four characters of the key
-#: includes/class-ffb-invites-admin.php:300
+#: includes/class-ffb-invites-admin.php:338
 msgid "Key saved."
 msgstr "Schlüssel gespeichert."
 
 #. translators: %d: number of all-day entries
-#: includes/class-ffb-invites-admin.php:305
+#: includes/class-ffb-invites-admin.php:343
 #, php-format
 msgid "%d entry decided"
 msgid_plural "%d entries decided"
@@ -3064,34 +3064,34 @@ msgstr[0] "%d Eintrag entschieden"
 msgstr[1] "%d Einträge entschieden"
 
 #. translators: 1: email address, 2: date and time
-#: includes/class-ffb-invites-admin.php:309
+#: includes/class-ffb-invites-admin.php:347
 #, php-format
 msgid "Sent to %1$s on %2$s."
 msgstr "Am %2$s an %1$s verschickt."
 
 #. translators: %s: date and time
-#: includes/class-ffb-invites-admin.php:313
+#: includes/class-ffb-invites-admin.php:351
 #, php-format
 msgid "Valid until %s."
 msgstr "Gültig bis %s."
 
-#: includes/class-ffb-invites-admin.php:326
+#: includes/class-ffb-invites-admin.php:364
 msgid "24 hours"
 msgstr "24 Stunden"
 
-#: includes/class-ffb-invites-admin.php:327
+#: includes/class-ffb-invites-admin.php:365
 msgid "3 days"
 msgstr "3 Tage"
 
-#: includes/class-ffb-invites-admin.php:328
+#: includes/class-ffb-invites-admin.php:366
 msgid "7 days"
 msgstr "7 Tage"
 
-#: includes/class-ffb-invites-admin.php:329
+#: includes/class-ffb-invites-admin.php:367
 msgid "14 days"
 msgstr "14 Tage"
 
-#: includes/class-ffb-invites-admin.php:332
+#: includes/class-ffb-invites-admin.php:370
 msgid "Valid for"
 msgstr "Gültig für"
 
@@ -3108,70 +3108,66 @@ msgstr "Brevo-Schlüssel eintragen"
 msgid "Decide on all-day entries"
 msgstr "Ganztägige Einträge festlegen"
 
-#: includes/class-ffb-invites-admin.php:361
+#: includes/class-ffb-invites-admin.php:394
 msgid "Anyone with admin access to this website can technically still read stored keys. The link prevents them from being sent by email or chat."
 msgstr "Wer Admin-Zugang zu dieser Website hat, kann gespeicherte Schlüssel technisch trotzdem auslesen. Der Link verhindert, dass sie per E-Mail oder Chat verschickt werden."
 
-#: includes/class-ffb-invites-admin.php:370
+#: includes/class-ffb-invites-admin.php:403
 msgid "Copy the link now. It is shown here only this once."
 msgstr "Kopier den Link jetzt. Er steht hier nur dieses eine Mal."
 
-#: includes/class-ffb-invites-admin.php:392
+#: includes/class-ffb-invites-admin.php:425
 msgid "Who does what?"
 msgstr "Wer macht was?"
 
 #: includes/class-ffb-invites-admin.php:257
-#: includes/class-ffb-invites-admin.php:399
+#: includes/class-ffb-invites-admin.php:432
 msgid "I do it myself"
 msgstr "Mach ich selbst"
 
-#: includes/class-ffb-invites-admin.php:406
+#: includes/class-ffb-invites-admin.php:439
 msgid "Switching a task back to \"I do it myself\" makes an open link for it stop working."
 msgstr "Stellst du eine Aufgabe zurück auf „Mach ich selbst“, funktioniert ein offener Link dafür nicht mehr."
 
-#: includes/class-ffb-invites-admin.php:414
+#: includes/class-ffb-invites-admin.php:448
 msgid "You do this yourself."
 msgstr "Das machst du selbst."
 
-#: includes/class-ffb-invites-admin.php:416
-msgid "Go to the tab"
-msgstr "Zum Reiter"
-
-#: includes/class-ffb-invites-admin.php:442
+#: includes/class-ffb-invites-admin.php:475
 msgid "Available once Google is connected. The page at the end of link 1 also offers this step straight away."
 msgstr "Geht, sobald Google verbunden ist. Die Seite am Ende von Link 1 bietet diesen Schritt auch gleich selbst an."
 
-#: includes/class-ffb-invites-admin.php:444
+#: includes/class-ffb-invites-admin.php:477
 msgid "Google is already connected. No link needed."
 msgstr "Google ist schon verbunden. Du brauchst keinen Link."
 
-#: includes/class-ffb-invites-admin.php:472
+#: includes/class-ffb-invites-admin.php:505
 msgid "Send link"
 msgstr "Link schicken"
 
-#: includes/class-ffb-invites-admin.php:473
+#: includes/class-ffb-invites-admin.php:506
 msgid "Copy link"
 msgstr "Link kopieren"
 
-#: includes/class-ffb-invites-admin.php:477
+#: includes/class-ffb-invites-admin.php:510
 msgid "A new link makes the current one stop working."
 msgstr "Ein neuer Link macht den bisherigen ungültig."
 
-#: includes/class-ffb-invites-admin.php:486
+#: includes/class-ffb-invites-admin.php:519
 msgid "The link stops working. Data that was already saved stays."
 msgstr "Der Link funktioniert danach nicht mehr. Bereits gespeicherte Daten bleiben."
 
-#: includes/class-ffb-invites-admin.php:486
+#: includes/class-ffb-invites-admin.php:519
 msgid "Revoke link"
 msgstr "Link widerrufen"
 
-#: includes/class-ffb-invites-admin.php:495
-#: includes/class-ffb-invites-admin.php:502
+#: includes/class-ffb-invites-admin.php:528
+#: includes/class-ffb-invites-admin.php:535
 msgid "Preview of the email"
 msgstr "Vorschau der E-Mail"
 
 #. translators: %s: subject of the email
-#: includes/class-ffb-invites-admin.php:499
+#: includes/class-ffb-invites-admin.php:532
 #, php-format
 msgid "Subject: %s"
 msgstr "Betreff: %s"
@@ -3493,7 +3489,7 @@ msgstr "Dein Buchungskalender ist eingerichtet. Du kannst dieses Fenster schlie�
 #: includes/class-ffb-admin.php:1275
 #: includes/class-ffb-admin.php:1337
 #: includes/class-ffb-admin.php:1347
-#: includes/class-ffb-invites-admin.php:271
+#: includes/class-ffb-invites-admin.php:301
 msgid "Go to setup by link"
 msgstr "Zur Einrichtung per Link"
 
@@ -3537,68 +3533,67 @@ msgstr "Geöffnet am %s. Noch nicht erledigt."
 msgid "By link: %s"
 msgstr "Per Link: %s"
 
-#: includes/class-ffb-invites-admin.php:277
+#: includes/class-ffb-invites-admin.php:315
 msgid "Whether you do a task yourself or send it by link is decided in the Setup by link tab under \"Who does what?\"."
 msgstr "Ob du eine Aufgabe selbst machst oder per Link verschickst, legst du im Reiter „Einrichtung per Link“ unter „Wer macht was?“ fest."
 
-#: includes/class-ffb-invites-admin.php:360
+#: includes/class-ffb-invites-admin.php:393
 msgid "Send a link instead of asking for credentials. Whoever gets the link connects the Google Calendar or enters the Brevo key on the page behind it. You do not get to see any credentials, only the status."
 msgstr "Schick einen Link, statt dir Zugangsdaten geben zu lassen. Wer den Link bekommt, verbindet auf der Seite dahinter den Google-Kalender oder trägt den Brevo-Schlüssel ein. Du bekommst keine Zugangsdaten zu sehen, nur den Stand."
 
-#: includes/class-ffb-invites-admin.php:373
+#: includes/class-ffb-invites-admin.php:406
 msgid "Send it only to the person who should do the task, for example by email. Anyone with the link can do this task until it expires."
 msgstr "Schick ihn nur an die Person, die die Aufgabe erledigen soll, zum Beispiel per E-Mail. Wer den Link hat, kann diese Aufgabe erledigen, bis er abläuft."
 
-#: includes/class-ffb-invites-admin.php:380
+#: includes/class-ffb-invites-admin.php:413
 msgid "Who gets the links?"
 msgstr "Wer bekommt die Links?"
 
-#: includes/class-ffb-invites-admin.php:400
+#: includes/class-ffb-invites-admin.php:433
 msgid "Send by link"
 msgstr "Per Link verschicken"
 
-#: includes/class-ffb-invites-admin.php:419
-#: includes/class-ffb-invites-admin.php:458
+#: includes/class-ffb-invites-admin.php:491
 msgid "View the instructions behind the link"
 msgstr "Anleitung hinter dem Link ansehen"
 
-#: includes/class-ffb-invites-admin.php:444
+#: includes/class-ffb-invites-admin.php:477
 msgid "A Brevo key is already saved. For a new key by link, delete the saved one in the Brevo tab first."
 msgstr "Ein Brevo-Schlüssel ist schon gespeichert. Soll ein neuer per Link kommen, lösch den gespeicherten zuerst im Reiter Brevo."
 
-#: includes/class-ffb-invites-admin.php:456
+#: includes/class-ffb-invites-admin.php:489
 msgid "Instructions"
 msgstr "Anleitung"
 
-#: includes/class-ffb-invites-admin.php:457
+#: includes/class-ffb-invites-admin.php:490
 msgid "The link opens a page with step-by-step instructions. The email and the page always contain these instructions. You can add something of your own."
 msgstr "Der Link öffnet eine Seite mit einer Anleitung Schritt für Schritt. E-Mail und Seite enthalten diese Anleitung immer. Du kannst etwas Eigenes ergänzen."
 
-#: includes/class-ffb-invites-admin.php:467
+#: includes/class-ffb-invites-admin.php:500
 msgid "Addition to the instructions"
 msgstr "Ergänzung zur Anleitung"
 
-#: includes/class-ffb-invites-admin.php:469
+#: includes/class-ffb-invites-admin.php:502
 msgid "Optional, at most 1,000 characters, text only. It appears above the instructions in the email and on the page, for example \"As discussed on the phone …\"."
 msgstr "Freiwillig, höchstens 1.000 Zeichen, nur Text. Steht in der E-Mail und auf der Seite über der Anleitung, zum Beispiel „Wie am Telefon besprochen …“."
 
-#: includes/class-ffb-invites-admin.php:474
+#: includes/class-ffb-invites-admin.php:507
 msgid "Save addition only"
 msgstr "Nur Ergänzung speichern"
 
-#: includes/class-ffb-invites-admin.php:481
+#: includes/class-ffb-invites-admin.php:514
 msgid "To send the link by email, enter the email address for the links at the top and save."
 msgstr "Willst du den Link per E-Mail schicken, trag oben die E-Mail-Adresse für die Links ein und speichere."
 
-#: includes/class-ffb-invites-admin.php:503
+#: includes/class-ffb-invites-admin.php:536
 msgid "The email comes from your website. Replies go to your own email address. The preview shows the last saved addition."
 msgstr "Die E-Mail kommt von deiner Website. Antworten gehen an deine eigene E-Mail-Adresse. Die Vorschau zeigt die zuletzt gespeicherte Ergänzung."
 
-#: includes/class-ffb-invites-admin.php:515
+#: includes/class-ffb-invites-admin.php:548
 msgid "This second redirect URI must be in the Google client. Without it, connecting fails."
 msgstr "Diese zweite Weiterleitungs-URI muss im Google-Client stehen. Ohne sie klappt das Verbinden nicht."
 
-#: includes/class-ffb-invites-admin.php:517
+#: includes/class-ffb-invites-admin.php:550
 msgid "The Google client is created in the Google account that owns the calendar. The setup page shows this redirect URI with a copy button. It must be entered in that Google client exactly as shown:"
 msgstr "Der Google-Client entsteht in dem Google-Konto, dem der Kalender gehört. Die Einrichtungsseite zeigt diese Weiterleitungs-URI mit einem Button zum Kopieren. Sie muss genau so in diesem Google-Client stehen:"
 
@@ -3625,3 +3620,15 @@ msgstr "Hier steht dann die Liste der ganztägigen Einträge aus dem Google-Kale
 #: includes/class-ffb-invites-admin.php:242
 msgid "Already done. No link needed."
 msgstr "Schon erledigt. Kein Link nötig."
+
+#: includes/class-ffb-invites-admin.php:275
+msgid "Go to the Google Calendar tab"
+msgstr "Zum Reiter Google-Kalender"
+
+#: includes/class-ffb-invites-admin.php:281
+msgid "Go to the Brevo tab"
+msgstr "Zum Reiter Brevo"
+
+#: includes/class-ffb-invites-admin.php:287
+msgid "Go to the All-day entries tab"
+msgstr "Zum Reiter Ganztägige Einträge"

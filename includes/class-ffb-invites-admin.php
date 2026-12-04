@@ -262,6 +262,36 @@ class FFBooking_Invites_Admin {
 	}
 
 	/**
+	 * Bei "Mach ich selbst": Sprungziel und Beschriftung fuer den passenden Reiter.
+	 * Ganztaegige Eintraege haben erst mit verbundenem Google einen Reiter.
+	 *
+	 * @param string $kind Art.
+	 * @return array|null href und text, oder null ohne Ziel.
+	 */
+	public static function self_target( $kind ) {
+		if ( 'google' === $kind ) {
+			return array(
+				'href' => '#ffb-google',
+				'text' => __( 'Go to the Google Calendar tab', 'fines-finest-booking' ),
+			);
+		}
+		if ( 'brevo' === $kind ) {
+			return array(
+				'href' => '#ffb-tab-brevo',
+				'text' => __( 'Go to the Brevo tab', 'fines-finest-booking' ),
+			);
+		}
+		if ( 'allday' === $kind && FFBooking_Google::is_connected() ) {
+			return array(
+				'href' => '#ffb-tab-allday',
+				'text' => __( 'Go to the All-day entries tab', 'fines-finest-booking' ),
+			);
+		}
+
+		return null;
+	}
+
+	/**
 	 * Zeile "Einrichtung per Link" im Einrichtungsstand: Weg und Stand je Aufgabe.
 	 */
 	public static function render_status_overview() {
@@ -270,8 +300,16 @@ class FFBooking_Invites_Admin {
 			<p><strong><?php esc_html_e( 'Setup by link', 'fines-finest-booking' ); ?></strong>
 			<a class="button button-small" href="#ffb-tab-invite"><?php esc_html_e( 'Go to setup by link', 'fines-finest-booking' ); ?></a></p>
 			<ul>
-				<?php foreach ( FFBooking_Invites::kinds() as $kind ) : ?>
-					<li><?php echo esc_html( self::task( $kind ) . ': ' . self::way_text( $kind ) ); ?></li>
+				<?php
+				$data = FFBooking_Invites::data();
+				foreach ( FFBooking_Invites::kinds() as $kind ) :
+					$ziel = 'self' === $data['mode'][ $kind ] ? self::self_target( $kind ) : null;
+					?>
+					<li><?php echo esc_html( self::task( $kind ) . ': ' . self::way_text( $kind ) ); ?>
+					<?php if ( $ziel ) : ?>
+						<a href="<?php echo esc_attr( $ziel['href'] ); ?>"><?php echo esc_html( $ziel['text'] ); ?></a>
+					<?php endif; ?>
+					</li>
 				<?php endforeach; ?>
 			</ul>
 			<p class="description"><?php esc_html_e( 'Whether you do a task yourself or send it by link is decided in the Setup by link tab under "Who does what?".', 'fines-finest-booking' ); ?></p>
@@ -343,15 +381,10 @@ class FFBooking_Invites_Admin {
 	 * Der Reiter.
 	 */
 	public static function render_panel() {
-		$data    = FFBooking_Invites::data();
-		$https   = FFBooking_Invites::https_ok();
-		$frisch  = get_transient( 'ffbooking_invite_link_' . get_current_user_id() );
-		$tabs    = array(
-			'google' => '#ffb-tab-google',
-			'brevo'  => '#ffb-tab-brevo',
-			'allday' => '#ffb-tab-allday',
-		);
-if ( is_array( $frisch ) ) {
+		$data   = FFBooking_Invites::data();
+		$https  = FFBooking_Invites::https_ok();
+		$frisch = get_transient( 'ffbooking_invite_link_' . get_current_user_id() );
+		if ( is_array( $frisch ) ) {
 			delete_transient( 'ffbooking_invite_link_' . get_current_user_id() );
 		}
 		?>
@@ -411,16 +444,15 @@ if ( is_array( $frisch ) ) {
 				<div class="ffb-invite-box">
 					<h3><?php echo esc_html( self::label( $kind ) ); ?></h3>
 					<?php if ( 'self' === $data['mode'][ $kind ] ) : ?>
+						<?php $ziel = self::self_target( $kind ); ?>
 						<p><?php esc_html_e( 'You do this yourself.', 'fines-finest-booking' ); ?>
-						<?php if ( 'allday' !== $kind || FFBooking_Google::is_connected() ) : ?>
-							<a href="<?php echo esc_url( $tabs[ $kind ] ); ?>" class="ffb-invite-tablink"><?php esc_html_e( 'Go to the tab', 'fines-finest-booking' ); ?></a>
+						<?php if ( $ziel ) : ?>
+							<a href="<?php echo esc_attr( $ziel['href'] ); ?>" class="ffb-invite-tablink"><?php echo esc_html( $ziel['text'] ); ?></a>
 						<?php endif; ?>
 						</p>
-						<p><a href="<?php echo esc_url( FFBooking_Setup_Page::preview_url( $kind ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View the instructions behind the link', 'fines-finest-booking' ); ?></a></p>
-						<?php continue; ?>
+					<?php else : ?>
+						<?php self::render_box( $kind, $data, $https ); ?>
 					<?php endif; ?>
-
-					<?php self::render_box( $kind, $data, $https ); ?>
 				</div>
 			<?php endforeach; ?>
 		</div>
