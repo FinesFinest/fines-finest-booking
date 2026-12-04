@@ -250,6 +250,29 @@ class ReminderStateTest extends TestCase {
 	}
 
 	/**
+	 * Pruefbericht Nr. 1: Erinnerung abgeschaltet, Zeitpunkt unveraendert. Was bei Brevo eingeplant
+	 * ist, muss trotzdem geloescht werden, also kommt die Aktion mit $enabled = false.
+	 */
+	public function test_abschalten_meldet_eingeplante_erinnerungen() {
+		$GLOBALS['ffbooking_test_now']     = $this->utc( '2026-03-01 09:00:00' );
+		$GLOBALS['ffbooking_test_actions'] = array();
+
+		$event             = PlaceholdersTest::event( array( 'mail_texts' => array( 'reminder' => array( 'send' => 'off' ) ) ) );
+		$this->db->results = array(
+			array(
+				PlaceholdersTest::booking( array( 'id' => 7, 'reminder_state' => 'scheduled', 'reminder_at' => '2026-03-02 09:00:00', 'brevo_reminder_id' => 'm-1' ) ),
+			),
+		);
+
+		FFBooking_Cron::recalculate( 3, $event );
+
+		$aktionen = array_values( array_filter( $GLOBALS['ffbooking_test_actions'], function ( $a ) { return 'ffbooking_reminder_changed' === $a[0]; } ) );
+		$this->assertCount( 1, $aktionen, 'Auch ohne neuen Zeitpunkt.' );
+		$this->assertSame( 7, $aktionen[0][1][0]['id'] );
+		$this->assertFalse( $aktionen[0][1][2], 'Abgeschaltet.' );
+	}
+
+	/**
 	 * Termintyp-Zeile wie aus der Datenbank.
 	 *
 	 * @return array

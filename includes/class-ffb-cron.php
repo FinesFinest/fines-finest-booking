@@ -348,7 +348,8 @@ class FFBooking_Cron {
 	 * - aus: wird wieder offen, wenn die Erinnerung an ist und der neue Zeitpunkt mehr als
 	 *   eine Stunde in der Zukunft liegt (kurzfristige Buchungen bleiben ohne Erinnerung).
 	 * - bei Brevo eingeplant: neuer Zeitpunkt, dazu die Aktion ffbooking_reminder_changed,
-	 *   damit das Brevo-Paket neu einplant oder loescht.
+	 *   damit das Brevo-Paket neu einplant oder loescht. Bei abgeschalteter Erinnerung kommt die
+	 *   Aktion auch ohne neuen Zeitpunkt, sonst verschickt Brevo das Eingeplante trotzdem.
 	 *
 	 * @param int        $event_type_id Termintyp-ID.
 	 * @param array|null $event         Termintyp, sonst wird er gelesen.
@@ -395,11 +396,16 @@ class FFBooking_Cron {
 				'reminder_at'    => $at->format( 'Y-m-d H:i:s' ),
 				'reminder_state' => $state,
 			);
-			if ( $fields['reminder_at'] === (string) $booking['reminder_at'] && $state === $booking['reminder_state'] ) {
+			$changed = $fields['reminder_at'] !== (string) $booking['reminder_at'] || $state !== $booking['reminder_state'];
+			// Bei Brevo eingeplant und jetzt abgeschaltet: Der Zeitpunkt bleibt gleich, Brevo muss trotzdem loeschen.
+			$drop = self::STATE_SCHEDULED === $state && ! $enabled;
+			if ( ! $changed && ! $drop ) {
 				continue;
 			}
 
-			$wpdb->update( FFBooking_Install::table_bookings(), $fields, array( 'id' => (int) $booking['id'] ), array( '%s', '%s' ), array( '%d' ) ); // phpcs:ignore WordPress.DB
+			if ( $changed ) {
+				$wpdb->update( FFBooking_Install::table_bookings(), $fields, array( 'id' => (int) $booking['id'] ), array( '%s', '%s' ), array( '%d' ) ); // phpcs:ignore WordPress.DB
+			}
 			$count++;
 
 			if ( self::STATE_SCHEDULED === $state ) {
