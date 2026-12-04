@@ -355,3 +355,213 @@
 		load();
 	}() );
 }() );
+
+/* Reiter Design: Logo aus der Mediathek, Schnellstart mit zwei Farben, Live-Vorschau. */
+/* global wp */
+( function () {
+	'use strict';
+
+	var texte = window.FFBOOKING_ADMIN || {};
+	var vorschau = document.getElementById( 'ffb-design-preview' );
+	var buehne = document.getElementById( 'ffb-design-stage' );
+
+	if ( ! vorschau ) {
+		return;
+	}
+
+	var istHex = function ( wert ) {
+		return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test( ( wert || '' ).trim() );
+	};
+
+	var rgb = function ( hex ) {
+		hex = hex.trim().replace( '#', '' );
+		if ( hex.length === 3 ) {
+			hex = hex[ 0 ] + hex[ 0 ] + hex[ 1 ] + hex[ 1 ] + hex[ 2 ] + hex[ 2 ];
+		}
+		return [ 0, 2, 4 ].map( function ( i ) {
+			return parseInt( hex.substr( i, 2 ), 16 );
+		} );
+	};
+
+	var hex = function ( werte ) {
+		return '#' + werte.map( function ( w ) {
+			var s = Math.round( Math.max( 0, Math.min( 255, w ) ) ).toString( 16 );
+			return s.length === 1 ? '0' + s : s;
+		} ).join( '' );
+	};
+
+	// Mischt Farbe a mit Anteil t von Farbe b.
+	var mische = function ( a, b, t ) {
+		var x = rgb( a );
+		var y = rgb( b );
+		return hex( x.map( function ( w, i ) {
+			return w + ( y[ i ] - w ) * t;
+		} ) );
+	};
+
+	// Relative Leuchtdichte nach WCAG, wie FFBooking_Css::luminance().
+	var leucht = function ( farbe ) {
+		var k = rgb( farbe ).map( function ( w ) {
+			w = w / 255;
+			return w <= 0.03928 ? w / 12.92 : Math.pow( ( w + 0.055 ) / 1.055, 2.4 );
+		} );
+		return 0.2126 * k[ 0 ] + 0.7152 * k[ 1 ] + 0.0722 * k[ 2 ];
+	};
+
+	// Schrift auf der Akzentfarbe, wie FFBooking_Css::on_color().
+	var aufFarbe = function ( farbe ) {
+		var l = leucht( farbe );
+		return 1.05 / ( l + 0.05 ) >= ( l + 0.05 ) / ( leucht( '#111111' ) + 0.05 ) ? '#ffffff' : '#111111';
+	};
+
+	var feld = function ( name ) {
+		return document.getElementById( 'ffb-color_' + name );
+	};
+
+	var setzeFeld = function ( eingabe, wert ) {
+		if ( ! eingabe ) {
+			return;
+		}
+		eingabe.value = wert;
+		var muster = document.querySelector( '[data-ffb-swatch="' + eingabe.id + '"]' );
+		if ( muster && istHex( wert ) ) {
+			muster.value = hex( rgb( wert ) );
+		}
+	};
+
+	var aktualisiere = function () {
+		document.querySelectorAll( '[data-ffb-color]' ).forEach( function ( eingabe ) {
+			if ( istHex( eingabe.value ) ) {
+				vorschau.style.setProperty( '--ffb-' + eingabe.getAttribute( 'data-ffb-color' ), eingabe.value.trim() );
+			}
+		} );
+		var akzent = feld( 'accent' );
+		if ( akzent && istHex( akzent.value ) ) {
+			vorschau.style.setProperty( '--ffb-on-accent', aufFarbe( akzent.value ) );
+		}
+		var tief = feld( 'bg_deep' );
+		if ( buehne && tief && istHex( tief.value ) ) {
+			buehne.style.background = tief.value.trim();
+		}
+		document.querySelectorAll( '[data-ffb-font]' ).forEach( function ( eingabe ) {
+			var wert = eingabe.value.trim() || 'inherit';
+			// Namen mit Leerzeichen brauchen Anfuehrungszeichen, wie beim Speichern.
+			wert = wert.split( ',' ).map( function ( teil ) {
+				teil = teil.trim().replace( /["']/g, '' );
+				return /\s/.test( teil ) && teil.indexOf( 'var(' ) !== 0 ? '"' + teil + '"' : teil;
+			} ).join( ', ' );
+			vorschau.style.setProperty( '--ffb-font-' + eingabe.getAttribute( 'data-ffb-font' ), wert );
+		} );
+	};
+
+	var panel = vorschau.closest( '.ffb-panel' ) || document;
+
+	panel.addEventListener( 'input', function ( event ) {
+		var ziel = event.target;
+		// Farbwaehler schreibt in das Textfeld daneben.
+		if ( ziel.hasAttribute( 'data-ffb-swatch' ) ) {
+			var text = document.getElementById( ziel.getAttribute( 'data-ffb-swatch' ) );
+			if ( text ) {
+				text.value = ziel.value;
+			}
+		} else if ( ziel.id && istHex( ziel.value ) ) {
+			var muster = document.querySelector( '[data-ffb-swatch="' + ziel.id + '"]' );
+			if ( muster ) {
+				muster.value = hex( rgb( ziel.value ) );
+			}
+		}
+		aktualisiere();
+	} );
+
+	// Schnellstart: aus Hauptfarbe und Hintergrund alle neun Farben.
+	var knopf = document.getElementById( 'ffb-quick-apply' );
+	if ( knopf ) {
+		knopf.addEventListener( 'click', function () {
+			var haupt = document.getElementById( 'ffb-quick-main' ).value;
+			var grund = document.getElementById( 'ffb-quick-bg' ).value;
+			if ( ! istHex( haupt ) || ! istHex( grund ) ) {
+				return;
+			}
+			haupt = hex( rgb( haupt ) );
+			grund = hex( rgb( grund ) );
+
+			var dunkel = leucht( grund ) < 0.35;
+			var text = dunkel ? '#f4f4f5' : '#1a1d21';
+
+			setzeFeld( feld( 'accent' ), haupt );
+			setzeFeld( feld( 'accent_soft' ), mische( haupt, '#ffffff', 0.2 ) );
+			setzeFeld( feld( 'secondary' ), mische( haupt, text, 0.3 ) );
+			setzeFeld( feld( 'success' ), dunkel ? '#4ade80' : '#15803d' );
+			setzeFeld( feld( 'bg' ), grund );
+			setzeFeld( feld( 'bg_deep' ), mische( grund, text, 0.04 ) );
+			setzeFeld( feld( 'surface' ), mische( grund, text, 0.08 ) );
+			setzeFeld( feld( 'text' ), text );
+			setzeFeld( feld( 'muted' ), mische( text, grund, 0.38 ) );
+
+			aktualisiere();
+
+			var alt = knopf.textContent;
+			knopf.textContent = texte.colorsDone || alt;
+			window.setTimeout( function () {
+				knopf.textContent = alt;
+			}, 3000 );
+		} );
+	}
+
+	// Logo aus der Mediathek.
+	var idFeld = document.getElementById( 'ffb-logo-id' );
+	var bild = document.getElementById( 'ffb-logo-img' );
+	var waehlen = document.getElementById( 'ffb-logo-choose' );
+	var entfernen = document.getElementById( 'ffb-logo-remove' );
+	var ueberKalender = document.getElementById( 'ffb-logo-widget' );
+	var vorschauLogo = document.getElementById( 'ffb-preview-logo' );
+	var rahmen = null;
+
+	var zeigeLogo = function () {
+		if ( ! vorschauLogo ) {
+			return;
+		}
+		var hatLogo = idFeld && parseInt( idFeld.value, 10 ) > 0 && bild && bild.getAttribute( 'src' );
+		vorschauLogo.hidden = ! ( hatLogo && ueberKalender && ueberKalender.checked );
+		if ( hatLogo ) {
+			vorschauLogo.querySelector( 'img' ).src = bild.getAttribute( 'src' );
+		}
+	};
+
+	if ( waehlen && window.wp && wp.media ) {
+		waehlen.addEventListener( 'click', function () {
+			if ( ! rahmen ) {
+				rahmen = wp.media( {
+					title: texte.logoTitle || '',
+					button: { text: texte.logoButton || '' },
+					library: { type: 'image' },
+					multiple: false,
+				} );
+				rahmen.on( 'select', function () {
+					var datei = rahmen.state().get( 'selection' ).first().toJSON();
+					var url = datei.sizes && datei.sizes.medium ? datei.sizes.medium.url : datei.url;
+					idFeld.value = datei.id;
+					bild.src = url;
+					bild.hidden = false;
+					entfernen.hidden = false;
+					zeigeLogo();
+				} );
+			}
+			rahmen.open();
+		} );
+	}
+
+	if ( entfernen ) {
+		entfernen.addEventListener( 'click', function () {
+			idFeld.value = '0';
+			bild.removeAttribute( 'src' );
+			bild.hidden = true;
+			entfernen.hidden = true;
+			zeigeLogo();
+		} );
+	}
+
+	if ( ueberKalender ) {
+		ueberKalender.addEventListener( 'change', zeigeLogo );
+	}
+}() );

@@ -18,13 +18,24 @@
 	--ffb-font-display: inherit;
 	--ffb-font-body: inherit;
 	--ffb-radius: 6px;
-	--ffb-border: 1px solid rgba(255, 255, 255, 0.08);
+	--ffb-on-accent: #fff;
+	/* Linien folgen der Textfarbe, damit sie auf hellem und dunklem Hintergrund sichtbar sind. */
+	--ffb-line: rgba(128, 128, 128, 0.25);
+	--ffb-line-strong: rgba(128, 128, 128, 0.4);
+	--ffb-border: 1px solid var(--ffb-line);
 
 	font-family: var(--ffb-font-body);
 	color: var(--ffb-text);
 	line-height: 1.6;
 	max-width: 780px;
 	margin: 0 auto;
+}
+
+@supports (color: color-mix(in srgb, red 50%, transparent)) {
+	.ffb {
+		--ffb-line: color-mix(in srgb, var(--ffb-text) 14%, transparent);
+		--ffb-line-strong: color-mix(in srgb, var(--ffb-text) 26%, transparent);
+	}
 }
 
 .ffb *,
@@ -72,7 +83,7 @@
 .ffb-chip {
 	display: inline-block;
 	padding: 0.25rem 0.7rem;
-	border: 1px solid rgba(255, 255, 255, 0.12);
+	border: 1px solid var(--ffb-line-strong);
 	border-radius: 100px;
 	font-size: 0.72rem;
 	letter-spacing: 0.12em;
@@ -109,7 +120,7 @@
 }
 
 .ffb-days::-webkit-scrollbar-thumb {
-	background: rgba(255, 255, 255, 0.15);
+	background: var(--ffb-line-strong);
 	border-radius: 4px;
 }
 
@@ -132,7 +143,7 @@
 }
 
 .ffb-day:hover {
-	border-color: rgba(255, 255, 255, 0.2);
+	border-color: var(--ffb-line-strong);
 	color: var(--ffb-text);
 	transform: translateY(-2px);
 }
@@ -189,7 +200,7 @@
 .ffb-slot {
 	padding: 0.75rem 0.5rem;
 	background: transparent;
-	border: 1.5px solid rgba(255, 255, 255, 0.14);
+	border: 1.5px solid var(--ffb-line-strong);
 	border-radius: var(--ffb-radius);
 	color: var(--ffb-text);
 	font-family: var(--ffb-font-body);
@@ -208,7 +219,7 @@
 .ffb-slot.is-active {
 	background: var(--ffb-accent);
 	border-color: var(--ffb-accent);
-	color: #fff;
+	color: var(--ffb-on-accent);
 }
 
 /* ---------- Formular ---------- */
@@ -258,7 +269,7 @@
 	width: 100%;
 	padding: 0.85rem 1rem;
 	background: var(--ffb-bg);
-	border: 1.5px solid rgba(255, 255, 255, 0.1);
+	border: 1.5px solid var(--ffb-line-strong);
 	border-radius: 4px;
 	color: var(--ffb-text);
 	font-family: var(--ffb-font-body);
@@ -333,7 +344,7 @@ textarea.ffb-field__input {
 
 .ffb-btn--primary {
 	background: var(--ffb-accent);
-	color: #fff;
+	color: var(--ffb-on-accent);
 	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 }
 
@@ -354,15 +365,15 @@ textarea.ffb-field__input {
 	padding: 0.9rem 1.1rem;
 	border-radius: 4px;
 	font-size: 0.9rem;
-	background: rgba(255, 255, 255, 0.04);
-	border: 1px solid rgba(255, 255, 255, 0.1);
+	background: rgba(128, 128, 128, 0.06);
+	border: 1px solid var(--ffb-line);
 	color: var(--ffb-muted);
 }
 
 .ffb-message--error {
 	background: rgba(255, 87, 87, 0.08);
 	border-color: rgba(255, 87, 87, 0.5);
-	color: #ff8f8f;
+	color: #d33a3a;
 }
 
 .ffb-message--ok {
@@ -420,7 +431,7 @@ textarea.ffb-field__input {
 	padding: 1.4rem;
 	text-align: left;
 	background: var(--ffb-surface);
-	border: 1.5px solid rgba(255, 255, 255, 0.08);
+	border: 1.5px solid var(--ffb-line);
 	border-radius: 8px;
 	cursor: pointer;
 	transition: all 0.25s ease;
@@ -498,4 +509,18 @@ textarea.ffb-field__input {
 .ffb .ffb-preview-note {
 	margin: 0 0 1rem;
 	border-left: 3px solid var(--ffb-accent);
+}
+
+/* Logo ueber dem Buchungsfeld */
+.ffb-logo {
+	margin: 0 0 1.25rem;
+	text-align: center;
+}
+
+.ffb-logo img {
+	display: inline-block;
+	max-width: 220px;
+	max-height: 80px;
+	width: auto;
+	height: auto;
 }

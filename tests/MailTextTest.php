@@ -207,4 +207,27 @@ class MailTextTest extends TestCase {
 		$this->assertStringContainsString( 'Fines Finest · example.com (https://example.com)', $text );
 		$this->assertDoesNotMatchRegularExpression( "/\n{3,}/", $text, 'Nie mehr als eine Leerzeile.' );
 	}
+
+	/**
+	 * Mit gewaehltem Logo steht es oben in der Mail, ohne Logo gibt es kein leeres Bild.
+	 * In der Textfassung hinterlaesst es keine Reste.
+	 */
+	public function test_logo_im_kopf_der_mail() {
+		$wrap = new ReflectionMethod( 'FFBooking_Mailer', 'wrap' );
+		$wrap->setAccessible( true );
+
+		$ohne = $wrap->invoke( null, 'Termin bestätigt', '<p>Hallo</p>' );
+		$this->assertStringNotContainsString( '<img', $ohne );
+
+		$GLOBALS['ffbooking_test_logo'] = 'https://example.com/wp-content/uploads/logo.png';
+		$mit                            = $wrap->invoke( null, 'Termin bestätigt', '<p>Hallo</p>' );
+		unset( $GLOBALS['ffbooking_test_logo'] );
+
+		$this->assertStringContainsString( '<img src="https://example.com/wp-content/uploads/logo.png"', $mit );
+		$this->assertLessThan( strpos( $mit, 'Termin bestätigt' ), strpos( $mit, '<img' ), 'Das Logo steht ueber der Ueberschrift.' );
+
+		$text = FFBooking_Mailer::html_to_text( $mit );
+		$this->assertStringNotContainsString( 'logo.png', $text );
+		$this->assertStringStartsWith( 'Termin bestätigt', ltrim( $text ) );
+	}
 }

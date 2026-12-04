@@ -214,6 +214,7 @@ class FFBooking_Google_Wizard {
 				self::copy_row( 'ffb-copy-appname', __( 'App name', 'fines-finest-booking' ), $site_name );
 				self::copy_row( 'ffb-copy-mail', __( 'Support and contact email', 'fines-finest-booking' ), $mail );
 				?>
+				<p class="description"><?php esc_html_e( 'You can skip the logo under Branding. Google only shows it in its own sign-in window, not in your booking calendar or emails. Your logo for those goes under Design.', 'fines-finest-booking' ); ?></p>
 				<p><?php self::open_button( FFBooking_Google_Check::URL_PLATFORM, __( 'Open Google Auth Platform', 'fines-finest-booking' ) ); ?></p>
 				<?php self::step_close(); ?>
 

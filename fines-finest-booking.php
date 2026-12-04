@@ -3,7 +3,7 @@
  * Plugin Name:       Fines Finest Booking
  * Plugin URI:        https://github.com/FinesFinest/fines-finest-booking
  * Description:       Appointment booking in your own design, with Google Calendar sync, Google Meet, confirmation emails and Brevo. All data stays in your own WordPress database.
- * Version:           1.7.0
+ * Version:           1.8.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Fines Finest
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FFBOOKING_VERSION', '1.7.0' );
+define( 'FFBOOKING_VERSION', '1.8.0' );
 define( 'FFBOOKING_FILE', __FILE__ );
 define( 'FFBOOKING_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FFBOOKING_URL', plugin_dir_url( __FILE__ ) );
@@ -185,6 +185,8 @@ function ffbooking_default_settings() {
 		'color_muted'           => '#5a6068',
 		'font_display'          => 'inherit',
 		'font_body'             => 'inherit',
+		'logo_id'               => 0,
+		'logo_widget'           => 0,
 		'load_css'              => 1,
 		'delete_on_uninstall'   => 0,
 	);
@@ -225,6 +227,23 @@ function ffbooking_get_color( $key ) {
 	$defaults = ffbooking_default_settings();
 
 	return isset( $defaults[ $key ] ) && sanitize_hex_color( $defaults[ $key ] ) ? $defaults[ $key ] : '#000000';
+}
+
+/**
+ * Adresse des Logos aus der Mediathek.
+ *
+ * @param string $size Bildgroesse, etwa medium.
+ * @return string Leer, wenn kein Logo gewaehlt ist oder das Bild fehlt.
+ */
+function ffbooking_logo_url( $size = 'medium' ) {
+	$id = (int) ffbooking_get_setting( 'logo_id' );
+	if ( $id <= 0 || ! function_exists( 'wp_get_attachment_image_url' ) ) {
+		return '';
+	}
+
+	$url = wp_get_attachment_image_url( $id, $size );
+
+	return $url ? (string) $url : '';
 }
 
 /**

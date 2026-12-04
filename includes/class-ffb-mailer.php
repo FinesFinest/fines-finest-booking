@@ -329,6 +329,7 @@ class FFBooking_Mailer {
 		$text    = ffbooking_get_color( 'color_text' );
 		$muted   = ffbooking_get_color( 'color_muted' );
 		$site    = get_bloginfo( 'name' );
+		$logo    = ffbooking_logo_url( 'medium' );
 
 		// Die Stile der Mail duerfen durch wp_kses(), auch in aelteren WordPress-Versionen.
 		add_filter( 'safe_style_css', array( __CLASS__, 'safe_styles' ) );
@@ -343,13 +344,16 @@ class FFBooking_Mailer {
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:<?php echo esc_attr( $surface ); ?>;border-radius:8px;overflow:hidden;">
 <tr><td style="height:4px;background:<?php echo esc_attr( $accent ); ?>;"></td></tr>
+<?php if ( '' !== $logo ) : ?>
+<tr><td style="padding:28px 32px 0;"><img src="<?php echo esc_url( $logo ); ?>" alt="<?php echo esc_attr( $site ); ?>" style="display:block;max-width:200px;max-height:64px;width:auto;height:auto;border:0;"></td></tr>
+<?php endif; ?>
 <tr><td style="padding:32px 32px 8px;">
 <h1 style="margin:0 0 16px;font-family:Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;color:<?php echo esc_attr( $text ); ?>;"><?php echo esc_html( $title ); ?></h1>
 </td></tr>
 <tr><td style="padding:0 32px 32px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:<?php echo esc_attr( $muted ); ?>;">
 <?php echo wp_kses( $content, self::allowed_html(), array( 'http', 'https', 'mailto' ) ); ?>
 </td></tr>
-<tr><td style="padding:16px 32px 24px;border-top:1px solid rgba(255,255,255,0.08);font-family:Helvetica,Arial,sans-serif;font-size:12px;color:<?php echo esc_attr( $muted ); ?>;">
+<tr><td style="padding:16px 32px 24px;border-top:1px solid <?php echo esc_attr( $bg ); ?>;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:<?php echo esc_attr( $muted ); ?>;">
 <a href="<?php echo esc_url( home_url() ); ?>" style="color:<?php echo esc_attr( $accent ); ?>;text-decoration:none;"><?php echo esc_html( '' !== trim( (string) $site ) ? $site : __( 'Website', 'fines-finest-booking' ) ); ?></a>
 </td></tr>
 </table>
@@ -442,9 +446,10 @@ class FFBooking_Mailer {
 	 * @return string
 	 */
 	protected static function button( $url, $label ) {
-		$accent = ffbooking_get_color( 'color_accent' );
+		$accent  = ffbooking_get_color( 'color_accent' );
+		$schrift = FFBooking_Css::on_color( $accent );
 
-		return '<p style="margin:0 0 20px;"><a href="' . esc_url( $url ) . '" style="display:inline-block;padding:14px 26px;background:' . esc_attr( $accent ) . ';color:#ffffff;font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;text-decoration:none;border-radius:4px;">' . esc_html( $label ) . '</a></p>';
+		return '<p style="margin:0 0 20px;"><a href="' . esc_url( $url ) . '" style="display:inline-block;padding:14px 26px;background:' . esc_attr( $accent ) . ';color:' . esc_attr( $schrift ) . ';font-family:Helvetica,Arial,sans-serif;font-size:15px;font-weight:bold;text-decoration:none;border-radius:4px;">' . esc_html( $label ) . '</a></p>';
 	}
 
 	/**

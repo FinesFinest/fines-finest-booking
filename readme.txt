@@ -5,7 +5,7 @@ Tags: booking, appointments, google calendar, google meet, gdpr
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.7.0
+Stable tag: 1.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -88,6 +88,17 @@ The plugin answers every link with the cancellation parameter itself. If the boo
 7. Settings with the setup status: every open step links to the next action.
 
 == Changelog ==
+
+= 1.8.0 =
+* Logo: choose your logo from the media library under Settings, Design. It appears at the top of every email and, if you tick the box, above the booking calendar.
+* The Design tab has a live preview of the booking calendar. Every colour and font change shows up straight away, before you save.
+* Quick start for colours: enter your main colour and your page background, the plugin calculates all nine colours from them.
+* Every colour field now says where the colour is used.
+* Lines and frames in the booking calendar follow the text colour. Before, they were light grey and almost invisible on a white background.
+* Text on the booking button and on the selected time switches to dark on light accent colours such as turquoise or yellow, in the calendar and in the emails.
+* Brevo: Test connection now checks the contact fields in your Brevo account and creates missing ones as text. Accounts in English with FIRSTNAME and LASTNAME are detected and used for the name.
+* The Brevo tab explains that the plugin sends confirmation, reminder and cancellation emails itself and that no form in Brevo is needed.
+* The Google setup assistant explains that the logo under Branding only appears in Google's sign-in window.
 
 = 1.7.0 =
 * If Google ends the calendar connection or no longer accepts the client, the plugin now emails the notification address once, shows a red notice on the plugin pages, the dashboard and the plugin list, and marks the connection as interrupted in the setup status and on the Google tab. A short outage at Google only triggers an email if it lasts more than six hours.

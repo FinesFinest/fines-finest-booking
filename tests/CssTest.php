@@ -83,4 +83,26 @@ class CssTest extends TestCase {
 		$this->assertSame( '#2563eb', FFBooking_Css::color( '', '#2563eb' ) );
 		$this->assertSame( '#2563eb', FFBooking_Css::color( null, '#2563eb' ) );
 	}
+
+	/**
+	 * Auf kraeftigen und dunklen Farben steht weisse Schrift, auf hellen dunkle.
+	 */
+	public function test_lesbare_schrift_auf_der_akzentfarbe() {
+		$this->assertSame( '#ffffff', FFBooking_Css::on_color( '#2563eb' ), 'Blau des Werkzustands' );
+		$this->assertSame( '#ffffff', FFBooking_Css::on_color( '#000000' ) );
+		$this->assertSame( '#111111', FFBooking_Css::on_color( '#00D9FF' ), 'Tuerkis braucht dunkle Schrift.' );
+		$this->assertSame( '#111111', FFBooking_Css::on_color( '#ffeb3b' ), 'Gelb braucht dunkle Schrift.' );
+		$this->assertSame( '#111111', FFBooking_Css::on_color( '#fff' ), 'Kurzform' );
+		$this->assertSame( '#ffffff', FFBooking_Css::on_color( 'kein wert' ), 'Ohne gueltige Farbe bleibt es beim bisherigen Weiss.' );
+	}
+
+	/**
+	 * Leuchtdichte nach WCAG an bekannten Werten.
+	 */
+	public function test_leuchtdichte() {
+		$this->assertEqualsWithDelta( 1.0, FFBooking_Css::luminance( '#ffffff' ), 0.0001 );
+		$this->assertEqualsWithDelta( 0.0, FFBooking_Css::luminance( '#000000' ), 0.0001 );
+		$this->assertEqualsWithDelta( 0.2159, FFBooking_Css::luminance( '#808080' ), 0.001 );
+		$this->assertNull( FFBooking_Css::luminance( 'red' ) );
+	}
 }

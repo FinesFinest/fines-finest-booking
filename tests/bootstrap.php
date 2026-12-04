@@ -36,6 +36,16 @@ function ffbooking_get_setting( $key, $default = '' ) {
 	return $default;
 }
 
+/**
+ * Logo-Adresse in den Tests, pro Fall ueber $GLOBALS['ffbooking_test_logo'] setzbar.
+ *
+ * @param string $size Bildgroesse.
+ * @return string
+ */
+function ffbooking_logo_url( $size = 'medium' ) {
+	return isset( $GLOBALS['ffbooking_test_logo'] ) ? (string) $GLOBALS['ffbooking_test_logo'] : '';
+}
+
 function ffbooking_from_email() {
 	return 'termine@example.com';
 }

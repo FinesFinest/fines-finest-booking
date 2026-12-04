@@ -128,6 +128,12 @@ class FFBooking_Admin {
 		}
 		wp_enqueue_style( 'ffbooking-admin', FFBOOKING_URL . 'assets/ffb-admin.css', array(), FFBOOKING_VERSION );
 		wp_enqueue_script( 'ffbooking-admin', FFBOOKING_URL . 'assets/ffb-admin.js', array(), FFBOOKING_VERSION, true );
+
+		// Einstellungen: Mediathek fuer das Logo und das CSS des Frontends fuer die Vorschau im Reiter Design.
+		if ( false !== strpos( $hook, 'ffbooking-settings' ) ) {
+			wp_enqueue_media();
+			wp_enqueue_style( 'ffbooking-frontend', FFBOOKING_URL . 'assets/ffb-frontend.css', array(), FFBOOKING_VERSION );
+		}
 		wp_localize_script(
 			'ffbooking-admin',
 			'FFBOOKING_ADMIN',
@@ -143,6 +149,9 @@ class FFBooking_Admin {
 				'previewLoading' => __( 'Calculating free times …', 'fines-finest-booking' ),
 				'previewError'   => __( 'The preview could not be loaded.', 'fines-finest-booking' ),
 				'hoursCopied'    => __( 'Business hours copied. Save to keep them.', 'fines-finest-booking' ),
+				'logoTitle'      => __( 'Choose logo', 'fines-finest-booking' ),
+				'logoButton'     => __( 'Use as logo', 'fines-finest-booking' ),
+				'colorsDone'     => __( 'Colours calculated. Check the preview and save.', 'fines-finest-booking' ),
 			)
 		);
 	}
@@ -353,9 +362,28 @@ class FFBooking_Admin {
 				if ( is_wp_error( $result ) ) {
 					set_transient( 'ffbooking_admin_error', $result->get_error_message(), 60 );
 					wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_notice=brevo_error' ) );
-				} else {
-					wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_notice=brevo_ok' ) );
+					exit;
 				}
+
+				// Fehlende Kontakt-Attribute gleich mit anlegen, damit Brevo keine Angaben stillschweigend verwirft.
+				$felder = FFBooking_Brevo::ensure_attributes();
+				if ( is_wp_error( $felder ) ) {
+					set_transient( 'ffbooking_admin_error', implode( ', ', FFBooking_Brevo::OWN_ATTRIBUTES ) . ' (' . $felder->get_error_message() . ')', 60 );
+					$notice = 'brevo_fields_error';
+				} elseif ( $felder['failed'] ) {
+					$teile = array();
+					foreach ( $felder['failed'] as $name => $grund ) {
+						$teile[] = $name . ' (' . $grund . ')';
+					}
+					set_transient( 'ffbooking_admin_error', implode( ', ', $teile ), 60 );
+					$notice = 'brevo_fields_error';
+				} elseif ( $felder['created'] ) {
+					set_transient( 'ffbooking_admin_error', implode( ', ', $felder['created'] ), 60 );
+					$notice = 'brevo_fields_created';
+				} else {
+					$notice = 'brevo_fields_ok';
+				}
+				wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_notice=' . $notice ) );
 				exit;
 			}
 
@@ -437,7 +465,7 @@ class FFBooking_Admin {
 
 		foreach ( $defaults as $key => $default ) {
 			if ( ! isset( $input[ $key ] ) ) {
-				if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce', 'utm_tracking' ), true ) ) {
+				if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce', 'utm_tracking', 'logo_widget' ), true ) ) {
 					$clean[ $key ] = 0;
 				}
 				if ( 'google_busy_calendars' === $key && isset( $input['google_busy_calendars_vorhanden'] ) ) {
@@ -448,10 +476,14 @@ class FFBooking_Admin {
 
 			$value = $input[ $key ];
 
-			if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce', 'utm_tracking' ), true ) ) {
+			if ( in_array( $key, array( 'load_css', 'delete_on_uninstall', 'hours_enforce', 'utm_tracking', 'logo_widget' ), true ) ) {
 				$clean[ $key ] = $value ? 1 : 0;
 			} elseif ( in_array( $key, array( 'retention_days', 'rate_limit', 'brevo_list_id', 'global_min_notice' ), true ) ) {
 				$clean[ $key ] = (int) $value;
+			} elseif ( 'logo_id' === $key ) {
+				// Nur ein Bild aus der Mediathek, keine beliebige ID.
+				$value         = absint( $value );
+				$clean[ $key ] = ( $value && function_exists( 'wp_attachment_is_image' ) && wp_attachment_is_image( $value ) ) ? $value : 0;
 			} elseif ( 'google_busy_calendars' === $key ) {
 				$ids           = is_array( $value ) ? $value : preg_split( '/[\s,;]+/', (string) $value );
 				$ids           = array_filter( array_map( 'sanitize_text_field', (array) $ids ) );
@@ -1206,6 +1238,82 @@ class FFBooking_Admin {
 	}
 
 	/**
+	 * Muster des Buchungsfelds fuer den Reiter Design. Nutzt die echten Klassen und das CSS
+	 * des Frontends, die Farben setzt ffb-admin.js beim Tippen als CSS-Variablen.
+	 */
+	protected static function design_preview() {
+		$tz    = ffbooking_timezone();
+		$start = new DateTimeImmutable( 'tomorrow', $tz );
+		$logo  = ffbooking_logo_url( 'medium' );
+		$vars  = '';
+		foreach ( array( 'accent', 'accent_soft', 'secondary', 'success', 'bg', 'bg_deep', 'surface', 'text', 'muted' ) as $name ) {
+			$vars .= '--ffb-' . str_replace( '_', '-', $name ) . ':' . ffbooking_get_color( 'color_' . $name ) . ';';
+		}
+		$vars .= '--ffb-on-accent:' . FFBooking_Css::on_color( ffbooking_get_color( 'color_accent' ) ) . ';';
+		$vars .= '--ffb-font-display:' . ffbooking_get_font( 'font_display' ) . ';';
+		$vars .= '--ffb-font-body:' . ffbooking_get_font( 'font_body' ) . ';';
+		?>
+		<div class="ffb-design-stage" id="ffb-design-stage" style="background:<?php echo esc_attr( ffbooking_get_color( 'color_bg_deep' ) ); ?>;">
+		<div class="ffb" id="ffb-design-preview" style="<?php echo esc_attr( $vars ); ?>">
+			<div class="ffb-logo" id="ffb-preview-logo"<?php echo ( '' === $logo || ! (int) ffbooking_get_setting( 'logo_widget' ) ) ? ' hidden' : ''; ?>><img src="<?php echo esc_url( $logo ); ?>" alt=""></div>
+			<div class="ffb-widget">
+				<div class="ffb-head">
+					<div class="ffb-head__title"><?php esc_html_e( 'Initial consultation', 'fines-finest-booking' ); ?></div>
+					<p class="ffb-head__meta"><span class="ffb-chip"><?php esc_html_e( '30 minutes', 'fines-finest-booking' ); ?></span> <span class="ffb-chip">Google Meet</span></p>
+				</div>
+				<div class="ffb-picker">
+					<div class="ffb-days">
+						<?php for ( $i = 0; $i < 4; $i++ ) : ?>
+							<?php $tag = $start->modify( '+' . $i . ' day' ); ?>
+							<div class="ffb-day<?php echo 1 === $i ? ' is-active' : ''; ?>">
+								<span class="ffb-day__weekday"><?php echo esc_html( wp_date( 'D', $tag->getTimestamp(), $tz ) ); ?></span>
+								<span class="ffb-day__num"><?php echo esc_html( wp_date( 'j', $tag->getTimestamp(), $tz ) ); ?></span>
+								<span class="ffb-day__month"><?php echo esc_html( wp_date( 'M', $tag->getTimestamp(), $tz ) ); ?></span>
+								<span class="ffb-day__count">
+								<?php
+								/* translators: %d: number of free times on a day */
+								echo esc_html( sprintf( _n( '%d free', '%d free', 4 - $i, 'fines-finest-booking' ), 4 - $i ) );
+								?>
+								</span>
+							</div>
+						<?php endfor; ?>
+					</div>
+					<div class="ffb-slots">
+						<p class="ffb-slots__label"><?php esc_html_e( 'Free times', 'fines-finest-booking' ); ?></p>
+						<div class="ffb-slots__grid">
+							<?php foreach ( array( '09:00', '10:30', '13:00', '15:30' ) as $nr => $zeit ) : ?>
+								<div class="ffb-slot<?php echo 1 === $nr ? ' is-active' : ''; ?>" style="text-align:center;"><?php echo esc_html( $zeit ); ?></div>
+							<?php endforeach; ?>
+						</div>
+					</div>
+				</div>
+				<div class="ffb-form">
+					<div class="ffb-summary">
+						<span class="ffb-summary__label"><?php esc_html_e( 'Your appointment', 'fines-finest-booking' ); ?></span>
+						<span class="ffb-summary__value"><?php echo esc_html( wp_date( 'l, j. F', $start->modify( '+1 day' )->getTimestamp(), $tz ) . ', 10:30' ); ?></span>
+					</div>
+					<div class="ffb-field">
+						<span class="ffb-field__label"><?php esc_html_e( 'Name', 'fines-finest-booking' ); ?></span>
+						<div class="ffb-field__input">Erika Mustermann</div>
+					</div>
+					<div class="ffb-field">
+						<span class="ffb-field__label"><?php esc_html_e( 'Email', 'fines-finest-booking' ); ?></span>
+						<div class="ffb-field__input" style="border-color:var(--ffb-accent);">erika@example.com</div>
+					</div>
+					<div class="ffb-consent"><input type="checkbox" checked tabindex="-1" onclick="return false;" aria-hidden="true"> <span><?php esc_html_e( 'I have read the privacy policy.', 'fines-finest-booking' ); ?> <a href="#" onclick="return false;"><?php esc_html_e( 'Privacy policy', 'fines-finest-booking' ); ?></a></span></div>
+					<span class="ffb-btn ffb-btn--primary"><?php esc_html_e( 'Book appointment', 'fines-finest-booking' ); ?></span>
+				</div>
+			</div>
+			<div class="ffb-success" style="margin-top:1rem;background:var(--ffb-bg);border:var(--ffb-border);border-radius:8px;padding:1.25rem;">
+				<div class="ffb-success__title" style="font-size:1.4rem;"><?php esc_html_e( 'Booked!', 'fines-finest-booking' ); ?></div>
+				<p style="margin:0;"><?php esc_html_e( 'This is how the confirmation after booking looks.', 'fines-finest-booking' ); ?></p>
+			</div>
+		</div>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Zeigt Hinweise oben auf der Seite.
 	 */
 	protected static function notices() {
@@ -1222,6 +1330,9 @@ class FFBooking_Admin {
 			'google_ok'          => array( 'success', __( 'Google Calendar is connected.', 'fines-finest-booking' ) ),
 			'disconnected'       => array( 'success', __( 'Google connection removed.', 'fines-finest-booking' ) ),
 			'brevo_ok'           => array( 'success', __( 'Brevo responds. The API key is valid.', 'fines-finest-booking' ) ),
+			'brevo_fields_ok'    => array( 'success', __( 'Brevo responds. The API key is valid and all contact fields the plugin fills are there.', 'fines-finest-booking' ) ),
+			'brevo_fields_created' => array( 'success', __( 'Brevo responds. The API key is valid. These missing contact fields were created as text:', 'fines-finest-booking' ) ),
+			'brevo_fields_error' => array( 'warning', __( 'Brevo responds, but the contact fields could not be checked or created. Create them in Brevo under Contacts, Settings, Contact attributes, type Text:', 'fines-finest-booking' ) ),
 			'mail_ok'            => array( 'success', __( 'Test email sent. Check your inbox, including the spam folder.', 'fines-finest-booking' ) ),
 			'mail_error'         => array( 'error', __( 'The test email could not be sent.', 'fines-finest-booking' ) ),
 			'cron_ok'            => array( 'success', __( 'Reminder task has run.', 'fines-finest-booking' ) ),
@@ -1990,6 +2101,11 @@ class FFBooking_Admin {
 
 				<div class="ffb-panel" data-ffb-panel="brevo">
 				<h2>Brevo</h2>
+				<div class="ffb-infobox">
+					<p><?php esc_html_e( 'Brevo is optional. The plugin sends the confirmation with calendar file, the reminder and the cancellation email itself, with or without Brevo.', 'fines-finest-booking' ); ?></p>
+					<p><?php esc_html_e( 'You do not need a form in Brevo. The booking form passes every contact straight to the list you choose here.', 'fines-finest-booking' ); ?></p>
+					<p><?php esc_html_e( 'Test connection also checks the contact fields in your Brevo account and creates missing ones: first name, last name, appointment type, appointment date and source.', 'fines-finest-booking' ); ?></p>
+				</div>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><label for="ffb-brevo"><?php esc_html_e( 'API key', 'fines-finest-booking' ); ?></label></th>
@@ -2088,35 +2204,89 @@ class FFBooking_Admin {
 
 				<div class="ffb-panel" data-ffb-panel="design">
 				<h2><?php esc_html_e( 'Design', 'fines-finest-booking' ); ?></h2>
+				<p class="description"><?php esc_html_e( 'Every change shows up in the preview at the bottom straight away. It only counts once you save.', 'fines-finest-booking' ); ?></p>
+
+				<h3><?php esc_html_e( 'Logo', 'fines-finest-booking' ); ?></h3>
+				<?php
+				$ffbooking_logo_id  = (int) ffbooking_get_setting( 'logo_id' );
+				$ffbooking_logo_url = ffbooking_logo_url( 'medium' );
+				?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Logo', 'fines-finest-booking' ); ?></th>
+						<td>
+							<input type="hidden" id="ffb-logo-id" name="ffb[logo_id]" value="<?php echo (int) $ffbooking_logo_id; ?>">
+							<div class="ffb-logo-pick">
+								<img id="ffb-logo-img" src="<?php echo esc_url( $ffbooking_logo_url ); ?>" alt=""<?php echo '' === $ffbooking_logo_url ? ' hidden' : ''; ?>>
+							</div>
+							<button type="button" class="button" id="ffb-logo-choose"><?php esc_html_e( 'Choose logo', 'fines-finest-booking' ); ?></button>
+							<button type="button" class="button-link button-link-delete" id="ffb-logo-remove"<?php echo '' === $ffbooking_logo_url ? ' hidden' : ''; ?>><?php esc_html_e( 'Remove logo', 'fines-finest-booking' ); ?></button>
+							<p class="description"><?php esc_html_e( 'From your media library. It appears at the top of every email: confirmation, reminder, cancellation. A PNG or JPG with a transparent or white background works best, about 400 pixels wide.', 'fines-finest-booking' ); ?></p>
+							<p class="description"><?php esc_html_e( 'The logo in the Google Cloud only appears in the Google window where you allow access to your calendar. It does not reach the booking calendar or the emails.', 'fines-finest-booking' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Logo above the calendar', 'fines-finest-booking' ); ?></th>
+						<td><label><input type="checkbox" id="ffb-logo-widget" name="ffb[logo_widget]" value="1" <?php checked( (int) ffbooking_get_setting( 'logo_widget' ), 1 ); ?>> <?php esc_html_e( 'Also show the logo above the booking calendar on the website', 'fines-finest-booking' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Leave it off if your page already shows the logo in the header.', 'fines-finest-booking' ); ?></p></td>
+					</tr>
+				</table>
+
+				<h3><?php esc_html_e( 'Quick start: two colours', 'fines-finest-booking' ); ?></h3>
+				<p class="description"><?php esc_html_e( 'Enter your main colour and the background of your page. The plugin calculates the nine colours below from them. You can then fine-tune each one.', 'fines-finest-booking' ); ?></p>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="ffb-quick-main"><?php esc_html_e( 'Main colour', 'fines-finest-booking' ); ?></label></th>
+						<td><input id="ffb-quick-main" type="text" class="small-text" value="<?php echo esc_attr( ffbooking_get_color( 'color_accent' ) ); ?>"> <input type="color" value="<?php echo esc_attr( ffbooking_get_color( 'color_accent' ) ); ?>" data-ffb-swatch="ffb-quick-main"></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ffb-quick-bg"><?php esc_html_e( 'Page background', 'fines-finest-booking' ); ?></label></th>
+						<td>
+							<input id="ffb-quick-bg" type="text" class="small-text" value="<?php echo esc_attr( ffbooking_get_color( 'color_bg' ) ); ?>"> <input type="color" value="<?php echo esc_attr( ffbooking_get_color( 'color_bg' ) ); ?>" data-ffb-swatch="ffb-quick-bg">
+							<p><button type="button" class="button" id="ffb-quick-apply"><?php esc_html_e( 'Calculate all colours', 'fines-finest-booking' ); ?></button></p>
+						</td>
+					</tr>
+				</table>
+
+				<h3><?php esc_html_e( 'Colours and fonts in detail', 'fines-finest-booking' ); ?></h3>
 				<table class="form-table" role="presentation">
 					<?php
 					$colors = array(
-						'color_accent'      => __( 'Accent', 'fines-finest-booking' ),
-						'color_accent_soft' => __( 'Accent light', 'fines-finest-booking' ),
-						'color_secondary'   => __( 'Secondary', 'fines-finest-booking' ),
-						'color_success'     => __( 'Success', 'fines-finest-booking' ),
-						'color_bg'          => __( 'Background', 'fines-finest-booking' ),
-						'color_bg_deep'     => __( 'Background dark', 'fines-finest-booking' ),
-						'color_surface'     => __( 'Surface', 'fines-finest-booking' ),
-						'color_text'        => __( 'Text', 'fines-finest-booking' ),
-						'color_muted'       => __( 'Text muted', 'fines-finest-booking' ),
+						'color_accent'      => array( __( 'Accent', 'fines-finest-booking' ), __( 'Selected day and time, booking button, frame of the input field you are typing in, coloured bar and button in the emails.', 'fines-finest-booking' ) ),
+						'color_accent_soft' => array( __( 'Accent light', 'fines-finest-booking' ), __( 'Booking button while the mouse is over it.', 'fines-finest-booking' ) ),
+						'color_secondary'   => array( __( 'Secondary', 'fines-finest-booking' ), __( 'Number of free times under each day, a time while the mouse is over it, links, line next to the summary, text links in the emails.', 'fines-finest-booking' ) ),
+						'color_success'     => array( __( 'Success', 'fines-finest-booking' ), __( 'Heading after a successful booking and confirmation messages.', 'fines-finest-booking' ) ),
+						'color_bg'          => array( __( 'Background', 'fines-finest-booking' ), __( 'Booking box and input fields, the card in the emails.', 'fines-finest-booking' ) ),
+						'color_bg_deep'     => array( __( 'Background dark', 'fines-finest-booking' ), __( 'Area with the form, the background around the email card.', 'fines-finest-booking' ) ),
+						'color_surface'     => array( __( 'Surface', 'fines-finest-booking' ), __( 'Day tiles and the cards for choosing an appointment type.', 'fines-finest-booking' ) ),
+						'color_text'        => array( __( 'Text', 'fines-finest-booking' ), __( 'Headings, dates, times and what visitors type. Lines and frames are derived from it.', 'fines-finest-booking' ) ),
+						'color_muted'       => array( __( 'Text muted', 'fines-finest-booking' ), __( 'Labels, descriptions, small print and the body text of the emails.', 'fines-finest-booking' ) ),
 					);
-					foreach ( $colors as $key => $label ) :
+					foreach ( $colors as $key => $info ) :
 						?>
 						<tr>
-							<th scope="row"><label for="ffb-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label></th>
-							<td><input id="ffb-<?php echo esc_attr( $key ); ?>" name="ffb[<?php echo esc_attr( $key ); ?>]" type="text" class="small-text" value="<?php echo esc_attr( ffbooking_get_setting( $key ) ); ?>"> <input type="color" value="<?php echo esc_attr( ffbooking_get_setting( $key ) ); ?>" oninput="document.getElementById('ffb-<?php echo esc_attr( $key ); ?>').value=this.value;"></td>
+							<th scope="row"><label for="ffb-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $info[0] ); ?></label></th>
+							<td>
+								<input id="ffb-<?php echo esc_attr( $key ); ?>" name="ffb[<?php echo esc_attr( $key ); ?>]" type="text" class="small-text" value="<?php echo esc_attr( ffbooking_get_setting( $key ) ); ?>" data-ffb-color="<?php echo esc_attr( str_replace( '_', '-', substr( $key, 6 ) ) ); ?>"> <input type="color" value="<?php echo esc_attr( ffbooking_get_color( $key ) ); ?>" data-ffb-swatch="ffb-<?php echo esc_attr( $key ); ?>">
+								<p class="description"><?php echo esc_html( $info[1] ); ?></p>
+							</td>
 						</tr>
 					<?php endforeach; ?>
 					<tr>
 						<th scope="row"><label for="ffb-fd"><?php esc_html_e( 'Display font', 'fines-finest-booking' ); ?></label></th>
-						<td><input id="ffb-fd" name="ffb[font_display]" type="text" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'font_display' ) ); ?>"></td>
+						<td><input id="ffb-fd" name="ffb[font_display]" type="text" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'font_display' ) ); ?>" data-ffb-font="display">
+						<p class="description"><?php esc_html_e( 'Headings, day numbers and the title of the appointment type. inherit takes the font of your page. Otherwise enter the font name exactly as your theme loads it, for example Bebas Neue.', 'fines-finest-booking' ); ?></p></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="ffb-fb"><?php esc_html_e( 'Body font', 'fines-finest-booking' ); ?></label></th>
-						<td><input id="ffb-fb" name="ffb[font_body]" type="text" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'font_body' ) ); ?>"></td>
+						<td><input id="ffb-fb" name="ffb[font_body]" type="text" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'font_body' ) ); ?>" data-ffb-font="body">
+						<p class="description"><?php esc_html_e( 'Everything else. The emails always use Helvetica or Arial, because mail programs rarely load other fonts.', 'fines-finest-booking' ); ?></p></td>
 					</tr>
 				</table>
+
+				<h3><?php esc_html_e( 'Preview', 'fines-finest-booking' ); ?></h3>
+				<p class="description"><?php esc_html_e( 'A sample with made-up times. On your page, your theme can still change details such as font sizes.', 'fines-finest-booking' ); ?></p>
+				<?php self::design_preview(); ?>
 				</div>
 
 				<?php submit_button( __( 'Save', 'fines-finest-booking' ) ); ?>

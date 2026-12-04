@@ -17,6 +17,17 @@ class FFBooking_Brevo {
 	const ENDPOINT = 'https://api.brevo.com/v3/contacts';
 
 	/**
+	 * Eigene Kontakt-Attribute des Plugins. Brevo ignoriert Attribute, die im Konto nicht angelegt sind.
+	 */
+	const OWN_ATTRIBUTES = array( 'FFB_TERMINTYP', 'FFB_TERMIN_AM', 'FFB_QUELLE' );
+
+	/**
+	 * Option mit den Namensfeldern des Kontos: deutsche Konten haben VORNAME und NACHNAME,
+	 * englische FIRSTNAME und LASTNAME.
+	 */
+	const NAME_OPTION = 'ffbooking_brevo_name_keys';
+
+	/**
 	 * Ist Brevo eingerichtet?
 	 *
 	 * @return bool
@@ -42,9 +53,11 @@ class FFBooking_Brevo {
 		$first = array_shift( $parts );
 		$last  = $parts ? implode( ' ', $parts ) : '';
 
+		$keys = self::name_keys();
+
 		$attributes = array(
-			'VORNAME'       => $first,
-			'NACHNAME'      => $last,
+			$keys[0]        => $first,
+			$keys[1]        => $last,
 			'FFB_TERMINTYP' => $event['title'],
 			'FFB_TERMIN_AM' => $booking['start_local_date'],
 			'FFB_QUELLE'    => ! empty( $booking['source'] ) ? $booking['source'] : __( 'Website booking', 'fines-finest-booking' ),
@@ -299,5 +312,135 @@ class FFBooking_Brevo {
 
 		/* translators: %d: HTTP status code */
 		return new WP_Error( 'ffbooking_brevo_http_' . $code, sprintf( __( 'Brevo responded with status %d.', 'fines-finest-booking' ), $code ) );
+	}
+
+	/**
+	 * Namensfelder fuer Vor- und Nachname, wie sie beim letzten Test im Konto gefunden wurden.
+	 *
+	 * @return array Zwei Attributnamen, ab Werk VORNAME und NACHNAME.
+	 */
+	public static function name_keys() {
+		$keys = get_option( self::NAME_OPTION );
+		if ( is_array( $keys ) && 2 === count( $keys ) && preg_match( '/^[A-Z0-9_]+$/', implode( '_', $keys ) ) ) {
+			return array_values( $keys );
+		}
+
+		return array( 'VORNAME', 'NACHNAME' );
+	}
+
+	/**
+	 * Plant, welche Attribute fehlen, aus der Liste der vorhandenen Attribute.
+	 *
+	 * Fuer Vor- und Nachname nimmt das Plugin, was das Konto schon hat: VORNAME und NACHNAME
+	 * oder FIRSTNAME und LASTNAME. Hat es keins von beiden, legt es VORNAME und NACHNAME an.
+	 *
+	 * @param array $existing Namen der vorhandenen Attribute.
+	 * @return array Schluessel create (anzulegende Namen) und names (Vorname, Nachname).
+	 */
+	public static function plan_attributes( $existing ) {
+		$existing = array_map( 'strtoupper', array_map( 'strval', (array) $existing ) );
+		$has      = array_flip( $existing );
+
+		if ( isset( $has['VORNAME'] ) || isset( $has['NACHNAME'] ) ) {
+			$names = array( 'VORNAME', 'NACHNAME' );
+		} elseif ( isset( $has['FIRSTNAME'] ) || isset( $has['LASTNAME'] ) ) {
+			$names = array( 'FIRSTNAME', 'LASTNAME' );
+		} else {
+			$names = array( 'VORNAME', 'NACHNAME' );
+		}
+
+		$create = array();
+		foreach ( array_merge( $names, self::OWN_ATTRIBUTES ) as $name ) {
+			if ( ! isset( $has[ $name ] ) ) {
+				$create[] = $name;
+			}
+		}
+
+		return array(
+			'create' => $create,
+			'names'  => $names,
+		);
+	}
+
+	/**
+	 * Prueft die Kontakt-Attribute im Konto und legt fehlende als Text an.
+	 *
+	 * @return array|WP_Error Schluessel created (angelegt) und failed (Name => Fehlermeldung).
+	 */
+	public static function ensure_attributes() {
+		if ( ! self::is_configured() ) {
+			return new WP_Error( 'ffbooking_brevo_off', __( 'No API key saved.', 'fines-finest-booking' ) );
+		}
+
+		$headers = array(
+			'api-key'      => ffbooking_get_setting( 'brevo_api_key' ),
+			'Content-Type' => 'application/json',
+			'accept'       => 'application/json',
+		);
+
+		$response = wp_remote_get(
+			self::ENDPOINT . '/attributes',
+			array(
+				'timeout' => 15,
+				'headers' => $headers,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( $code < 200 || $code >= 300 ) {
+			/* translators: %d: HTTP status code */
+			$message = isset( $body['message'] ) ? $body['message'] : sprintf( __( 'Brevo responded with status %d.', 'fines-finest-booking' ), $code );
+			return new WP_Error( 'ffbooking_brevo_http_' . $code, $message, $code );
+		}
+
+		$existing = array();
+		foreach ( (array) ( $body['attributes'] ?? array() ) as $attribute ) {
+			if ( isset( $attribute['name'] ) ) {
+				$existing[] = (string) $attribute['name'];
+			}
+		}
+
+		$plan = self::plan_attributes( $existing );
+		update_option( self::NAME_OPTION, $plan['names'], false );
+
+		$created = array();
+		$failed  = array();
+		foreach ( $plan['create'] as $name ) {
+			$result = wp_remote_post(
+				self::ENDPOINT . '/attributes/normal/' . rawurlencode( $name ),
+				array(
+					'timeout' => 15,
+					'headers' => $headers,
+					'body'    => wp_json_encode( array( 'type' => 'text' ) ),
+				)
+			);
+
+			if ( is_wp_error( $result ) ) {
+				$failed[ $name ] = $result->get_error_message();
+				continue;
+			}
+
+			$status = (int) wp_remote_retrieve_response_code( $result );
+			if ( $status >= 200 && $status < 300 ) {
+				$created[] = $name;
+				continue;
+			}
+
+			$answer          = json_decode( wp_remote_retrieve_body( $result ), true );
+			$failed[ $name ] = isset( $answer['message'] ) ? (string) $answer['message'] : (string) $status;
+		}
+
+		foreach ( $failed as $name => $message ) {
+			FFBooking_Google::log( 'Brevo, ' . $name . ': ' . $message );
+		}
+
+		return array(
+			'created' => $created,
+			'failed'  => $failed,
+		);
 	}
 }

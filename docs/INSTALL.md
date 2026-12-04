@@ -100,9 +100,11 @@ Wichtig: WordPress verschickt Mails über `wp_mail`, und das ist auf den meisten
 
 ## 5. Brevo verbinden
 
-**Einstellungen → Brevo**. Den API-Key findest du in Brevo unter *Einstellungen → SMTP & API → API-Keys*. Listen-ID eintragen, **Verbindung testen** klicken.
+Brevo ist freiwillig. Bestätigung mit Kalenderdatei, Erinnerung und Absage-Mail verschickt das Plugin selbst, mit oder ohne Brevo. Ein Formular in Brevo brauchst du nicht: Das Buchungsformular überträgt jeden Kontakt direkt in deine Liste.
 
-Jede Buchung legt einen Kontakt an oder aktualisiert ihn, mit den Attributen `VORNAME`, `NACHNAME`, `FFB_TERMINTYP`, `FFB_TERMIN_AM`, `FFB_QUELLE`. Leg die drei `FFB_`-Attribute in Brevo vorher als **Text** an, sonst ignoriert Brevo sie stillschweigend.
+**Einstellungen → Brevo**. Den API-Key findest du in Brevo unter *Einstellungen → SMTP & API → API-Keys*. Speichern, Liste auswählen, noch einmal speichern, **Verbindung testen** klicken.
+
+Jede Buchung legt einen Kontakt an oder aktualisiert ihn, mit den Attributen `VORNAME`, `NACHNAME`, `FFB_TERMINTYP`, `FFB_TERMIN_AM`, `FFB_QUELLE`. Fehlt eins davon in Brevo, ignoriert Brevo es stillschweigend. Seit 1.8.0 prüft **Verbindung testen** die Attribute und legt fehlende als **Text** an. Ein englisches Brevo-Konto mit `FIRSTNAME` und `LASTNAME` erkennt das Plugin dabei und schreibt den Namen dorthin. Klappt das Anlegen nicht, nennt der Hinweis die fehlenden Felder. Dann legst du sie in Brevo unter *Kontakte → Einstellungen → Kontakt-Attribute* selbst an.
 
 Die Liste wählst du im Plugin aus einer Liste aus, sobald der API-Key gespeichert ist. Ohne gewählte Liste legt das Plugin keine Kontakte an und sagt das auch.
 
@@ -137,7 +139,13 @@ Bis Version 1.2.6 hieß der Shortcode `[ff_booking]`. Seiten mit dem alten Namen
 
 **In Oxygen**: Seite anlegen, zum Beispiel `/termin`. Ein **Code Block** oder ein **Shortcode**-Element in die Section, Shortcode einfügen. Fertig.
 
-Die Farben stellst du unter **Einstellungen → Design** ein. Ab Werk sind sie neutral gehalten, damit das Buchungsfeld auf jeder Website erträglich aussieht, bevor du es anpasst. Schriften stehen auf `inherit`, übernehmen also die der Seite.
+Logo, Farben und Schriften stellst du unter **Einstellungen → Design** ein. Ab Werk sind die Farben neutral gehalten, damit das Buchungsfeld auf jeder Website erträglich aussieht, bevor du es anpasst. Schriften stehen auf `inherit`, übernehmen also die der Seite. Seit 1.8.0:
+
+- **Logo** aus der Mediathek. Es steht oben in jeder Mail. Mit Haken auch über dem Buchungskalender. Das Logo in der Google Cloud (Branding) gehört nur zum Google-Anmeldefenster und taucht weder im Kalender noch in den Mails auf.
+- **Schnellstart**: Hauptfarbe und Seitenhintergrund eintragen, **Alle Farben berechnen** klicken. Das Plugin füllt die neun Farbfelder, danach kannst du jedes einzeln anpassen.
+- Unter jedem Farbfeld steht, wo die Farbe vorkommt.
+- **Vorschau** ganz unten im Reiter: Jede Änderung siehst du sofort. Sie gilt erst nach dem Speichern.
+- Linien und Rahmen folgen der Textfarbe. Die Schrift auf dem Buchungsknopf wird auf hellen Akzentfarben wie Türkis automatisch dunkel.
 
 Die Absage-Links in den Mails zeigen auf dieselbe Seite mit dem Parameter `?ffbooking_cancel=…` (Mails bis Version 1.2.6: `?ffb_cancel=…`, diese Links gelten weiter). Das Plugin erkennt das und zeigt statt des Kalenders die Absage-Ansicht. Du brauchst dafür keine zweite Seite. Wird die Buchungsseite später umbenannt oder gelöscht, ist sie passwortgeschützt oder gar nicht eingetragen, zeigt das Plugin eine eigene schlanke Absage-Seite. Alte Links aus bereits verschickten Mails funktionieren also weiter.
 

@@ -399,7 +399,28 @@ class FFBooking_Shortcode {
 			$out  .= $var . ':' . $value . ';';
 		}
 
+		// Schrift auf dem Buchungsknopf und dem gewaehlten Slot: weiss oder dunkel, je nach Akzentfarbe.
+		$out .= '--ffb-on-accent:' . FFBooking_Css::on_color( ffbooking_get_color( 'color_accent' ) ) . ';';
+
 		return '.ffb{' . wp_strip_all_tags( $out ) . '}';
+	}
+
+	/**
+	 * Logo ueber dem Buchungsfeld, wenn es in den Einstellungen gewaehlt und eingeschaltet ist.
+	 *
+	 * @return string
+	 */
+	public static function logo_html() {
+		if ( ! (int) ffbooking_get_setting( 'logo_widget' ) ) {
+			return '';
+		}
+
+		$url = ffbooking_logo_url( 'medium' );
+		if ( '' === $url ) {
+			return '';
+		}
+
+		return '<div class="ffb-logo"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( get_bloginfo( 'name' ) ) . '"></div>';
 	}
 
 	/**
@@ -493,6 +514,7 @@ class FFBooking_Shortcode {
 		ob_start();
 		?>
 		<div class="ffb ffb-chooser">
+			<?php echo self::logo_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logo_html() escapt selbst. ?>
 			<div class="ffb-chooser__grid">
 				<?php foreach ( $events as $event ) : ?>
 					<button type="button" class="ffb-chooser__card" data-ffb-pick="<?php echo esc_attr( $event['slug'] ); ?>">
@@ -531,6 +553,7 @@ class FFBooking_Shortcode {
 		ob_start();
 		?>
 		<div class="ffb">
+			<?php echo self::logo_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logo_html() escapt selbst. ?>
 			<?php if ( $preview ) : ?>
 				<p class="ffb-note ffb-preview-note">
 				<?php

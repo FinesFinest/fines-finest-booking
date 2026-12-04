@@ -286,3 +286,45 @@
 	.ffb-admin .ffb-preview__days { grid-template-columns: 1fr; }
 	.ffb-admin .ffb-preview__days dd { margin-bottom: .5em; }
 }
+
+/* Reiter Design */
+.ffb-logo-pick img {
+	display: block;
+	max-width: 220px;
+	max-height: 80px;
+	margin: 0 0 8px;
+	padding: 8px;
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.ffb-design-stage {
+	max-width: 820px;
+	padding: 24px;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+}
+
+.ffb-design-stage .ffb-head__title {
+	font-family: var(--ffb-font-display);
+	font-size: 1.9rem;
+	line-height: 1.1;
+	margin: 0 0 0.75rem;
+	color: var(--ffb-text);
+}
+
+.ffb-design-stage .ffb-slot,
+.ffb-design-stage .ffb-day,
+.ffb-design-stage .ffb-btn {
+	cursor: default;
+}
+
+/* Hinweiskasten, etwa im Reiter Brevo */
+.ffb-infobox {
+	max-width: 760px;
+	margin: 0 0 16px;
+	padding: 4px 16px;
+	background: #f0f6fc;
+	border-left: 4px solid #72aee6;
+}
