@@ -257,6 +257,8 @@ class FFBooking_Cron {
 
 		$now = ffbooking_now_utc()->format( 'Y-m-d H:i:s' );
 
+		self::close_scheduled( $now );
+
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 			$wpdb->prepare(
 				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_at IS NOT NULL AND reminder_at <= %s AND start_utc > %s ORDER BY reminder_at ASC LIMIT %d",
@@ -308,6 +310,28 @@ class FFBooking_Cron {
 	}
 
 	/**
+	 * Zieht bei Brevo eingeplante Erinnerungen auf "verschickt", sobald ihr Zeitpunkt vorbei ist.
+	 *
+	 * Brevo meldet den Versand nicht zurueck. Ohne diesen Schritt bliebe die Buchung fuer immer
+	 * "eingeplant" und eine spaeter geaenderte Erinnerungszeit wuerde eine zweite Erinnerung ausloesen.
+	 * Ohne Kennung hat Brevo nichts angenommen, diese Zeilen bleiben stehen.
+	 *
+	 * @param string $now Jetzt in UTC, Y-m-d H:i:s.
+	 */
+	protected static function close_scheduled( $now ) {
+		global $wpdb;
+
+		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}ffbooking_bookings SET reminder_state = %s, reminder_sent = 1 WHERE reminder_state = %s AND reminder_at IS NOT NULL AND reminder_at <= %s AND brevo_reminder_id IS NOT NULL AND brevo_reminder_id <> ''",
+				self::STATE_SENT,
+				self::STATE_SCHEDULED,
+				$now
+			)
+		);
+	}
+
+	/**
 	 * Setzt den Erinnerungszustand einer Buchung.
 	 *
 	 * Mit $only_if nur dann, wenn der bisherige Zustand passt. Verschickt setzt auch das alte
@@ -350,6 +374,7 @@ class FFBooking_Cron {
 	 * - bei Brevo eingeplant: neuer Zeitpunkt, dazu die Aktion ffbooking_reminder_changed,
 	 *   damit das Brevo-Paket neu einplant oder loescht. Bei abgeschalteter Erinnerung kommt die
 	 *   Aktion auch ohne neuen Zeitpunkt, sonst verschickt Brevo das Eingeplante trotzdem.
+	 *   Ist der alte Zeitpunkt schon vorbei, hat Brevo verschickt: Die Buchung wird "verschickt".
 	 *
 	 * @param int        $event_type_id Termintyp-ID.
 	 * @param array|null $event         Termintyp, sonst wird er gelesen.
@@ -385,6 +410,15 @@ class FFBooking_Cron {
 		foreach ( (array) $rows as $booking ) {
 			$at    = self::reminder_at( $booking['start_utc'], $minutes );
 			$state = $booking['reminder_state'];
+
+			// Bei Brevo eingeplant und der alte Zeitpunkt ist vorbei: Brevo hat verschickt.
+			// Die Buchung gilt als erinnert, ein neuer Zeitpunkt oeffnet sie nicht noch einmal.
+			if ( self::STATE_SCHEDULED === $state && ! empty( $booking['reminder_at'] ) && strtotime( $booking['reminder_at'] . ' UTC' ) <= $now->getTimestamp() ) {
+				if ( self::set_state( (int) $booking['id'], self::STATE_SENT, self::STATE_SCHEDULED ) ) {
+					$count++;
+				}
+				continue;
+			}
 
 			if ( self::STATE_OPEN === $state && ! $enabled ) {
 				$state = self::STATE_OFF;

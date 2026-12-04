@@ -179,7 +179,7 @@ class ReminderStateTest extends TestCase {
 
 		FFBooking_Cron::send_reminders();
 
-		$query = $this->db->queries[0];
+		$query = $this->db->queries[1]; // Abfrage 0 zieht bei Brevo Eingeplantes auf verschickt.
 		$this->assertStringContainsString( "reminder_state = 'open'", $query );
 		$this->assertStringContainsString( "reminder_at <= '2026-03-02 09:05:00'", $query );
 		$this->assertStringContainsString( "start_utc > '2026-03-02 09:05:00'", $query, 'Vergangene Termine bekommen keine Erinnerung.' );
@@ -270,6 +270,46 @@ class ReminderStateTest extends TestCase {
 		$this->assertCount( 1, $aktionen, 'Auch ohne neuen Zeitpunkt.' );
 		$this->assertSame( 7, $aktionen[0][1][0]['id'] );
 		$this->assertFalse( $aktionen[0][1][2], 'Abgeschaltet.' );
+	}
+
+	/**
+	 * Pruefbericht Nr. 2: Hat Brevo die eingeplante Erinnerung schon verschickt (Zeitpunkt vorbei),
+	 * oeffnet eine neue Erinnerungszeit sie nicht noch einmal. Die Buchung gilt als erinnert.
+	 */
+	public function test_neu_rechnen_oeffnet_verschickte_brevo_erinnerung_nicht() {
+		$GLOBALS['ffbooking_test_now']     = $this->utc( '2026-03-02 10:00:00' );
+		$GLOBALS['ffbooking_test_actions'] = array();
+
+		$event             = PlaceholdersTest::event( array( 'reminder_minutes' => 60 ) );
+		$this->db->results = array(
+			array(
+				PlaceholdersTest::booking( array( 'id' => 8, 'reminder_state' => 'scheduled', 'reminder_at' => '2026-03-02 09:00:00', 'brevo_reminder_id' => 'm-1' ) ),
+			),
+		);
+
+		FFBooking_Cron::recalculate( 3, $event );
+
+		$this->assertCount( 1, $this->db->updates );
+		$this->assertSame( array( 'reminder_state' => 'sent', 'reminder_sent' => 1 ), $this->db->updates[0]['data'] );
+		$this->assertSame( array( 'id' => 8, 'reminder_state' => 'scheduled' ), $this->db->updates[0]['where'] );
+		$aktionen = array_filter( $GLOBALS['ffbooking_test_actions'], function ( $a ) { return 'ffbooking_reminder_changed' === $a[0]; } );
+		$this->assertSame( array(), $aktionen, 'Nichts neu einplanen.' );
+	}
+
+	/**
+	 * Pruefbericht Nr. 2: Der Cron zieht bei Brevo eingeplante Erinnerungen nach dem Zeitpunkt auf verschickt.
+	 */
+	public function test_cron_zieht_eingeplante_nach_dem_zeitpunkt_auf_verschickt() {
+		$GLOBALS['ffbooking_test_now'] = $this->utc( '2026-03-02 09:05:00' );
+
+		FFBooking_Cron::send_reminders();
+
+		$sweep = array_values( array_filter( $this->db->queries, function ( $q ) { return 0 === strpos( $q, 'UPDATE' ); } ) );
+		$this->assertCount( 1, $sweep );
+		$this->assertStringContainsString( "SET reminder_state = 'sent', reminder_sent = 1", $sweep[0] );
+		$this->assertStringContainsString( "WHERE reminder_state = 'scheduled'", $sweep[0] );
+		$this->assertStringContainsString( "reminder_at <= '2026-03-02 09:05:00'", $sweep[0] );
+		$this->assertStringContainsString( "brevo_reminder_id <> ''", $sweep[0], 'Ohne Kennung hat Brevo nichts angenommen.' );
 	}
 
 	/**
