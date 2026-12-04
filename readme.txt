@@ -41,8 +41,8 @@ All booking data lives in your own WordPress database. No third-party widget in 
 
 The plugin can talk to two external services. Nothing is sent until you connect them in the settings.
 
-* **Google Calendar API** (Google LLC): reads busy times from the calendars you select, creates and deletes calendar events for bookings and creates Google Meet links. Sent per booking: date and time, the client's name and email address, the appointment type and the answers to extra questions as the event description. When you click "Check with Google" or "Check connection" in the setup assistant, the plugin also sends your own client ID and client secret to Google's sign-in service (oauth2.googleapis.com, accounts.google.com) to see whether Google accepts them. Nobody is signed in and no booking data is sent. While Google Calendar is connected, the plugin asks Google once an hour for the list of your calendars, so that it notices an ended connection even when nobody visits the booking page. No booking data is sent with it. [Terms](https://developers.google.com/terms), [Privacy](https://policies.google.com/privacy).
-* **Brevo API** (Brevo SAS): used only if you enter an API key. After each booking the client's name, email address and, if given, phone number are added to the list you select. [Terms](https://www.brevo.com/legal/termsofuse/), [Privacy](https://www.brevo.com/legal/privacypolicy/).
+* **Google Calendar API** (Google LLC): reads busy times from the calendars you select, creates and deletes calendar events for bookings and creates Google Meet links. Sent per booking: date and time, the client's name and email address, the appointment type and the answers to extra questions as the event description. When you click "Check with Google" or "Check connection" in the setup assistant, or "Check and save" on the setup page of "Setup by link", the plugin also sends your own client ID and client secret to Google's sign-in service (oauth2.googleapis.com, accounts.google.com) to see whether Google accepts them. Nobody is signed in and no booking data is sent. While Google Calendar is connected, the plugin asks Google once an hour for the list of your calendars, so that it notices an ended connection even when nobody visits the booking page. No booking data is sent with it. [Terms](https://developers.google.com/terms), [Privacy](https://policies.google.com/privacy).
+* **Brevo API** (Brevo SAS): used only if you enter an API key. After each booking the client's name, email address and, if given, phone number are added to the list you select. When a key is checked, in the Brevo tab or on the setup page of "Setup by link", the plugin asks Brevo for the account details (api.brevo.com/v3/account) to see whether the key works. No booking data is sent with it. [Terms](https://www.brevo.com/legal/termsofuse/), [Privacy](https://www.brevo.com/legal/privacypolicy/).
 
 == Installation ==
 
@@ -79,6 +79,10 @@ The spam filter of the receiving mailbox decides, not the plugin. Send through a
 
 The plugin answers every link with the cancellation parameter itself. If the booking page is missing, renamed or password protected, it shows its own lean cancellation page.
 
+= Can my customer connect Google and Brevo without sending me the credentials? =
+
+Yes, with "Setup by link" in the settings. You send a link by email or copy it. Your customer opens it without a WordPress account, creates the Google project in their own Google account, enters the Brevo key and decides about all-day entries. You only see the status. The link works for one task and for a limited time, only its hash is stored. Your website must be reachable over https. Administrators of the site can still technically read stored keys, the link only keeps them out of emails and chats.
+
 = How are the client secret and the Brevo API key protected? =
 
 The settings page never shows them, not even in the page source. They are stored encrypted, together with the Google tokens. By default the key is a random value the plugin keeps in your database. For stronger protection add your own key to wp-config.php:
@@ -100,6 +104,13 @@ The plugin re-encrypts the stored values on the next page load. Keep the key: if
 == Changelog ==
 
 = 1.9.0 =
+* New: Setup by link. A web designer can send the customer up to three links instead of asking for credentials: link 1 connects Google Calendar, link 2 enters the Brevo API key, link 3 lets the customer decide which all-day entries prevent bookings. For each task you choose "I do it myself" or "My customer does it". Mixing is fine.
+* The customer opens the link without a WordPress account. The page guides through the steps, checks every entry with Google or Brevo straight away and shows every error in plain words. The Google project stays in the customer's own Google account.
+* Links are valid for 24 hours, 3 days or 7 days, link 3 also 14 days. Only a hash of the link is stored. A link works for one task, ends when the task is done, can be revoked at any time and stops working when you do the task yourself in the backend.
+* Protection: after ten wrong links from the same IP address the page pauses for an hour. After five rejected Brevo keys the link is locked and you get an email.
+* Emails to the customer come from your website, replies go to the person who sent the link. You get an email for every finished link.
+* Google: link 1 needs a second redirect URI in the customer's Google client. The setup assistant, the setup page and the email to you show it with a copy button.
+* Brevo: the plugin recognises when Brevo blocks requests because of the "Authorised IPs" setting and explains what to change.
 * The Google client secret and the Brevo API key no longer appear on the settings page or in its page source. The field stays empty and shows the last four characters of the saved value. Leave it empty to keep the value, type a new one to replace it, or tick "Delete the saved value".
 * The client secret, the Brevo API key and the Google tokens are now stored encrypted. Existing values are encrypted automatically after the update. Nothing to do.
 * Optional: define FFBOOKING_ENCRYPTION_KEY in wp-config.php to keep the key out of the database. FFBOOKING_GOOGLE_CLIENT_SECRET and FFBOOKING_BREVO_API_KEY replace the fields completely.

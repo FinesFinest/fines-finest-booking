@@ -1,6 +1,23 @@
 # Plan: Einrichtung per Einladungslink
 
-Stand: 04.12.2026 · Status: Plan, nicht gebaut · Basis: Version 1.8.1 (Commit 087bc20) · To-do: BP-53
+Stand: 04.12.2026 · Status: gebaut in Version 1.9.0, wartet auf Fines Freigabe (BP-54) · Basis: Version 1.8.1 (Commit 087bc20) · To-do: BP-53 erledigt
+
+## Fines Entscheidungen vom 04.12.2026 (gelten vor allem, was weiter unten steht)
+
+- Das ganze Kundenpaket kommt zusammen in 1.9.0: geheime Felder, Link 1 Google, Link 2 Brevo, Link 3 ganztägige Einträge.
+- Das Google-Projekt liegt immer im Konto der Kund*in (Weg C). Weg B wird nicht angeboten.
+- Drei getrennte Links und drei getrennte E-Mails. Link 3 geht erst, wenn Google verbunden ist.
+- Je Aufgabe wählt die Webdesigner*in „Mach ich selbst“ (Backend wie heute) oder „Macht meine Kund*in“ (Link). Mischen ist erlaubt.
+- Kein Logo und kein Hinweis auf Fines Finest, weder in der E-Mail noch auf der Seite.
+- Gültigkeit ab Werk 7 Tage für Link 1 und 2, 14 Tage für Link 3. Beim Verschicken wählbar: 24 Stunden, 3 Tage, 7 Tage (Link 3 zusätzlich 14 Tage).
+- Name des Reiters: „Einrichtung per Link“, englische Quelle „Setup by link“.
+- Der echte Google-Durchlauf kommt später mit fine@fines-finest.com, Fine klickt ihn selbst.
+
+Was beim Bau anders wurde als unten geplant:
+- Statt eines Buttons „Link erstellen“ gibt es je Link „Link schicken“ (E-Mail) und „Link kopieren“ (einmal sichtbar).
+- Die Seite nutzt statt eines Nonce ein HMAC-Token aus Link-Hash und Zeitpunkt (2 Stunden gültig), weil Besucher*innen ohne Anmeldung kein Nonce schützt.
+- Ein gesperrter Brevo-Link behält seinen Hash, damit die Seite „gesperrt“ zeigt und nicht „abgelaufen“. Benutzen lässt er sich nicht mehr.
+- Die Webdesigner*in bekommt nach dem Verschicken von Link 1 eine eigene E-Mail mit der zweiten Weiterleitungs-URI.
 
 ## Wozu
 
