@@ -2287,6 +2287,7 @@ class FFBooking_Admin {
 			if ( ! empty( $log ) ) {
 				$ffbooking_tabs['log'] = __( 'Recent errors', 'fines-finest-booking' );
 			}
+			$ffbooking_tabs['about'] = __( 'About & feedback', 'fines-finest-booking' ); // Immer der letzte Reiter.
 			?>
 			<nav class="nav-tab-wrapper ffb-tabs" aria-label="<?php esc_attr_e( 'Settings sections', 'fines-finest-booking' ); ?>" hidden>
 				<?php foreach ( $ffbooking_tabs as $ffbooking_key => $ffbooking_label ) : ?>
@@ -2870,12 +2871,65 @@ class FFBooking_Admin {
 				</div>
 			<?php endif; ?>
 
+			<?php self::render_about_panel(); ?>
+
 			<?php if ( FFBOOKING_DONATE_URL ) : // Kaffeekasse, nur mit hinterlegter Adresse. ?>
 				<p class="ffb-coffee">
 					<?php esc_html_e( 'Fines Finest Booking is free. It is built and maintained by Fine, a one-woman business. If the plugin saves you time, you can say thank you with a coffee.', 'fines-finest-booking' ); ?>
 					<a href="<?php echo esc_url( FFBOOKING_DONATE_URL ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Coffee fund via PayPal', 'fines-finest-booking' ); ?></a>
 				</p>
 			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Reiter "About & feedback". Nur Text und Links, es wird nichts gesendet.
+	 * Erscheint nur, wenn man ihn anklickt: kein Hinweis im Dashboard, nichts im Frontend.
+	 */
+	public static function render_about_panel() {
+		$review_url = 'https://wordpress.org/support/plugin/fines-finest-booking/reviews/#new-post';
+		$google_url = 'https://share.google/FSGKjoGcEkldpiQUQ';
+		?>
+		<div class="ffb-panel ffb-about" data-ffb-panel="about">
+			<h2 id="ffb-about"><?php esc_html_e( 'About & feedback', 'fines-finest-booking' ); ?></h2>
+			<p style="max-width:52em;"><?php esc_html_e( 'Fines Finest Booking is built and maintained by Fine from Fines Finest, a one-woman business for websites and online marketing. The plugin is free and stays free.', 'fines-finest-booking' ); ?></p>
+
+			<h3><?php esc_html_e( 'How do you like the plugin?', 'fines-finest-booking' ); ?></h3>
+			<p>
+				<a href="<?php echo esc_url( $review_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Rate on wordpress.org', 'fines-finest-booking' ); ?></a>
+				&middot;
+				<a href="<?php echo esc_url( $google_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Rate Fines Finest on Google', 'fines-finest-booking' ); ?></a>
+			</p>
+
+			<h3><?php esc_html_e( 'Wishes, ideas, bugs', 'fines-finest-booking' ); ?></h3>
+			<p>
+				<a href="<?php echo esc_url( FFBOOKING_FEEDBACK_URL ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Go to the feedback form', 'fines-finest-booking' ); ?></a>
+			</p>
+			<p class="description" style="max-width:52em;"><?php esc_html_e( 'I read everything and look at every suggestion. I cannot answer every message, but good ideas end up in one of the next updates.', 'fines-finest-booking' ); ?></p>
+			<p style="max-width:52em;">
+				<?php
+				printf(
+					/* translators: %s: link "support forum on wordpress.org" */
+					esc_html__( 'For urgent bugs, please use the %s.', 'fines-finest-booking' ),
+					'<a href="' . esc_url( self::support_url() ) . '" target="_blank" rel="noopener">' . esc_html__( 'support forum on wordpress.org', 'fines-finest-booking' ) . '</a>'
+				);
+				?>
+			</p>
+
+			<h3><?php esc_html_e( 'Links', 'fines-finest-booking' ); ?></h3>
+			<p>
+				<a href="https://fines-finest.com" target="_blank" rel="noopener"><?php esc_html_e( 'Website fines-finest.com', 'fines-finest-booking' ); ?></a>
+				<?php if ( FFBOOKING_DONATE_URL ) : ?>
+					&middot;
+					<a href="<?php echo esc_url( FFBOOKING_DONATE_URL ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Coffee fund via PayPal', 'fines-finest-booking' ); ?></a>
+				<?php endif; ?>
+			</p>
+
+			<details>
+				<summary><?php esc_html_e( 'Liability', 'fines-finest-booking' ); ?></summary>
+				<p style="max-width:52em;"><?php esc_html_e( 'Free and without warranty. I test every version thoroughly, but I cannot be liable for outages or missed appointments. Please check important appointments yourself.', 'fines-finest-booking' ); ?></p>
+			</details>
 		</div>
 		<?php
 	}

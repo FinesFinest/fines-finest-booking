@@ -158,7 +158,7 @@
 			} );
 			// Im Fehlerprotokoll und in den Reitern mit eigenen Formularen gibt es hier nichts zu speichern.
 			if ( submit ) {
-				submit.hidden = 'log' === key || 'allday' === key || 'invite' === key;
+				submit.hidden = 'log' === key || 'allday' === key || 'invite' === key || 'about' === key;
 			}
 			remember( key );
 		}
