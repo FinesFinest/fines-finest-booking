@@ -217,15 +217,46 @@ class FFBooking_Placeholders {
 	}
 
 	/**
-	 * Werte fuer eine Brevo-Vorlage: params.VORNAME usw., roh und ohne Escaping.
+	 * Maskiert das Plugin die Werte, bevor sie als params an Brevo gehen?
+	 *
+	 * Ab Werk ja. Ob Brevo {{ params.X }} selbst maskiert, ist nicht belegt (Pruefbericht 1.9.0, Nr. 9).
+	 * Tut Brevo es nicht, kaeme HTML aus dem Namen oder der Nachricht einer Buchung ungefiltert in die Mail.
+	 * Maskiert Brevo selbst, stuende mit beidem "&amp;" im Text. Dann hier abschalten: die Konstante
+	 * FFBOOKING_BREVO_ESCAPE in fines-finest-booking.php auf false setzen (oder zum Testen in wp-config.php
+	 * define( 'FFBOOKING_BREVO_ESCAPE', false ); eintragen).
+	 *
+	 * @return bool
+	 */
+	public static function brevo_escape() {
+		$on = ! defined( 'FFBOOKING_BREVO_ESCAPE' ) || FFBOOKING_BREVO_ESCAPE;
+
+		/**
+		 * Ob die Werte fuer Brevo-Vorlagen maskiert werden.
+		 *
+		 * @param bool $on Standard nach der Konstante FFBOOKING_BREVO_ESCAPE.
+		 */
+		return (bool) apply_filters( 'ffbooking_brevo_escape_params', $on );
+	}
+
+	/**
+	 * Werte fuer eine Brevo-Vorlage: params.VORNAME usw.
+	 *
+	 * Mit brevo_escape() sind Textwerte mit esc_html() und Links mit esc_url() maskiert, sonst roh.
 	 *
 	 * @param array $values Rohe Werte aus values().
 	 * @return array GROSSER_NAME => Wert.
 	 */
 	public static function brevo_params( $values ) {
+		$escape = self::brevo_escape();
 		$params = array();
 		foreach ( (array) $values as $key => $value ) {
-			$params[ strtoupper( (string) $key ) ] = (string) $value;
+			$key   = (string) $key;
+			$value = (string) $value;
+			if ( $escape ) {
+				$is_link = 'buchungsseite' === $key || '_link' === substr( $key, -5 );
+				$value   = $is_link ? esc_url( $value ) : esc_html( $value );
+			}
+			$params[ strtoupper( $key ) ] = $value;
 		}
 
 		return $params;

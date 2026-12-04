@@ -174,23 +174,53 @@ class PlaceholdersTest extends TestCase {
 	}
 
 	/**
-	 * Fuer Brevo: Grossbuchstaben, rohe Werte.
+	 * Fuer Brevo: Grossbuchstaben. Ab Werk maskiert (Pruefbericht Nr. 9), Text mit esc_html(), Links mit esc_url().
 	 */
 	public function test_brevo_params() {
-		$params = FFBooking_Placeholders::brevo_params(
-			array(
-				'vorname'     => 'Anna & Ben',
-				'absage_link' => 'https://example.com/?a=1&b=2',
-			)
+		$values = array(
+			'vorname'       => 'Anna & Ben',
+			'name'          => '<b>x</b> <a href="https://evil.example">Klick</a>',
+			'nachricht'     => "Zeile 1\n<script>alert(1)</script>",
+			'absage_link'   => 'https://example.com/?a=1&b=2',
+			'buchungsseite' => 'https://example.com/termin',
 		);
 
-		$this->assertSame(
-			array(
-				'VORNAME'     => 'Anna & Ben',
-				'ABSAGE_LINK' => 'https://example.com/?a=1&b=2',
-			),
-			$params
-		);
+		$params = FFBooking_Placeholders::brevo_params( $values );
+
+		$this->assertSame( 'Anna &amp; Ben', $params['VORNAME'] );
+		$this->assertSame( '&lt;b&gt;x&lt;/b&gt; &lt;a href=&quot;https://evil.example&quot;&gt;Klick&lt;/a&gt;', $params['NAME'], 'Kein fremder Link in der Mail.' );
+		$this->assertStringNotContainsString( '<script', $params['NACHRICHT'] );
+		$this->assertStringContainsString( "Zeile 1\n", $params['NACHRICHT'], 'Umbrueche bleiben.' );
+		$this->assertSame( 'https://example.com/?a=1&b=2', $params['ABSAGE_LINK'], 'Links laufen ueber esc_url(), nicht ueber esc_html().' );
+		$this->assertSame( array( 'VORNAME', 'NAME', 'NACHRICHT', 'ABSAGE_LINK', 'BUCHUNGSSEITE' ), array_keys( $params ) );
+	}
+
+	/**
+	 * Das Maskieren laesst sich abschalten, falls Brevo selbst maskiert: dann gehen die Werte roh raus.
+	 */
+	public function test_brevo_params_roh_wenn_abgeschaltet() {
+		$this->assertTrue( FFBooking_Placeholders::brevo_escape(), 'Ab Werk an.' );
+
+		$GLOBALS['ffbooking_test_filters'] = array( 'ffbooking_brevo_escape_params' => false );
+		try {
+			$this->assertFalse( FFBooking_Placeholders::brevo_escape() );
+			$this->assertSame(
+				array(
+					'VORNAME'     => 'Anna & Ben',
+					'NAME'        => '<b>x</b>',
+					'ABSAGE_LINK' => 'https://example.com/?a=1&b=2',
+				),
+				FFBooking_Placeholders::brevo_params(
+					array(
+						'vorname'     => 'Anna & Ben',
+						'name'        => '<b>x</b>',
+						'absage_link' => 'https://example.com/?a=1&b=2',
+					)
+				)
+			);
+		} finally {
+			unset( $GLOBALS['ffbooking_test_filters'] );
+		}
 	}
 
 	/**

@@ -31,9 +31,16 @@ if ( ! defined( 'FFBOOKING_DONATE_URL' ) ) {
 }
 
 // Feedback-Formular auf fines-finest.com (Reiter "About & feedback"). Der Link schickt selbst keine Daten.
-// TODO BP-57: Adresse der Formularseite eintragen, sobald das Formular gebaut ist.
+// TODO BP-57: Adresse der Formularseite eintragen, sobald das Formular gebaut ist. Solange hier nur die
+// Startseite steht, blendet der Reiter den Link aus (FFBooking_Admin::feedback_url()).
 if ( ! defined( 'FFBOOKING_FEEDBACK_URL' ) ) {
 	define( 'FFBOOKING_FEEDBACK_URL', 'https://fines-finest.com/' );
+}
+
+// Werte fuer Brevo-Vorlagen maskieren (Name, Nachricht, Termintyp, Ort, Links). Zum Abschalten diese eine
+// Zeile auf false stellen. Hintergrund und Test: FFBooking_Placeholders::brevo_escape(), Projektstand, Abschnitt "Brevo-Vorlagen: Werte maskieren".
+if ( ! defined( 'FFBOOKING_BREVO_ESCAPE' ) ) {
+	define( 'FFBOOKING_BREVO_ESCAPE', true );
 }
 
 require_once FFBOOKING_DIR . 'includes/class-ffb-install.php';
