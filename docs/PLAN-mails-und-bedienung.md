@@ -124,7 +124,7 @@ Hinweis im Reiter, ehrlich formuliert: Bei Brevo zählt Brevo Öffnungen und Kli
 - Neben dem Textfeld `FFB_TERMIN_AM` schreibt das Plugin zwei neue Kontaktattribute: `FFB_TERMIN_DATUM` (Typ Datum in Brevo, nur der Tag) und `FFB_STATUS` (Text: gebucht, abgesagt, verschoben). „Verbindung testen“ legt beide an, so wie heute die anderen FFB-Attribute.
 - Bei Absage und Verschieben aktualisiert das Plugin beide Werte. Eine eigene Automation in Brevo kann so „1 Tag vor FFB_TERMIN_DATUM“ auslösen und Kontakte mit Status „abgesagt“ überspringen.
 - Brevo-Attribute vom Typ Datum kennen keine Uhrzeit. Für Erinnerungen auf die Stunde genau bleibt das Einplanen über das Plugin der bessere Weg. Das steht in der Anleitung.
-- Grenze: Ein Kontakt mit zwei offenen Terminen hat nur ein Datum, und zwar das des zuletzt gebuchten oder geänderten Termins. Steht auch in der Anleitung.
+- Grenze: Ein Kontakt mit zwei offenen Terminen hat nur ein Datum: das des zuletzt gebuchten oder geänderten Termins. Steht auch in der Anleitung.
 - Wer die Erinnerung ganz über eine eigene Automation schickt, nimmt beim Termintyp den Haken „Diese E-Mail verschicken“ raus.
 - INSTALL bekommt einen Abschnitt „Erinnerung als Automation in Brevo“ mit Schritten.
 
