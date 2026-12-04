@@ -83,6 +83,8 @@ class FFBooking_Brevo_Mails {
 		// Vor dem Versand der faelligen Erinnerungen, die Reihenfolge ist aber egal: Eingeplant wird nur Kuenftiges.
 		add_action( FFBooking_Cron::HOOK_REMINDERS, array( __CLASS__, 'cron' ), 5 );
 		add_action( 'ffbooking_mail_card_after_mode', array( __CLASS__, 'render_card' ), 10, 2 );
+		// Paket 2 speichert die Karten im Formular der Einstellungen bzw. des Termintyps und meldet das hier.
+		add_action( 'ffbooking_mail_texts_saved', array( __CLASS__, 'save_from_form' ), 10, 1 );
 
 		if ( is_admin() ) {
 			add_action( 'wp_ajax_ffbooking_brevo_template', array( __CLASS__, 'ajax' ) );
@@ -1057,9 +1059,12 @@ class FFBooking_Brevo_Mails {
 		$problem       = '';
 
 		$options = array();
+		// Werte, bei denen Brevo verschickt: Die Karte blendet dann die Textfelder der Plugin-Mail aus.
+		$brevo   = array();
 		if ( $event_type_id > 0 ) {
 			$global = self::choice( $key, 0 );
 			if ( $global > 0 ) {
+				$brevo[] = 'inherit';
 				$global_name = is_array( $templates ) && isset( $templates[ $global ] ) ? $templates[ $global ]['name'] : '#' . $global;
 				/* translators: %s: name of the Brevo template */
 				$options['inherit'] = sprintf( __( 'As in the global setting (Brevo: %s)', 'fines-finest-booking' ), $global_name );
@@ -1088,12 +1093,17 @@ class FFBooking_Brevo_Mails {
 		}
 
 		$selected = null === $current ? 'inherit' : (string) $current;
+		foreach ( array_keys( $options ) as $value ) {
+			if ( (int) $value > 0 ) {
+				$brevo[] = (string) $value;
+			}
+		}
 
 		$out  = '<div class="ffb-brevo-choice" data-ffb-brevo-key="' . esc_attr( $key ) . '" data-ffb-brevo-event="' . esc_attr( (string) $event_type_id ) . '" data-ffb-brevo-nonce="' . esc_attr( function_exists( 'wp_create_nonce' ) ? wp_create_nonce( 'ffbooking_brevo_template' ) : '' ) . '" data-ffb-brevo-failed="' . esc_attr( __( 'That did not work. Reload the page and try again.', 'fines-finest-booking' ) ) . '">';
 		$out .= '<p><label for="' . esc_attr( $field_id ) . '"><strong>' . esc_html__( 'Send with', 'fines-finest-booking' ) . '</strong></label><br>';
-		$out .= '<select id="' . esc_attr( $field_id ) . '" data-ffb-brevo-select>';
+		$out .= '<select id="' . esc_attr( $field_id ) . '" name="' . esc_attr( 'ffb_brevo_mail[' . $key . ']' ) . '" data-ffb-brevo-select>';
 		foreach ( $options as $value => $label ) {
-			$out .= '<option value="' . esc_attr( (string) $value ) . '"' . ( (string) $value === $selected ? ' selected' : '' ) . '>' . esc_html( $label ) . '</option>';
+			$out .= '<option value="' . esc_attr( (string) $value ) . '"' . ( in_array( (string) $value, $brevo, true ) ? ' data-ffb-brevo="1"' : '' ) . ( (string) $value === $selected ? ' selected' : '' ) . '>' . esc_html( $label ) . '</option>';
 		}
 		$out .= '</select> ';
 		$out .= '<button type="button" class="button button-small" data-ffb-brevo-do="reload">' . esc_html__( 'Reload', 'fines-finest-booking' ) . '</button> ';
@@ -1184,6 +1194,60 @@ class FFBooking_Brevo_Mails {
 	}
 
 	/**
+	 * Aktion ffbooking_mail_texts_saved: speichert die Auswahl aus dem Formular von Paket 2.
+	 *
+	 * Nonce und Recht hat das Formular schon geprueft, bevor es die Aktion ausloest. Fehler
+	 * (etwa Vorlage ohne Absage-Link) zeigt der naechste Seitenaufruf rot an.
+	 *
+	 * @param int $event_type_id 0 heisst global.
+	 */
+	public static function save_from_form( $event_type_id = 0 ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- geprueft im Formular, das die Aktion ausloest.
+		$input = isset( $_POST['ffb_brevo_mail'] ) && is_array( $_POST['ffb_brevo_mail'] ) ? map_deep( wp_unslash( $_POST['ffb_brevo_mail'] ), 'sanitize_text_field' ) : array();
+
+		$errors = self::save_from_input( (int) $event_type_id, $input );
+		if ( $errors ) {
+			set_transient( 'ffbooking_brevo_save_errors_' . get_current_user_id(), $errors, 5 * MINUTE_IN_SECONDS );
+		}
+	}
+
+	/**
+	 * Speichert die Auswahl aller Mails aus einem Formular. Nur Geaendertes geht zu Brevo.
+	 *
+	 * @param int   $event_type_id 0 heisst global.
+	 * @param array $input         Mail-Schluessel => Wert (ID, '0' oder 'inherit').
+	 * @return string[] Fehlermeldungen, je mit dem Namen der Mail vorn.
+	 */
+	public static function save_from_input( $event_type_id, $input ) {
+		if ( ! FFBooking_Brevo::is_configured() ) {
+			return array();
+		}
+
+		$errors = array();
+		foreach ( self::KEYS as $key ) {
+			if ( ! isset( $input[ $key ] ) ) {
+				continue;
+			}
+			$value   = 'inherit' === $input[ $key ] ? 'inherit' : max( 0, (int) $input[ $key ] );
+			$current = self::choice( $key, $event_type_id );
+			$now     = null === $current ? 'inherit' : (int) $current;
+			if ( $now === $value ) {
+				continue;
+			}
+
+			$result = self::save_choice( $key, $event_type_id, $value );
+			if ( is_wp_error( $result ) ) {
+				$errors[] = FFBooking_Mail_Texts::label( $key ) . ': ' . $result->get_error_message();
+			}
+		}
+
+		return $errors;
+	}
+
+	/**
 	 * Kleines Skript fuer die Auswahl, haengt am Admin-Skript des Plugins.
 	 *
 	 * @param string $hook Aktuelle Seite.
@@ -1210,7 +1274,13 @@ class FFBooking_Brevo_Mails {
 				if (r && r.success && r.data && r.data.html) {
 					var wrap = document.createElement('div');
 					wrap.innerHTML = r.data.html;
-					if (wrap.firstElementChild) { box.replaceWith(wrap.firstElementChild); return; }
+					var fresh = wrap.firstElementChild;
+					if (fresh) {
+						box.replaceWith(fresh);
+						var s = fresh.querySelector('[data-ffb-brevo-select]');
+						if (s) { mark(s); }
+						return;
+					}
 				}
 				throw new Error('bad answer');
 			})
@@ -1223,9 +1293,16 @@ class FFBooking_Brevo_Mails {
 				box.appendChild(p);
 			});
 	}
+	function mark(sel) {
+		var card = sel.closest('.ffb-mail-card');
+		var opt = sel.options[sel.selectedIndex];
+		if (card) { card.classList.toggle('ffb-mail-card--brevo', !!(opt && opt.getAttribute('data-ffb-brevo'))); }
+	}
+	function markAll() { document.querySelectorAll('[data-ffb-brevo-select]').forEach(mark); }
+	if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', markAll); } else { markAll(); }
 	document.addEventListener('change', function (e) {
 		var sel = e.target.closest ? e.target.closest('[data-ffb-brevo-select]') : null;
-		if (sel) { send(sel.closest('.ffb-brevo-choice'), { do: 'save', value: sel.value }); }
+		if (sel) { mark(sel); send(sel.closest('.ffb-brevo-choice'), { do: 'save', value: sel.value }); }
 	});
 	document.addEventListener('click', function (e) {
 		var btn = e.target.closest ? e.target.closest('[data-ffb-brevo-do]') : null;
@@ -1246,6 +1323,18 @@ JS;
 		}
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		$id     = $screen ? (string) $screen->id : '';
+
+		$saved = 'ffbooking_brevo_save_errors_' . get_current_user_id();
+		$fails = get_transient( $saved );
+		if ( is_array( $fails ) && $fails ) {
+			delete_transient( $saved );
+			echo '<div class="notice notice-error"><p>' . esc_html__( 'These Brevo templates were not saved:', 'fines-finest-booking' ) . '</p><ul>';
+			foreach ( $fails as $fail ) {
+				echo '<li>' . esc_html( (string) $fail ) . '</li>';
+			}
+			echo '</ul></div>';
+		}
+
 		if ( 'dashboard' !== $id && false === strpos( $id, 'ffbooking' ) ) {
 			return;
 		}

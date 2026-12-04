@@ -246,13 +246,13 @@ class BrevoMailsTest extends TestCase {
 		set_transient( 'ffbooking_brevo_tpl_' . substr( md5( 'xkeysib-test' ), 0, 12 ), array( 8 => array( 'name' => 'Start', 'subject' => '' ) ) );
 
 		$global = FFBooking_Brevo_Mails::selector_html( 'confirmation', 0 );
-		$this->assertStringContainsString( '<option value="8" selected>Brevo: Start (#8)</option>', $global );
+		$this->assertStringContainsString( '<option value="8" data-ffb-brevo="1" selected>Brevo: Start (#8)</option>', $global );
 		$this->assertStringContainsString( '<option value="0">Plugin email</option>', $global );
 		$this->assertStringNotContainsString( 'inherit', $global, 'Global gibt es kein "wie global".' );
 
 		$event = FFBooking_Brevo_Mails::selector_html( 'confirmation', 3 );
 		$this->assertStringContainsString( 'As in the global setting (Brevo: Start)', $event );
-		$this->assertStringContainsString( '<option value="99" selected>Brevo: #99 (deleted or inactive)</option>', $event );
+		$this->assertStringContainsString( '<option value="99" data-ffb-brevo="1" selected>Brevo: #99 (deleted or inactive)</option>', $event );
 		$this->assertStringContainsString( 'color:#b32d2e;">The chosen template is deleted or inactive', $event, 'Geloeschte Vorlage rot.' );
 
 		$this->assertSame( '', FFBooking_Brevo_Mails::selector_html( 'operator_new', 0 ) );
@@ -260,6 +260,45 @@ class BrevoMailsTest extends TestCase {
 		$this->assertSame( '', FFBooking_Brevo_Mails::selector_html( 'confirmation', 0 ), 'Ohne Schluessel unsichtbar.' );
 	}
 
+	public function test_speichern_ueber_das_formular_von_paket_2() {
+		$this->choose( array( 'confirmation' => 8 ), array( 3 => array( 'reminder' => 12 ) ) );
+		$GLOBALS['ffbooking_test_http'] = array(
+			array( 200, array( 'id' => 7, 'isActive' => true, 'htmlContent' => 'ohne Link' ) ),
+			array( 200, array( 'id' => 9, 'isActive' => true, 'htmlContent' => 'egal' ) ),
+		);
+
+		$errors = FFBooking_Brevo_Mails::save_from_input(
+			3,
+			array(
+				'confirmation' => '7',
+				'reminder'     => 'inherit',
+				'rescheduled'  => 'inherit',
+				'cancellation' => '9',
+				'operator_new' => '5',
+			)
+		);
+
+		$this->assertSame( array( 'Confirmation: Not saved: the template has no cancellation link. Add {{ params.ABSAGE_LINK }} to the template in Brevo, for example as a link "Cancel appointment". Without it nobody could cancel from this email.' ), $errors );
+		$this->assertNull( FFBooking_Brevo_Mails::choice( 'confirmation', 3 ), 'Abgelehnt: bleibt wie global.' );
+		$this->assertNull( FFBooking_Brevo_Mails::choice( 'reminder', 3 ) );
+		$this->assertSame( 9, FFBooking_Brevo_Mails::choice( 'cancellation', 3 ) );
+		$this->assertCount( 2, $this->calls(), 'Unveraendertes geht nicht zu Brevo.' );
+
+		$this->assertSame( array(), FFBooking_Brevo_Mails::save_from_input( 3, array( 'cancellation' => '9' ) ) );
+		$this->assertCount( 2, $this->calls() );
+	}
+
+	public function test_karte_kennt_ihr_feld_und_die_brevo_werte() {
+		$this->choose( array( 'reminder' => 8 ) );
+		set_transient( 'ffbooking_brevo_tpl_' . substr( md5( 'xkeysib-test' ), 0, 12 ), array( 8 => array( 'name' => 'Start', 'subject' => '' ) ) );
+
+		$html = FFBooking_Brevo_Mails::selector_html( 'reminder', 3 );
+
+		$this->assertStringContainsString( 'name="ffb_brevo_mail[reminder]"', $html );
+		$this->assertStringContainsString( '<option value="inherit" data-ffb-brevo="1" selected>', $html, 'Global Brevo: die Karte blendet die Textfelder aus.' );
+		$this->assertStringContainsString( '<option value="0">Plugin email</option>', $html );
+		$this->assertStringContainsString( '<option value="8" data-ffb-brevo="1">', $html );
+	}
 	public function test_speichern_ueber_die_karte_sagt_rot_warum() {
 		$GLOBALS['ffbooking_test_http'] = array( array( 200, array( 'id' => 7, 'isActive' => true, 'htmlContent' => 'ohne Link' ) ) );
 		set_transient( 'ffbooking_brevo_tpl_' . substr( md5( 'xkeysib-test' ), 0, 12 ), array( 7 => array( 'name' => 'Eigene', 'subject' => '' ) ) );
@@ -617,7 +656,7 @@ class BrevoMailsTest extends TestCase {
 		$html = FFBooking_Brevo_Mails::handle( 'create', 'reminder', 3, '' );
 
 		$this->assertSame( 31, FFBooking_Brevo_Mails::choice( 'reminder', 3 ) );
-		$this->assertStringContainsString( '<option value="31" selected>Brevo: Fines Finest Booking: Reminder (#31)</option>', $html );
+		$this->assertStringContainsString( '<option value="31" data-ffb-brevo="1" selected>Brevo: Fines Finest Booking: Reminder (#31)</option>', $html );
 		$this->assertStringContainsString( 'Template #31 created in Brevo and selected.', $html );
 	}
 
