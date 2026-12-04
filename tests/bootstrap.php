@@ -108,8 +108,51 @@ function apply_filters( $hook, $value ) {
 	return $value;
 }
 
+/**
+ * Jeder add_filter() und add_action() landet in $GLOBALS['ffbooking_test_hooks'][ Hook ], damit Tests
+ * pruefen koennen, dass eine Klasse sich angemeldet hat. Ausgefuehrt wird hier nichts.
+ */
+$GLOBALS['ffbooking_test_hooks'] = array();
+
 function add_filter( $hook, $callback, $priority = 10, $args = 1 ) {
+	$GLOBALS['ffbooking_test_hooks'][ $hook ][] = $callback;
 	return true;
+}
+
+function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
+	return add_filter( $hook, $callback, $priority, $args );
+}
+
+function is_admin() {
+	return false;
+}
+
+function esc_textarea( $text ) {
+	return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' );
+}
+
+function esc_html_e( $text, $domain = 'default' ) {
+	echo esc_html( $text );
+}
+
+function esc_attr_e( $text, $domain = 'default' ) {
+	echo esc_attr( $text );
+}
+
+function checked( $checked, $current = true, $display = true ) {
+	$out = (string) $checked === (string) $current ? " checked='checked'" : '';
+	if ( $display ) {
+		echo $out;
+	}
+	return $out;
+}
+
+function selected( $selected, $current = true, $display = true ) {
+	$out = (string) $selected === (string) $current ? " selected='selected'" : '';
+	if ( $display ) {
+		echo $out;
+	}
+	return $out;
 }
 
 function remove_filter( $hook, $callback, $priority = 10 ) {

@@ -82,7 +82,7 @@ class FFBooking_Brevo_Mails {
 		add_action( 'ffbooking_reminder_changed', array( __CLASS__, 'on_reminder_changed' ), 10, 3 );
 		// Vor dem Versand der faelligen Erinnerungen, die Reihenfolge ist aber egal: Eingeplant wird nur Kuenftiges.
 		add_action( FFBooking_Cron::HOOK_REMINDERS, array( __CLASS__, 'cron' ), 5 );
-		add_action( 'ffbooking_mail_card_after_mode', array( __CLASS__, 'render_card' ), 10, 2 );
+		add_action( 'ffbooking_mail_card_after_mode', array( __CLASS__, 'render_card' ), 10, 3 );
 		// Paket 2 speichert die Karten im Formular der Einstellungen bzw. des Termintyps und meldet das hier.
 		add_action( 'ffbooking_mail_texts_saved', array( __CLASS__, 'save_from_form' ), 10, 1 );
 
@@ -1038,10 +1038,22 @@ class FFBooking_Brevo_Mails {
 	/**
 	 * Aktion ffbooking_mail_card_after_mode: gibt die Auswahl in der Karte einer Mail aus.
 	 *
+	 * Ein neuer Termintyp hat noch keine ID. Mit der ID 0 wuerde die Auswahl die globale Einstellung
+	 * zeigen und jede Aenderung sofort global speichern. Darum gibt es sie erst nach dem ersten Speichern,
+	 * bis dahin erbt der Termintyp die globale Einstellung.
+	 *
 	 * @param string $key           Mail-Schluessel.
-	 * @param int    $event_type_id 0 heisst global.
+	 * @param int    $event_type_id 0 heisst global oder ein neuer Termintyp.
+	 * @param bool   $is_event      Karte eines Termintyps.
 	 */
-	public static function render_card( $key, $event_type_id = 0 ) {
+	public static function render_card( $key, $event_type_id = 0, $is_event = false ) {
+		if ( $is_event && (int) $event_type_id <= 0 ) {
+			if ( in_array( $key, self::KEYS, true ) && FFBooking_Brevo::is_configured() ) {
+				echo '<p class="description ffb-brevo-choice-later">' . esc_html__( 'Brevo template: Save the appointment type first, then you can choose one here. Until then the global setting applies.', 'fines-finest-booking' ) . '</p>';
+			}
+			return;
+		}
+
 		echo self::selector_html( $key, (int) $event_type_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- selector_html() escapt jeden Wert selbst.
 	}
 

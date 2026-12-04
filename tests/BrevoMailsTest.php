@@ -260,6 +260,35 @@ class BrevoMailsTest extends TestCase {
 		$this->assertSame( '', FFBooking_Brevo_Mails::selector_html( 'confirmation', 0 ), 'Ohne Schluessel unsichtbar.' );
 	}
 
+	/**
+	 * Pruefbericht Nr. 6: Im Formular "Neuer Termintyp" (ID 0) gibt es die Auswahl noch nicht. Sonst
+	 * zeigt sie die globale Einstellung und speichert jede Aenderung sofort global.
+	 */
+	public function test_neuer_termintyp_zeigt_keine_auswahl() {
+		$this->choose( array( 'confirmation' => 8 ) );
+		set_transient( 'ffbooking_brevo_tpl_' . substr( md5( 'xkeysib-test' ), 0, 12 ), array( 8 => array( 'name' => 'Start', 'subject' => '' ) ) );
+
+		ob_start();
+		FFBooking_Brevo_Mails::render_card( 'confirmation', 0, true );
+		$neu = ob_get_clean();
+
+		$this->assertStringNotContainsString( '<select', $neu );
+		$this->assertStringNotContainsString( 'data-ffb-brevo-key', $neu, 'Nichts, woran das Skript speichern koennte.' );
+		$this->assertStringContainsString( 'Save the appointment type first', $neu );
+
+		ob_start();
+		FFBooking_Brevo_Mails::render_card( 'operator_new', 0, true );
+		$this->assertSame( '', ob_get_clean(), 'Mails an die Betreiber*in: kein Hinweis.' );
+
+		ob_start();
+		FFBooking_Brevo_Mails::render_card( 'confirmation', 0, false );
+		$this->assertStringContainsString( '<select', ob_get_clean(), 'Global bleibt die Auswahl.' );
+
+		ob_start();
+		FFBooking_Brevo_Mails::render_card( 'confirmation', 3, true );
+		$this->assertStringContainsString( 'As in the global setting (Brevo: Start)', ob_get_clean() );
+	}
+
 	public function test_speichern_ueber_das_formular_von_paket_2() {
 		$this->choose( array( 'confirmation' => 8 ), array( 3 => array( 'reminder' => 12 ) ) );
 		$GLOBALS['ffbooking_test_http'] = array(

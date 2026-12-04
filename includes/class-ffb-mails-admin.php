@@ -279,9 +279,10 @@ class FFBooking_Mails_Admin {
 				 * Die Felder der Plugin-Mail stehen danach in .ffb-mail-plugin-fields.
 				 *
 				 * @param string $key           Mail-Schluessel.
-				 * @param int    $event_type_id Termintyp-ID, 0 global.
+				 * @param int    $event_type_id Termintyp-ID, 0 global oder ein neuer Termintyp.
+				 * @param bool   $is_event      Karte eines Termintyps. Mit ID 0 ist es das Formular "Neuer Termintyp".
 				 */
-				do_action( 'ffbooking_mail_card_after_mode', $key, (int) $event_id );
+				do_action( 'ffbooking_mail_card_after_mode', $key, (int) $event_id, $is_event );
 				?>
 				<div class="ffb-mail-card__grid">
 					<div class="ffb-mail-plugin-fields">
