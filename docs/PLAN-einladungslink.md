@@ -25,6 +25,22 @@ Fines Entscheidung vom 04.12.2026: Das Google-Projekt gehört der Kund*in (Weg C
 | 2 Brevo | Brevo-Schlüssel eintragen | keine |
 | 3 Ganztägige Einträge | entscheiden, welche ganztägigen Einträge Buchungen verhindern | Google ist verbunden |
 
+### Wahl je Aufgabe: selbst eintragen oder per Mail (Fine 04.12.2026)
+
+Der Link ist ein zusätzlicher Weg, kein Ersatz. Wer die Einrichtung anlegt, entscheidet je Aufgabe:
+
+| Aufgabe | Selbst im Backend | Per Mail an die Kund*in |
+|---|---|---|
+| Google | Assistent und Felder wie heute im Reiter Google | Link 1 |
+| Brevo | Feld wie heute im Reiter Brevo | Link 2 |
+| Ganztägige Einträge | Reiter wie heute | Link 3 |
+
+So sieht das im Backend aus: Im Reiter „Einrichtung per Link“ steht je Aufgabe ein Umschalter „Mach ich selbst“ oder „Schickt die Kund*in“. „Mach ich selbst“ führt direkt zum bisherigen Reiter. Der Einrichtungsstand zeigt je Aufgabe, welcher Weg gewählt ist und ob er erledigt ist („Google: wartet auf die Kund*in, Link geöffnet am …“ oder „Google: verbunden“). Gemischt geht auch, etwa Brevo selbst eintragen, weil der Schlüssel schon vorliegt, und Google per Mail.
+
+Kund*innen, die technikaffin sind und einen eigenen Admin-Zugang haben, nutzen einfach das Backend wie heute. Für sie braucht es keinen Link.
+
+Ist eine Aufgabe über das Backend erledigt, während noch ein Link dafür offen ist, wird der Link ungültig und die Kund*in sieht beim Öffnen „Das ist schon erledigt, du musst nichts mehr tun.“
+
 ### Bei der Webdesigner*in (Backend, braucht `manage_options`)
 
 Neuer Reiter „Einrichtung per Link“ in den Einstellungen. Der Einrichtungsstand verweist darauf, sobald Google oder Brevo fehlt.
@@ -241,7 +257,7 @@ Keine Erhöhung von `FFBOOKING_DB_VERSION` nötig. Es gibt keine neue Tabelle un
 | Teil | Std. |
 |---|---|
 | Link-Datensätze je Art, Hash, Ablauf, Sperre, Widerruf, Cleanup | 3 |
-| Reiter im Backend mit drei Zeilen, Status, drei Mails an die Kund*in, persönliche Nachricht | 3 |
+| Reiter im Backend mit drei Zeilen, Umschalter selbst oder per Mail, Status, drei Mails an die Kund*in, persönliche Nachricht | 3,5 |
 | Einladungsseite mit Cookie, Formular-Token, OAuth-Rückkehr | 3,5 |
 | Link 1: Assistent für Backend und Einladung umbauen, zweite Weiterleitungs-URI prüfen | 3 |
 | Probelauf privater Modus und Rechnungskonto mit frischem Google-Konto, Assistent anpassen | 2 |
@@ -252,7 +268,7 @@ Keine Erhöhung von `FFBOOKING_DB_VERSION` nötig. Es gibt keine neue Tabelle un
 | PHPUnit-Tests, Sicherheitsdurchgang | 3 |
 | Übersetzung, readme (External services, FAQ), INSTALL.md, Changelog | 2 |
 | Durchlauf auf der Testseite mit echtem Google-Testprojekt und echtem Brevo-Testschlüssel | 2,5 |
-| Summe | etwa 31 |
+| Summe | etwa 31,5 |
 
 Vorschlag zur Reihenfolge, jede Stufe ist eine eigene Version:
 1. 1.9.0: geheime Felder maskieren und verschlüsseln (etwa 4 Std. mit Tests). Klein, unabhängig, sofort nützlich.
