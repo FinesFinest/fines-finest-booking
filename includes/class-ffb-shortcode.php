@@ -33,6 +33,20 @@ class FFBooking_Shortcode {
 		// Prioritaet 1: vor den Weiterleitungen von WordPress, die einen alten Link sonst umbiegen oder verlieren.
 		add_action( 'template_redirect', array( __CLASS__, 'maybe_standalone_cancel' ), 1 );
 		add_action( 'template_redirect', array( __CLASS__, 'maybe_standalone_preview' ), 1 );
+		// Ab jetzt gibt es die Verschieben-Seite: Die Mails zeigen den Link, wenn der Termintyp es erlaubt.
+		add_filter( 'ffbooking_reschedule_available', array( __CLASS__, 'reschedule_available' ), 10, 3 );
+	}
+
+	/**
+	 * Filter ffbooking_reschedule_available: Verschieben-Link nur, wenn der Termintyp es erlaubt.
+	 *
+	 * @param bool       $available Bisheriger Wert.
+	 * @param array      $booking   Buchung.
+	 * @param array|null $event     Termintyp.
+	 * @return bool
+	 */
+	public static function reschedule_available( $available, $booking, $event ) {
+		return is_array( $event ) && ! empty( $event['allow_reschedule'] ) && ! empty( $booking['token'] );
 	}
 
 	/**
@@ -109,8 +123,7 @@ class FFBooking_Shortcode {
 			return;
 		}
 
-		$token = self::cancel_token();
-		if ( '' === $token ) {
+		if ( '' === self::cancel_token() && '' === self::reschedule_token() && '' === self::operator_token() ) {
 			return;
 		}
 
@@ -118,7 +131,93 @@ class FFBooking_Shortcode {
 			return;
 		}
 
-		self::render_standalone_cancel( $token );
+		self::render_standalone_cancel();
+	}
+
+	/**
+	 * Liest einen Schluessel aus der Adresse.
+	 *
+	 * @param string $key Parameter.
+	 * @return string Leer, wenn keiner mitkommt.
+	 */
+	protected static function link_param( $key ) {
+		// phpcs:disable WordPress.Security.NonceVerification -- Der Link kommt aus einer Mail, ohne Formular. Der Schluessel selbst ist der Schutz.
+		if ( isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) ) {
+			return sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+		}
+		// phpcs:enable
+
+		return '';
+	}
+
+	/**
+	 * Schluessel aus dem Link "Termin verschieben" (derselbe wie fuer die Absage).
+	 *
+	 * @return string
+	 */
+	public static function reschedule_token() {
+		return self::link_param( 'ffbooking_reschedule' );
+	}
+
+	/**
+	 * Schluessel aus dem Absage-Link der Betreiber*in (Mail "Neue Buchung").
+	 *
+	 * @return string
+	 */
+	public static function operator_token() {
+		return self::link_param( 'ffbooking_operator_cancel' );
+	}
+
+	/**
+	 * Schaltet fuer Absage- und Verschieben-Seite der Endkund*in auf die Sprache des Termintyps.
+	 *
+	 * Die Seite der Betreiber*in bleibt in der Sprache der Website, wie ihre Mails.
+	 *
+	 * @return bool Ob umgeschaltet wurde. Dann danach restore_previous_locale() aufrufen.
+	 */
+	protected static function switch_locale_for_link() {
+		if ( ! function_exists( 'switch_to_locale' ) || ! function_exists( 'determine_locale' ) ) {
+			return false;
+		}
+		$token = self::reschedule_token();
+		if ( '' === $token ) {
+			$token = self::cancel_token();
+		}
+		if ( '' === $token || '' !== self::operator_token() ) {
+			return false;
+		}
+
+		$booking = FFBooking_Bookings::get_by_token( $token );
+		if ( ! $booking ) {
+			return false;
+		}
+		$locale = FFBooking_Mailer::mail_locale( 'rescheduled', FFBooking_Event_Types::get( (int) $booking['event_type_id'] ) );
+
+		return determine_locale() !== $locale ? switch_to_locale( $locale ) : false;
+	}
+
+	/**
+	 * Inhalt fuer einen der Links aus den Mails, leer ohne Link.
+	 *
+	 * @param array|null $slugs Termintypen der Seite fuer den Wechsel beim Verschieben, null fuer alle.
+	 * @param int        $days  Vorschau-Tage.
+	 * @return string
+	 */
+	protected static function render_link_view( $slugs = null, $days = 45 ) {
+		$operator = self::operator_token();
+		if ( '' !== $operator ) {
+			return self::render_operator_cancel( $operator );
+		}
+		$move = self::reschedule_token();
+		if ( '' !== $move ) {
+			return self::render_reschedule( $move, $slugs, $days );
+		}
+		$cancel = self::cancel_token();
+		if ( '' !== $cancel ) {
+			return self::render_cancel( $cancel );
+		}
+
+		return '';
 	}
 
 	/**
@@ -196,11 +295,14 @@ class FFBooking_Shortcode {
 	}
 
 	/**
-	 * Liefert die eigenstaendige Absage-Seite aus und beendet die Anfrage.
-	 *
-	 * @param string $token Token aus dem Mail-Link.
+	 * Liefert die eigenstaendige Seite fuer Absage, Verschieben oder Absage der Betreiber*in aus
+	 * und beendet die Anfrage.
 	 */
-	protected static function render_standalone_cancel( $token ) {
+	protected static function render_standalone_cancel() {
+		$switched = self::switch_locale_for_link();
+		$moving   = '' !== self::reschedule_token() && '' === self::operator_token();
+		$title    = $moving ? __( 'Reschedule appointment', 'fines-finest-booking' ) : __( 'Cancel appointment', 'fines-finest-booking' );
+
 		nocache_headers();
 		status_header( 200 );
 
@@ -214,25 +316,79 @@ class FFBooking_Shortcode {
 	<meta name="robots" content="noindex, nofollow">
 	<title>
 	<?php
-	/* translators: %s: site name */
-	echo esc_html( sprintf( __( 'Cancel appointment - %s', 'fines-finest-booking' ), get_bloginfo( 'name' ) ) );
+	/* translators: 1: page title like "Cancel appointment", 2: site name */
+	echo esc_html( sprintf( __( '%1$s - %2$s', 'fines-finest-booking' ), $title, get_bloginfo( 'name' ) ) );
 	?>
 	</title>
 	<?php
 	// Stylesheet und Skript laufen ueber die WordPress-Warteschlange, wie auf der Buchungsseite.
 	self::enqueue();
 	// Die zwei Regeln fuer diese Seite haengen am Stylesheet, wie die Farben auch. Kein eigenes style-Element.
-	wp_add_inline_style( 'ffbooking-frontend', 'body{margin:0;padding:3rem 1.25rem;background:' . ffbooking_get_color( 'color_bg_deep' ) . ';}.ffb{max-width:560px;}' );
+	wp_add_inline_style( 'ffbooking-frontend', 'body{margin:0;padding:3rem 1.25rem;background:' . ffbooking_get_color( 'color_bg_deep' ) . ';}.ffb{max-width:' . ( $moving ? '760px' : '560px' ) . ';margin:0 auto;}' );
 	wp_print_styles( array( 'ffbooking-frontend' ) );
 	?>
 </head>
 <body>
-	<?php echo wp_kses( self::render_cancel( $token ), self::cancel_html() ); ?>
+	<?php echo wp_kses( self::render_link_view( self::booking_page_slugs() ), self::cancel_html() ); ?>
 	<?php wp_print_scripts( array( 'ffbooking-frontend' ) ); ?>
 </body>
 </html>
 		<?php
+		if ( $switched ) {
+			restore_previous_locale();
+		}
 		exit;
+	}
+
+	/**
+	 * Termintypen auf der eingetragenen Buchungsseite, fuer den Wechsel beim Verschieben ausserhalb der Seite.
+	 *
+	 * Liest den Shortcode aus dem Inhalt der Seite. Steht er dort nicht (etwa in einem Builder-Baustein),
+	 * ist die Liste leer: Dann bleibt beim Verschieben nur der eigene Termintyp.
+	 *
+	 * @return array|null Slugs, null heisst alle buchbaren.
+	 */
+	protected static function booking_page_slugs() {
+		$url  = (string) ffbooking_get_setting( 'booking_page_url' );
+		$post = '' !== $url ? get_post( (int) url_to_postid( $url ) ) : null;
+		if ( ! $post || ! function_exists( 'get_shortcode_regex' ) ) {
+			return array();
+		}
+
+		return self::slugs_from_content( (string) $post->post_content );
+	}
+
+	/**
+	 * Termintypen aus dem ersten Buchungs-Shortcode in einem Text.
+	 *
+	 * @param string $content Inhalt einer Seite.
+	 * @return array|null Slugs, null heisst alle buchbaren, leer heisst kein Shortcode gefunden.
+	 */
+	public static function slugs_from_content( $content ) {
+		if ( ! preg_match( '/\[(ffbooking|ff_booking)(\s[^\]]*)?\]/', (string) $content, $match ) ) {
+			return array();
+		}
+		$atts = function_exists( 'shortcode_parse_atts' ) && isset( $match[2] ) ? shortcode_parse_atts( trim( $match[2] ) ) : array();
+		$atts = is_array( $atts ) ? $atts : array();
+
+		return self::slugs_from_atts( isset( $atts['event'] ) ? $atts['event'] : '', isset( $atts['events'] ) ? $atts['events'] : '' );
+	}
+
+	/**
+	 * Termintypen eines Shortcodes aus seinen Angaben event und events.
+	 *
+	 * @param string $event  Angabe event.
+	 * @param string $events Angabe events.
+	 * @return array|null Slugs, null heisst alle buchbaren.
+	 */
+	public static function slugs_from_atts( $event, $events ) {
+		$list = self::parse_slugs( '' !== trim( (string) $events ) ? $events : ( false !== strpos( (string) $event, ',' ) ? $event : '' ) );
+		if ( $list ) {
+			return $list;
+		}
+		$slug = sanitize_title( (string) $event );
+
+		return '' !== $slug ? array( $slug ) : null;
 	}
 
 	/**
@@ -259,7 +415,12 @@ class FFBooking_Shortcode {
 		}
 		$post = get_post();
 		if ( $post && ( has_shortcode( (string) $post->post_content, 'ffbooking' ) || has_shortcode( (string) $post->post_content, 'ff_booking' ) ) ) {
+			// Die Texte fuer das Skript entstehen hier. Auf Absage- und Verschieben-Seite in der Sprache des Termintyps.
+			$switched = self::switch_locale_for_link();
 			self::enqueue();
+			if ( $switched ) {
+				restore_previous_locale();
+			}
 		}
 	}
 
@@ -365,6 +526,11 @@ class FFBooking_Shortcode {
 				/* translators: 1: weekday name, 2: day of month, 3: month name */
 				'longDate'        => __( '%1$s, %3$s %2$d', 'fines-finest-booking' ),
 				'previewSubmit'   => __( 'Preview: booking is switched off', 'fines-finest-booking' ),
+				'moveSubmit'      => __( 'Move appointment', 'fines-finest-booking' ),
+				'moving'          => __( 'Moving …', 'fines-finest-booking' ),
+				'moveTitle'       => __( 'Your appointment has been moved.', 'fines-finest-booking' ),
+				'moveIntro'       => __( 'Please answer these questions for the new appointment type.', 'fines-finest-booking' ),
+				'opCancelling'    => __( 'Cancelling …', 'fines-finest-booking' ),
 			),
 		);
 
@@ -450,12 +616,15 @@ class FFBooking_Shortcode {
 			return '<div class="ffb ffb-note">' . esc_html__( 'No appointment type can be booked right now.', 'fines-finest-booking' ) . '</div>';
 		}
 
+		// Absage, Verschieben oder Absage der Betreiber*in, wenn ein Link aus einer Mail aufgerufen wurde.
+		$switched = self::switch_locale_for_link();
 		self::enqueue();
-
-		// Storno-Ansicht, wenn der Mail-Link aufgerufen wurde.
-		$cancel_token = self::cancel_token();
-		if ( $cancel_token ) {
-			return self::render_cancel( $cancel_token );
+		$view = self::render_link_view( self::slugs_from_atts( $atts['event'], $atts['events'] ), (int) $atts['days'] );
+		if ( $switched ) {
+			restore_previous_locale();
+		}
+		if ( '' !== $view ) {
+			return $view;
 		}
 
 		// Vorschau aus dem Backend: zeigt den gewaehlten Termintyp, auch wenn er noch nicht buchbar ist.
@@ -668,16 +837,229 @@ class FFBooking_Shortcode {
 				'hidden' => true,
 				'data-*' => true,
 			),
-			'h2'     => array( 'class' => true ),
-			'p'      => array( 'class' => true ),
-			'strong' => array(),
-			'br'     => array(),
-			'button' => array(
-				'type'   => true,
-				'class'  => true,
-				'data-*' => true,
+			'h2'       => array( 'class' => true ),
+			'p'        => array( 'class' => true ),
+			'strong'   => array(),
+			'br'       => array(),
+			'span'     => array( 'class' => true ),
+			'a'        => array( 'href' => true ),
+			'img'      => array(
+				'src' => true,
+				'alt' => true,
+			),
+			'details'  => array( 'class' => true ),
+			'summary'  => array( 'class' => true ),
+			'label'    => array(
+				'class' => true,
+				'for'   => true,
+			),
+			'textarea' => array(
+				'class'     => true,
+				'id'        => true,
+				'name'      => true,
+				'rows'      => true,
+				'maxlength' => true,
+				'data-*'    => true,
+			),
+			'button'   => array(
+				'type'         => true,
+				'class'        => true,
+				'aria-pressed' => true,
+				'data-*'       => true,
 			),
 		);
+	}
+
+	/**
+	 * Text, wenn ein Termin sich nicht (mehr) verschieben laesst.
+	 *
+	 * @param string $state Ergebnis von FFBooking_Bookings::reschedule_state().
+	 * @return string
+	 */
+	public static function reschedule_state_text( $state ) {
+		switch ( $state ) {
+			case 'cancelled':
+				return __( 'This appointment has already been cancelled.', 'fines-finest-booking' );
+			case 'past':
+				return __( 'This appointment is in the past.', 'fines-finest-booking' );
+			case 'not_allowed':
+				/* translators: %s: email address */
+				return sprintf( __( 'This appointment cannot be moved online. Please get in touch directly: %s', 'fines-finest-booking' ), self::contact_email() );
+			case 'too_late':
+				/* translators: %s: email address */
+				return sprintf( __( 'It is too short notice to move the appointment. Please get in touch directly: %s', 'fines-finest-booking' ), self::contact_email() );
+		}
+
+		return '';
+	}
+
+	/**
+	 * Adresse, an die sich die Endkund*in wenden kann: die Benachrichtigungsadresse, sonst der Absender der Mails.
+	 *
+	 * @return string
+	 */
+	public static function contact_email() {
+		$notify = (string) ffbooking_get_setting( 'notify_email' );
+
+		return is_email( $notify ) ? $notify : ffbooking_from_email();
+	}
+
+	/**
+	 * Termintypen, auf die eine Buchung beim Verschieben wechseln darf, der eigene zuerst.
+	 *
+	 * @param array      $booking Buchung.
+	 * @param array      $active  Buchbare Termintypen.
+	 * @param array|null $slugs   Termintypen der Seite, null heisst alle buchbaren.
+	 * @return array
+	 */
+	public static function switch_targets( $booking, $active, $slugs ) {
+		$own_id = (int) $booking['event_type_id'];
+		$list   = null === $slugs ? array_values( $active ) : self::filter_events( $active, $slugs );
+		$own    = array();
+		$others = array();
+
+		foreach ( $active as $event ) {
+			if ( (int) $event['id'] === $own_id ) {
+				$own[] = $event;
+			}
+		}
+		foreach ( $list as $event ) {
+			if ( (int) $event['id'] !== $own_id && ! empty( $event['allow_switch_to'] ) ) {
+				$others[] = $event;
+			}
+		}
+
+		return array_merge( $own, $others );
+	}
+
+	/**
+	 * Verschieben-Seite fuer die Endkund*in.
+	 *
+	 * Zeigt nur Vorname, Termintyp, Datum und Uhrzeit. E-Mail, Telefon und Antworten bleiben auf
+	 * dem Server, denn der Link kann weitergeleitet werden.
+	 *
+	 * @param string     $token Schluessel aus dem Mail-Link.
+	 * @param array|null $slugs Termintypen der Seite, null heisst alle buchbaren.
+	 * @param int        $days  Vorschau-Tage.
+	 * @return string
+	 */
+	public static function render_reschedule( $token, $slugs = null, $days = 45 ) {
+		$booking = FFBooking_Bookings::get_by_token( $token );
+
+		if ( ! $booking ) {
+			return '<div class="ffb ffb-note">' . esc_html__( 'There is no appointment for this link. Maybe it has already been deleted.', 'fines-finest-booking' ) . '</div>';
+		}
+
+		$event   = FFBooking_Event_Types::get( (int) $booking['event_type_id'] );
+		$title   = $event ? $event['title'] : __( 'Appointment', 'fines-finest-booking' );
+		$state   = FFBooking_Bookings::reschedule_state( $booking, $event );
+		$first   = FFBooking_Placeholders::first_name( (string) $booking['name'] );
+		$targets = 'ok' === $state ? self::switch_targets( $booking, FFBooking_Event_Types::all( true ), $slugs ) : array();
+
+		if ( 'ok' === $state && empty( $targets ) ) {
+			// Der eigene Termintyp ist nicht mehr buchbar und es gibt keinen anderen: wie nicht erlaubt.
+			$state = 'not_allowed';
+		}
+
+		ob_start();
+		?>
+		<div class="ffb ffb-reschedule">
+			<div class="ffb-cancel">
+				<h2 class="ffb-cancel__title"><?php esc_html_e( 'Reschedule appointment', 'fines-finest-booking' ); ?></h2>
+				<p class="ffb-cancel__meta">
+					<?php
+					/* translators: %s: first name */
+					echo esc_html( '' !== $first ? sprintf( __( 'Hello %s, your appointment:', 'fines-finest-booking' ), $first ) : __( 'Your appointment:', 'fines-finest-booking' ) );
+					?>
+					<br><strong><?php echo esc_html( $title ); ?></strong><br><?php echo esc_html( FFBooking_Mailer::format_datetime( $booking['start_utc'] ) ); ?>
+				</p>
+				<?php if ( 'ok' !== $state ) : ?>
+					<p class="ffb-note"><?php echo esc_html( self::reschedule_state_text( $state ) ); ?></p>
+				<?php else : ?>
+					<p><?php esc_html_e( 'Pick a new time. Your old slot becomes free and you get an email with the new appointment.', 'fines-finest-booking' ); ?></p>
+				<?php endif; ?>
+			</div>
+			<?php if ( 'ok' === $state ) : ?>
+				<div class="ffb-chooser">
+					<?php if ( count( $targets ) > 1 ) : ?>
+						<details class="ffb-switch">
+							<summary class="ffb-switch__toggle"><?php esc_html_e( 'Choose a different appointment type', 'fines-finest-booking' ); ?></summary>
+							<div class="ffb-chooser__grid">
+								<?php foreach ( $targets as $target ) : ?>
+									<?php $is_own = (int) $target['id'] === (int) $booking['event_type_id']; ?>
+									<button type="button" class="ffb-chooser__card<?php echo $is_own ? ' is-active' : ''; ?>" aria-pressed="<?php echo $is_own ? 'true' : 'false'; ?>" data-ffb-pick="<?php echo esc_attr( $target['slug'] ); ?>">
+										<span class="ffb-chooser__title"><?php echo esc_html( $target['title'] ); ?></span>
+										<span class="ffb-chooser__meta">
+										<?php
+										/* translators: %d: duration in minutes */
+										echo esc_html( sprintf( _n( '%d minute', '%d minutes', (int) $target['duration'], 'fines-finest-booking' ), (int) $target['duration'] ) );
+										?>
+										</span>
+									</button>
+								<?php endforeach; ?>
+							</div>
+						</details>
+					<?php endif; ?>
+					<div class="ffb-widget" data-ffb-widget data-event="<?php echo esc_attr( $targets[0]['slug'] ); ?>" data-days="<?php echo (int) max( 7, $days ); ?>" data-quelle="" data-reschedule="<?php echo esc_attr( $booking['token'] ); ?>">
+						<div class="ffb-loading"><?php esc_html_e( 'Loading appointments …', 'fines-finest-booking' ); ?></div>
+					</div>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Absage-Seite fuer die Betreiber*in, aus dem Link in der Mail "Neue Buchung".
+	 *
+	 * Der Aufruf allein sagt nichts ab, erst der Knopf. So loest ein Link-Scanner im Postfach nichts aus.
+	 *
+	 * @param string $token Schluessel der Betreiber*in.
+	 * @return string
+	 */
+	public static function render_operator_cancel( $token ) {
+		$booking = FFBooking_Bookings::get_by_operator_token( $token );
+
+		if ( ! $booking ) {
+			return '<div class="ffb ffb-note">' . esc_html__( 'There is no appointment for this link. Maybe it has already been deleted.', 'fines-finest-booking' ) . '</div>';
+		}
+
+		$event = FFBooking_Event_Types::get( (int) $booking['event_type_id'] );
+		$title = $event ? $event['title'] : __( 'Appointment', 'fines-finest-booking' );
+		$first = FFBooking_Placeholders::first_name( (string) $booking['name'] );
+		$past  = strtotime( $booking['start_utc'] . ' UTC' ) < time();
+		$field = 'ffb-op-message-' . substr( md5( (string) $booking['operator_token'] ), 0, 8 );
+
+		ob_start();
+		?>
+		<div class="ffb">
+			<div class="ffb-cancel" data-ffb-operator-cancel data-token="<?php echo esc_attr( $booking['operator_token'] ); ?>">
+				<h2 class="ffb-cancel__title"><?php esc_html_e( 'Cancel appointment', 'fines-finest-booking' ); ?></h2>
+				<p class="ffb-cancel__meta"><strong><?php echo esc_html( $title ); ?></strong><br><?php echo esc_html( FFBooking_Mailer::format_datetime( $booking['start_utc'] ) ); ?><br><?php echo esc_html( (string) $booking['name'] ); ?></p>
+
+				<?php if ( 'cancelled' === $booking['status'] ) : ?>
+					<p class="ffb-note"><?php esc_html_e( 'This appointment has already been cancelled.', 'fines-finest-booking' ); ?></p>
+				<?php elseif ( $past ) : ?>
+					<p class="ffb-note"><?php esc_html_e( 'This appointment is in the past.', 'fines-finest-booking' ); ?></p>
+				<?php else : ?>
+					<p><?php esc_html_e( 'The person gets an email with your message and a link to book a new appointment.', 'fines-finest-booking' ); ?></p>
+					<div class="ffb-field">
+						<label class="ffb-field__label" for="<?php echo esc_attr( $field ); ?>">
+						<?php
+						/* translators: %s: first name of the person who booked */
+						echo esc_html( sprintf( __( 'Message to %s (optional)', 'fines-finest-booking' ), '' !== $first ? $first : __( 'the person', 'fines-finest-booking' ) ) );
+						?>
+						</label>
+						<textarea class="ffb-field__input" id="<?php echo esc_attr( $field ); ?>" name="message" rows="4" maxlength="1000" data-ffb-operator-message></textarea>
+					</div>
+					<button type="button" class="ffb-btn ffb-btn--primary" data-ffb-operator-confirm><?php esc_html_e( 'Cancel and send email', 'fines-finest-booking' ); ?></button>
+					<div class="ffb-message" data-ffb-cancel-message hidden></div>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php
+		return (string) ob_get_clean();
 	}
 
 	/**

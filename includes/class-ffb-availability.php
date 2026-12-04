@@ -25,9 +25,11 @@ class FFBooking_Availability {
 	 * @param string                 $from  Startdatum Y-m-d in Website-Zeitzone, leer fuer heute.
 	 * @param int                    $days  Anzahl Tage.
 	 * @param DateTimeInterface|null $now   Jetzt, nur fuer Tests; sonst die aktuelle Zeit.
+	 * @param array|null             $ignore Buchung, die beim Verschieben nicht als belegt zaehlt: ihr
+	 *                                      Eintrag in der Datenbank und ihre eigenen Google-Eintraege.
 	 * @return array|WP_Error Fehler, wenn belegte Zeiten nicht ermittelt werden konnten.
 	 */
-	public static function get_slots( $event, $from = '', $days = 14, $now = null ) {
+	public static function get_slots( $event, $from = '', $days = 14, $now = null, $ignore = null ) {
 		$tz  = ffbooking_timezone();
 		$now = $now instanceof DateTimeInterface
 			? ( new DateTimeImmutable( '@' . $now->getTimestamp() ) )->setTimezone( $tz )
@@ -47,13 +49,13 @@ class FFBooking_Availability {
 			$busy_from = new DateTimeImmutable( '@' . ( $range_from->getTimestamp() - max( 0, (int) $event['buffer_before'] ) * 60 ) );
 			$busy_to   = new DateTimeImmutable( '@' . ( $range_to->getTimestamp() + max( 0, (int) $event['buffer_after'] ) * 60 ) );
 
-			$busy = self::collect_busy( $busy_from, $busy_to );
+			$busy = self::collect_busy( $busy_from, $busy_to, $ignore );
 			if ( is_wp_error( $busy ) ) {
 				// Ohne Wissen ueber belegte Zeiten lieber keine Slots als falsche.
 				return $busy;
 			}
 
-			$daily_count = self::count_per_day( $range_from, $range_to, $tz, (int) $event['id'] );
+			$daily_count = self::count_per_day( $range_from, $range_to, $tz, (int) $event['id'], $ignore ? (int) $ignore['id'] : 0 );
 		}
 
 		return self::compute( $event, $now, $range, $busy, $daily_count, self::global_limits() );
@@ -321,16 +323,23 @@ class FFBooking_Availability {
 	/**
 	 * Sammelt belegte Zeitraeume aus eigenen Buchungen und aus Google.
 	 *
-	 * @param DateTimeInterface $from Start (UTC).
-	 * @param DateTimeInterface $to   Ende (UTC).
+	 * @param DateTimeInterface $from   Start (UTC).
+	 * @param DateTimeInterface $to     Ende (UTC).
+	 * @param array|null        $ignore Buchung, die nicht als belegt zaehlt (Verschieben).
 	 * @return array|WP_Error Fehler, wenn Google verbunden ist, aber nicht antwortet.
 	 */
-	protected static function collect_busy( $from, $to ) {
-		$busy = self::booked_spans( $from, $to );
+	protected static function collect_busy( $from, $to, $ignore = null ) {
+		$busy = self::booked_spans( $from, $to, $ignore ? (int) $ignore['id'] : 0 );
 
 		$google = FFBooking_Google::get_busy( $from, $to );
 		if ( is_wp_error( $google ) ) {
 			return $google;
+		}
+
+		if ( $ignore ) {
+			// Google meldet nur "belegt von bis", ohne Eintraege. Darum fallen genau die Zeiten weg,
+			// in denen die eigenen Eintraege der Buchung stehen: Termin und, falls angelegt, ihre Sperrzeiten.
+			$google = self::subtract_spans( $google, self::own_google_spans( $ignore, FFBooking_Event_Types::get( (int) $ignore['event_type_id'] ) ) );
 		}
 
 		foreach ( $google as $block ) {
@@ -347,11 +356,12 @@ class FFBooking_Availability {
 	 * hinaus. So zaehlt auch eine Buchung, die selbst davor endet, deren Puffer aber
 	 * hineinragt.
 	 *
-	 * @param DateTimeInterface $from Start (UTC).
-	 * @param DateTimeInterface $to   Ende (UTC).
+	 * @param DateTimeInterface $from      Start (UTC).
+	 * @param DateTimeInterface $to        Ende (UTC).
+	 * @param int               $ignore_id Diese Buchung zaehlt nicht (Verschieben), 0 fuer keine.
 	 * @return array Liste aus [start_ts, end_ts].
 	 */
-	public static function booked_spans( $from, $to ) {
+	public static function booked_spans( $from, $to, $ignore_id = 0 ) {
 		$types  = array();
 		$margin = 0;
 
@@ -365,6 +375,9 @@ class FFBooking_Availability {
 
 		$spans = array();
 		foreach ( FFBooking_Bookings::in_range( $query_from, $query_to ) as $booking ) {
+			if ( $ignore_id > 0 && (int) $booking['id'] === (int) $ignore_id ) {
+				continue;
+			}
 			$type_id = (int) $booking['event_type_id'];
 			$spans[] = self::booking_span( $booking, isset( $types[ $type_id ] ) ? $types[ $type_id ] : null );
 		}
@@ -395,16 +408,75 @@ class FFBooking_Availability {
 	 * Laeuft in FFBooking_Bookings::create() unter der Buchungssperre. Zwei gleichzeitige
 	 * Buchungen bestehen sonst beide die Slotpruefung, weil keine die andere sieht.
 	 *
-	 * @param array             $event Termintyp.
-	 * @param DateTimeInterface $start Start (UTC).
-	 * @param DateTimeInterface $end   Ende (UTC).
+	 * @param array             $event     Termintyp.
+	 * @param DateTimeInterface $start     Start (UTC).
+	 * @param DateTimeInterface $end       Ende (UTC).
+	 * @param int               $ignore_id Buchung, die nicht zaehlt (Verschieben), 0 fuer keine.
 	 * @return bool
 	 */
-	public static function conflicts_with_bookings( $event, $start, $end ) {
+	public static function conflicts_with_bookings( $event, $start, $end, $ignore_id = 0 ) {
 		$from = new DateTimeImmutable( '@' . ( $start->getTimestamp() - max( 0, (int) $event['buffer_before'] ) * 60 ) );
 		$to   = new DateTimeImmutable( '@' . ( $end->getTimestamp() + max( 0, (int) $event['buffer_after'] ) * 60 ) );
 
-		return self::collides( $from->getTimestamp(), $to->getTimestamp(), self::booked_spans( $from, $to ) );
+		return self::collides( $from->getTimestamp(), $to->getTimestamp(), self::booked_spans( $from, $to, $ignore_id ) );
+	}
+
+	/**
+	 * Zeitraeume, in denen die eigenen Google-Eintraege einer Buchung stehen.
+	 *
+	 * Nur Eintraege, deren ID an der Buchung haengt: der Termin, die Sperrzeit davor und danach.
+	 * Die Laenge der Sperrzeiten kommt aus dem Termintyp der Buchung.
+	 *
+	 * @param array      $booking Buchung mit start_utc, end_utc und den Google-IDs.
+	 * @param array|null $type    Termintyp der Buchung, null wenn es ihn nicht mehr gibt.
+	 * @return array Liste aus [start_ts, end_ts].
+	 */
+	public static function own_google_spans( $booking, $type ) {
+		$start = strtotime( $booking['start_utc'] . ' UTC' );
+		$end   = strtotime( $booking['end_utc'] . ' UTC' );
+		$spans = array();
+
+		if ( ! empty( $booking['google_event_id'] ) ) {
+			$spans[] = array( $start, $end );
+		}
+		$before = $type ? max( 0, (int) $type['buffer_before'] ) * 60 : 0;
+		$after  = $type ? max( 0, (int) $type['buffer_after'] ) * 60 : 0;
+		if ( ! empty( $booking['google_before_id'] ) && $before > 0 ) {
+			$spans[] = array( $start - $before, $start );
+		}
+		if ( ! empty( $booking['google_after_id'] ) && $after > 0 ) {
+			$spans[] = array( $end, $end + $after );
+		}
+
+		return $spans;
+	}
+
+	/**
+	 * Nimmt Zeitraeume aus einer Liste belegter Zeiten heraus. Ein Block kann dabei in zwei zerfallen.
+	 *
+	 * @param array $busy   Liste aus [start_ts, end_ts].
+	 * @param array $remove Liste aus [start_ts, end_ts], die frei werden.
+	 * @return array
+	 */
+	public static function subtract_spans( $busy, $remove ) {
+		foreach ( $remove as $cut ) {
+			$next = array();
+			foreach ( $busy as $block ) {
+				if ( $cut[1] <= $block[0] || $cut[0] >= $block[1] ) {
+					$next[] = $block;
+					continue;
+				}
+				if ( $block[0] < $cut[0] ) {
+					$next[] = array( $block[0], $cut[0] );
+				}
+				if ( $cut[1] < $block[1] ) {
+					$next[] = array( $cut[1], $block[1] );
+				}
+			}
+			$busy = $next;
+		}
+
+		return array_values( $busy );
 	}
 
 	/**
@@ -417,12 +489,16 @@ class FFBooking_Availability {
 	 * @param DateTimeInterface $to            Ende (UTC).
 	 * @param DateTimeZone      $tz            Website-Zeitzone.
 	 * @param int               $event_type_id Termintyp.
+	 * @param int               $ignore_id     Buchung, die nicht zaehlt (Verschieben), 0 fuer keine.
 	 * @return array
 	 */
-	protected static function count_per_day( $from, $to, $tz, $event_type_id ) {
+	protected static function count_per_day( $from, $to, $tz, $event_type_id, $ignore_id = 0 ) {
 		$counts = array();
 
 		foreach ( FFBooking_Bookings::in_range( $from, $to, (int) $event_type_id ) as $booking ) {
+			if ( $ignore_id > 0 && (int) $booking['id'] === (int) $ignore_id ) {
+				continue;
+			}
 			$local = ( new DateTimeImmutable( $booking['start_utc'], new DateTimeZone( 'UTC' ) ) )->setTimezone( $tz );
 			$key   = $local->format( 'Y-m-d' );
 
@@ -435,14 +511,15 @@ class FFBooking_Availability {
 	/**
 	 * Prueft, ob ein konkreter Startzeitpunkt buchbar ist.
 	 *
-	 * @param array             $event Termintyp.
-	 * @param DateTimeImmutable $start Start (UTC).
+	 * @param array             $event  Termintyp.
+	 * @param DateTimeImmutable $start  Start (UTC).
+	 * @param array|null        $ignore Buchung, die nicht als belegt zaehlt (Verschieben).
 	 * @return true|WP_Error
 	 */
-	public static function validate_slot( $event, $start ) {
+	public static function validate_slot( $event, $start, $ignore = null ) {
 		$tz    = ffbooking_timezone();
 		$local = $start->setTimezone( $tz );
-		$data  = self::get_slots( $event, $local->format( 'Y-m-d' ), 1 );
+		$data  = self::get_slots( $event, $local->format( 'Y-m-d' ), 1, null, $ignore );
 		$want  = $start->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d\TH:i:s\Z' );
 
 		if ( is_wp_error( $data ) ) {

@@ -120,6 +120,8 @@
 		this.quelle = root.getAttribute( 'data-quelle' ) || '';
 		// Vorschau aus dem Backend: zeigt alles wie fuer Kund*innen, bucht aber nichts.
 		this.preview = '1' === root.getAttribute( 'data-preview' );
+		// Verschieben: Schluessel aus dem Mail-Link. Name, E-Mail und Antworten bleiben auf dem Server.
+		this.reschedule = root.getAttribute( 'data-reschedule' ) || '';
 		this.data = null;
 		this.selectedDate = null;
 		this.selectedSlot = null;
@@ -141,6 +143,10 @@
 
 		var path = '/slots?event=' + encodeURIComponent( this.slug ) + '&days=' + this.days;
 		var options;
+
+		if ( this.reschedule ) {
+			path += '&reschedule=' + encodeURIComponent( this.reschedule );
+		}
 
 		if ( this.preview ) {
 			path += '&preview=1';
@@ -273,13 +279,27 @@
 		summary.appendChild( el( 'strong', 'ffb-summary__value', format( t( 'summary', '%1$s, %2$s' ), [ longDate( this.selectedDate ), slotText( this.selectedSlot ) ] ) ) );
 		form.appendChild( summary );
 
-		form.appendChild( field( 'text', 'name', t( 'name', 'Name' ), true ) );
-		form.appendChild( field( 'email', 'email', t( 'email', 'Email' ), true ) );
-		form.appendChild( field( 'tel', 'phone', t( 'phoneOptional', 'Phone (optional)' ), false ) );
+		if ( this.reschedule ) {
+			// Nur Fragen, auf die es noch keine Antwort gibt. Bekannte Antworten uebernimmt der Server.
+			var ask = ( data.reschedule && data.reschedule.ask ) || [];
+			var open = data.event.questions.filter( function ( question ) {
+				return -1 !== ask.indexOf( question.key );
+			} );
+			if ( open.length ) {
+				form.appendChild( el( 'p', 'ffb-form__intro', t( 'moveIntro', 'Please answer these questions for the new appointment type.' ) ) );
+			}
+			open.forEach( function ( question ) {
+				form.appendChild( field( question.type, 'answers[' + question.key + ']', question.label, !! question.required ) );
+			} );
+		} else {
+			form.appendChild( field( 'text', 'name', t( 'name', 'Name' ), true ) );
+			form.appendChild( field( 'email', 'email', t( 'email', 'Email' ), true ) );
+			form.appendChild( field( 'tel', 'phone', t( 'phoneOptional', 'Phone (optional)' ), false ) );
 
-		data.event.questions.forEach( function ( question ) {
-			form.appendChild( field( question.type, 'answers[' + question.key + ']', question.label, !! question.required ) );
-		} );
+			data.event.questions.forEach( function ( question ) {
+				form.appendChild( field( question.type, 'answers[' + question.key + ']', question.label, !! question.required ) );
+			} );
+		}
 
 		// Honeypot.
 		var trap = el( 'div', 'ffb-trap' );
@@ -291,6 +311,10 @@
 		trapInput.autocomplete = 'off';
 		trap.appendChild( trapInput );
 		form.appendChild( trap );
+
+		if ( this.reschedule ) {
+			return this.finishMoveForm( form, trap );
+		}
 
 		var consentRow = el( 'label', 'ffb-consent' );
 		var consentBox = el( 'input' );
@@ -332,6 +356,111 @@
 		} );
 
 		return form;
+	};
+
+	Widget.prototype.finishMoveForm = function ( form ) {
+		var self = this;
+		var submit = el( 'button', 'ffb-btn ffb-btn--primary', t( 'moveSubmit', 'Move appointment' ) );
+		submit.type = 'submit';
+		form.appendChild( submit );
+
+		var message = el( 'div', 'ffb-message' );
+		message.hidden = true;
+		form.appendChild( message );
+
+		form.addEventListener( 'submit', function ( event ) {
+			event.preventDefault();
+			self.submitMove( form, submit, message );
+		} );
+
+		return form;
+	};
+
+	Widget.prototype.submitMove = function ( form, submit, message ) {
+		var self = this;
+		var answers = {};
+		var missing = null;
+
+		Array.prototype.forEach.call( form.querySelectorAll( '.ffb-field__input' ), function ( input ) {
+			var value = input.value.trim();
+			input.classList.remove( 'has-error' );
+			if ( input.getAttribute( 'data-required' ) && ! value && ! missing ) {
+				missing = input;
+			}
+			if ( input.getAttribute( 'data-required' ) && ! value ) {
+				input.classList.add( 'has-error' );
+			}
+			var match = input.name.match( /^answers\[(.+)\]$/ );
+			if ( match ) {
+				answers[ match[ 1 ] ] = value;
+			}
+		} );
+
+		if ( missing ) {
+			showMessage( message, t( 'fillRequired', 'Please fill in the required fields.' ), true );
+			missing.focus();
+			return;
+		}
+
+		submit.disabled = true;
+		submit.textContent = t( 'moving', 'Moving …' );
+		message.hidden = true;
+
+		getSession()
+			.then( function ( data ) {
+				return api( '/reschedule', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify( {
+						reschedule_token: self.reschedule,
+						event: self.slug,
+						start: self.selectedSlot.start,
+						answers: answers,
+						website_url: form.querySelector( 'input[name="website_url"]' ).value,
+						token: data.token,
+						issued: data.issued
+					} )
+				} );
+			} )
+			.then( function ( result ) {
+				self.renderMoved( result );
+			} )
+			.catch( function ( error ) {
+				submit.disabled = false;
+				submit.textContent = t( 'moveSubmit', 'Move appointment' );
+				showMessage( message, error.message, true );
+
+				if ( 'ffbooking_slot_gone' === error.code || 'ffbooking_taken' === error.code ) {
+					window.setTimeout( function () {
+						self.load();
+					}, 2500 );
+				}
+			} );
+	};
+
+	Widget.prototype.renderMoved = function ( result ) {
+		var page = this.root.closest( '.ffb-reschedule' );
+		var switcher = page ? page.querySelector( '.ffb-switch' ) : null;
+		if ( switcher ) {
+			switcher.remove();
+		}
+
+		this.root.innerHTML = '';
+		var box = el( 'div', 'ffb-success' );
+		box.setAttribute( 'role', 'status' );
+		box.appendChild( el( 'h3', 'ffb-success__title', t( 'moveTitle', 'Your appointment has been moved.' ) ) );
+		box.appendChild( el( 'p', 'ffb-success__when', result.title + ', ' + result.when ) );
+		box.appendChild( el( 'p', null, result.message ) );
+		if ( result.meet_url ) {
+			var link = el( 'a', 'ffb-btn ffb-btn--primary', t( 'toVideoCall', 'Join video call' ) );
+			link.href = result.meet_url;
+			link.target = '_blank';
+			link.rel = 'noopener';
+			box.appendChild( link );
+		}
+		this.root.appendChild( box );
+		this.root.scrollIntoView( { behavior: 'smooth', block: 'center' } );
 	};
 
 	function field( type, name, label, required ) {
@@ -514,6 +643,51 @@
 		} );
 	}
 
+	function initOperatorCancel( box ) {
+		var button = box.querySelector( '[data-ffb-operator-confirm]' );
+		var text = box.querySelector( '[data-ffb-operator-message]' );
+		var message = box.querySelector( '[data-ffb-cancel-message]' );
+
+		if ( ! button ) {
+			return;
+		}
+
+		var label = button.textContent;
+		getSession().catch( function () {} );
+
+		button.addEventListener( 'click', function () {
+			button.disabled = true;
+			button.textContent = t( 'opCancelling', 'Cancelling …' );
+
+			getSession()
+				.then( function ( data ) {
+					return api( '/operator-cancel', {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify( {
+							operator_token: box.getAttribute( 'data-token' ),
+							message: text ? text.value : '',
+							token: data.token,
+							issued: data.issued
+						} )
+					} );
+				} )
+				.then( function ( result ) {
+					button.remove();
+					if ( text && text.closest( '.ffb-field' ) ) {
+						text.closest( '.ffb-field' ).remove();
+					}
+					showMessage( message, result.message, false );
+				} )
+				.catch( function ( error ) {
+					button.disabled = false;
+					button.textContent = label;
+					showMessage( message, error.message, true );
+				} );
+		} );
+	}
+
 	/**
 	 * Holt den Kalender nach der Wahl einer Terminart ins Bild.
 	 *
@@ -555,6 +729,7 @@
 		} );
 
 		Array.prototype.forEach.call( document.querySelectorAll( '[data-ffb-cancel]' ), initCancel );
+		Array.prototype.forEach.call( document.querySelectorAll( '[data-ffb-operator-cancel]' ), initOperatorCancel );
 	}
 
 	if ( 'loading' === document.readyState ) {

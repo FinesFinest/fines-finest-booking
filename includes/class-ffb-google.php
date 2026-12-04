@@ -671,29 +671,9 @@ class FFBooking_Google {
 		$calendar_id = ffbooking_get_setting( 'google_calendar_id', 'primary' );
 		$tz          = ffbooking_timezone()->getName();
 
-		$lines = array();
-		if ( ! empty( $booking['email'] ) ) {
-			/* translators: %s: email address */
-			$lines[] = sprintf( __( 'Email: %s', 'fines-finest-booking' ), $booking['email'] );
-		}
-		if ( ! empty( $booking['phone'] ) ) {
-			/* translators: %s: phone number */
-			$lines[] = sprintf( __( 'Phone: %s', 'fines-finest-booking' ), $booking['phone'] );
-		}
-		foreach ( (array) $booking['answers'] as $label => $value ) {
-			$lines[] = $label . ': ' . $value;
-		}
-		if ( ! empty( $booking['source'] ) ) {
-			/* translators: %s: page or source the booking was made on */
-			$lines[] = sprintf( __( 'Booked on: %s', 'fines-finest-booking' ), $booking['source'] );
-		}
-		$lines[] = '';
-		/* translators: %s: website address */
-		$lines[] = sprintf( __( 'Booked via %s', 'fines-finest-booking' ), home_url() );
-
 		$payload = array(
 			'summary'     => self::build_summary( $booking, $event ),
-			'description' => implode( "\n", $lines ),
+			'description' => self::build_description( $booking ),
 			'start'       => array(
 				'dateTime' => $booking['start_local'],
 				'timeZone' => $tz,
@@ -729,11 +709,11 @@ class FFBooking_Google {
 				),
 			);
 			$query['conferenceDataVersion'] = 1;
-		} elseif ( 'phone' === $event['location'] ) {
-			/* translators: %s: phone number */
-			$payload['location'] = $booking['phone'] ? sprintf( __( 'Phone: %s', 'fines-finest-booking' ), $booking['phone'] ) : __( 'Phone', 'fines-finest-booking' );
-		} elseif ( $event['location_note'] ) {
-			$payload['location'] = $event['location_note'];
+		} else {
+			$location = self::location_text( $booking, $event );
+			if ( '' !== $location ) {
+				$payload['location'] = $location;
+			}
 		}
 
 		$result = self::request( 'POST', '/calendars/' . rawurlencode( $calendar_id ) . '/events', $payload, $query );
@@ -743,22 +723,84 @@ class FFBooking_Google {
 			return $result;
 		}
 
-		$meet = '';
+		return array(
+			'id'       => isset( $result['id'] ) ? $result['id'] : '',
+			'meet_url' => self::meet_from_result( $result ),
+		);
+	}
+
+	/**
+	 * Ort des Kalendereintrags bei Telefon oder freiem Ort. Leer bei Google Meet.
+	 *
+	 * @param array $booking Buchungsdaten.
+	 * @param array $event   Termintyp.
+	 * @return string
+	 */
+	protected static function location_text( $booking, $event ) {
+		if ( 'phone' === $event['location'] ) {
+			/* translators: %s: phone number */
+			return ! empty( $booking['phone'] ) ? sprintf( __( 'Phone: %s', 'fines-finest-booking' ), $booking['phone'] ) : __( 'Phone', 'fines-finest-booking' );
+		}
+		if ( 'meet' !== $event['location'] && ! empty( $event['location_note'] ) ) {
+			return (string) $event['location_note'];
+		}
+
+		return '';
+	}
+
+	/**
+	 * Meet-Link aus der Antwort von Google.
+	 *
+	 * @param array $result Antwort von events.insert oder events.patch.
+	 * @return string
+	 */
+	protected static function meet_from_result( $result ) {
 		if ( ! empty( $result['hangoutLink'] ) ) {
-			$meet = $result['hangoutLink'];
-		} elseif ( ! empty( $result['conferenceData']['entryPoints'] ) ) {
+			return (string) $result['hangoutLink'];
+		}
+		if ( ! empty( $result['conferenceData']['entryPoints'] ) ) {
 			foreach ( $result['conferenceData']['entryPoints'] as $entry ) {
 				if ( isset( $entry['entryPointType'] ) && 'video' === $entry['entryPointType'] && ! empty( $entry['uri'] ) ) {
-					$meet = $entry['uri'];
-					break;
+					return (string) $entry['uri'];
 				}
 			}
 		}
 
-		return array(
-			'id'       => isset( $result['id'] ) ? $result['id'] : '',
-			'meet_url' => $meet,
-		);
+		return '';
+	}
+
+	/**
+	 * Beschreibung des Kalendereintrags: Kontakt, Antworten, Herkunft.
+	 *
+	 * @param array $booking Buchungsdaten, answers als Feld.
+	 * @return string
+	 */
+	public static function build_description( $booking ) {
+		$lines = array();
+		if ( ! empty( $booking['email'] ) ) {
+			/* translators: %s: email address */
+			$lines[] = sprintf( __( 'Email: %s', 'fines-finest-booking' ), $booking['email'] );
+		}
+		if ( ! empty( $booking['phone'] ) ) {
+			/* translators: %s: phone number */
+			$lines[] = sprintf( __( 'Phone: %s', 'fines-finest-booking' ), $booking['phone'] );
+		}
+		$answers = isset( $booking['answers'] ) ? $booking['answers'] : array();
+		if ( is_string( $answers ) ) {
+			$answers = json_decode( $answers, true );
+		}
+		foreach ( (array) $answers as $label => $value ) {
+			$lines[] = $label . ': ' . $value;
+		}
+		if ( ! empty( $booking['source'] ) ) {
+			/* translators: %s: page or source the booking was made on */
+			$lines[] = sprintf( __( 'Booked on: %s', 'fines-finest-booking' ), $booking['source'] );
+		}
+		$lines[] = '';
+		/* translators: %s: website address */
+		$lines[] = sprintf( __( 'Booked via %s', 'fines-finest-booking' ), home_url() );
+
+		return implode( "\n", $lines );
 	}
 
 	/**
@@ -903,6 +945,89 @@ class FFBooking_Google {
 		$titel = trim( preg_replace( '/\s{2,}/u', ' ', $titel ), " \t-–|" );
 
 		return '' === $titel ? $event['title'] : $titel;
+	}
+
+	/**
+	 * Verschiebt den Kalendereintrag einer Buchung samt Sperrzeiten.
+	 *
+	 * Bleibt die Art des Orts gleich, wandert derselbe Eintrag auf die neue Zeit: gleiche ID,
+	 * gleicher Meet-Link. Wechselt sie (etwa von Meet zu Telefon) oder fehlt der alte Eintrag,
+	 * entsteht ein neuer und der alte wird geloescht. Die Sperrzeiten werden immer neu angelegt,
+	 * so passen sie auch zu den Puffern eines neuen Termintyps. Google schickt keine eigene Mail.
+	 *
+	 * @param array      $booking   Buchungsdaten nach dem Verschieben, wie fuer create_event() (mit id).
+	 * @param array      $event     Neuer Termintyp.
+	 * @param array      $old       Buchung vor dem Verschieben (Datenbankzeile).
+	 * @param array|null $old_event Termintyp vor dem Verschieben.
+	 * @return array|WP_Error id, meet_url, before_id, after_id. Fehler, wenn der Termin nicht im Kalender steht.
+	 */
+	public static function move_event( $booking, $event, $old, $old_event ) {
+		if ( ! self::is_connected() ) {
+			return new WP_Error( 'ffbooking_not_connected', __( 'Google Calendar is not connected.', 'fines-finest-booking' ) );
+		}
+
+		$calendar_id = ffbooking_get_setting( 'google_calendar_id', 'primary' );
+		$tz          = ffbooking_timezone()->getName();
+		$old_id      = isset( $old['google_event_id'] ) ? (string) $old['google_event_id'] : '';
+		$same_place  = is_array( $old_event ) && $old_event['location'] === $event['location'];
+		$result      = null;
+
+		if ( '' !== $old_id && $same_place ) {
+			$patch = array(
+				'summary'     => self::build_summary( $booking, $event ),
+				'description' => self::build_description( $booking ),
+				'start'       => array(
+					'dateTime' => $booking['start_local'],
+					'timeZone' => $tz,
+				),
+				'end'         => array(
+					'dateTime' => $booking['end_local'],
+					'timeZone' => $tz,
+				),
+			);
+			$location = self::location_text( $booking, $event );
+			if ( 'meet' !== $event['location'] ) {
+				$patch['location'] = $location;
+			}
+
+			$patched = self::request( 'PATCH', '/calendars/' . rawurlencode( $calendar_id ) . '/events/' . rawurlencode( $old_id ), $patch, array( 'sendUpdates' => 'none' ) );
+			if ( is_wp_error( $patched ) ) {
+				// Etwa im Kalender von Hand geloescht: dann einen neuen Eintrag anlegen.
+				self::log( 'events.patch: ' . $patched->get_error_message() );
+			} else {
+				$meet   = self::meet_from_result( $patched );
+				$result = array(
+					'id'       => $old_id,
+					'meet_url' => '' !== $meet ? $meet : ( isset( $old['meet_url'] ) ? (string) $old['meet_url'] : '' ),
+				);
+			}
+		}
+
+		if ( null === $result ) {
+			$created = self::create_event( $booking, $event );
+			if ( is_wp_error( $created ) ) {
+				return $created;
+			}
+			if ( '' !== $old_id ) {
+				self::delete_event( $old_id );
+			}
+			$result = $created;
+		}
+
+		foreach ( array( 'google_before_id', 'google_after_id' ) as $column ) {
+			if ( ! empty( $old[ $column ] ) ) {
+				self::delete_event( (string) $old[ $column ] );
+			}
+		}
+
+		$buffers = ! empty( $event['calendar_buffers'] )
+			? self::create_buffer_events( $booking, $event )
+			: array(
+				'before_id' => '',
+				'after_id'  => '',
+			);
+
+		return array_merge( $result, $buffers );
 	}
 
 	/**

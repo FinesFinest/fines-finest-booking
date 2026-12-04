@@ -133,7 +133,9 @@ class FFBooking_Placeholders {
 		if ( ! empty( $extra['old_booking'] ) && is_array( $extra['old_booking'] ) ) {
 			$values['alter_termin'] = self::old_appointment( $extra['old_booking'], isset( $extra['old_event'] ) ? $extra['old_event'] : null, $event );
 		} elseif ( ! empty( $booking['rescheduled_from'] ) ) {
-			$values['alter_termin'] = (string) $booking['rescheduled_from'];
+			// Paket Verschieben speichert JSON (FFBooking_Bookings::encode_previous()), sonst steht Text drin.
+			$previous               = FFBooking_Bookings::decode_previous( $booking );
+			$values['alter_termin'] = $previous ? self::old_appointment( $previous, null, $event ) : (string) $booking['rescheduled_from'];
 		}
 
 		if ( FFBooking_Mail_Texts::is_operator( $mail_key ) ) {
