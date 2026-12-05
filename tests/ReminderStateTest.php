@@ -219,7 +219,7 @@ class ReminderStateTest extends TestCase {
 		$this->assertStringContainsString( "start_utc > '2026-03-02 09:05:00'", $query, 'Vergangene Termine bekommen keine Erinnerung.' );
 
 		$this->assertSame( array( 'reminder_state' => 'sent', 'reminder_sent' => 1 ), $this->db->updates[0]['data'] );
-		$this->assertSame( array( 'id' => 42, 'reminder_state' => 'open' ), $this->db->updates[0]['where'], 'Erst beanspruchen, dann senden.' );
+		$this->assertSame( array( 'id' => 42, 'reminder_state' => 'open', 'status' => 'confirmed' ), $this->db->updates[0]['where'], 'Erst beanspruchen, dann senden, und nur bei bestaetigter Buchung.' );
 		$this->assertCount( 1, $GLOBALS['ffbooking_test_mails'] );
 		$this->assertSame( 'sophie@example.com', $GLOBALS['ffbooking_test_mails'][0]['to'] );
 	}

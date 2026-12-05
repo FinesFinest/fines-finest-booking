@@ -656,12 +656,14 @@ class FFBooking_Bookings {
 				'reminder_sent'    => FFBooking_Cron::STATE_OPEN === $reminder['reminder_state'] ? 0 : 1,
 				'reminder_at'      => $reminder['reminder_at'],
 				'reminder_state'   => $reminder['reminder_state'],
+				// Die alte Kennung gehoert zum alten Termin. Das Brevo-Paket loescht sie ueber die alte Zeile ($old).
+				'brevo_reminder_id' => '',
 			),
 			array(
 				'id'     => (int) $old['id'],
 				'status' => 'confirmed',
 			),
-			array( '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s' ),
+			array( '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s' ),
 			array( '%d', '%s' )
 		);
 

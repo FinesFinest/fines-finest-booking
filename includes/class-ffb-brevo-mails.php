@@ -1057,11 +1057,15 @@ class FFBooking_Brevo_Mails {
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 			$wpdb->prepare(
-				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_at > %s AND reminder_at <= %s AND ( brevo_reminder_id IS NULL OR brevo_reminder_id <> %s ) ORDER BY reminder_at ASC LIMIT %d",
+				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_at > %s AND reminder_at <= %s AND ( brevo_reminder_id IS NULL OR brevo_reminder_id <> %s ) AND created_at <= %s AND ( rescheduled_at IS NULL OR rescheduled_at <= %s ) ORDER BY reminder_at ASC LIMIT %d",
 				FFBooking_Cron::STATE_OPEN,
 				$now->format( 'Y-m-d H:i:s' ),
 				$now->modify( '+' . ( self::SCHEDULE_WINDOW / HOUR_IN_SECONDS ) . ' hours' )->format( 'Y-m-d H:i:s' ),
 				self::REJECTED,
+				// Frisch gebucht oder verschoben: Die Anfrage laeuft womoeglich noch (Meet-Link, neue Zeit).
+				// Neue Buchungen und das Verschieben planen selbst ein, der Cron ist nur das Netz dahinter.
+				$now->modify( '-2 minutes' )->format( 'Y-m-d H:i:s' ),
+				$now->modify( '-2 minutes' )->format( 'Y-m-d H:i:s' ),
 				FFBooking_Cron::BATCH
 			),
 			ARRAY_A
@@ -1146,6 +1150,13 @@ class FFBooking_Brevo_Mails {
 		$fresh = FFBooking_Bookings::get( (int) $booking['id'] );
 		$fresh = is_array( $fresh ) ? $fresh : $booking;
 		$event = FFBooking_Event_Types::get( (int) $fresh['event_type_id'] );
+
+		// Lief waehrend des Verschiebens ein Cron-Lauf, steht hier schon eine zweite Kennung. Auch die loeschen.
+		$late_ref = ! empty( $fresh['brevo_reminder_id'] ) ? (string) $fresh['brevo_reminder_id'] : '';
+		if ( '' !== $late_ref && $late_ref !== $old_ref && self::REJECTED !== $late_ref ) {
+			self::forget_reminder( $fresh );
+			$old_ref = $late_ref;
+		}
 
 		if ( $event && ( '' !== $old_ref || self::template_for( 'reminder', $event ) > 0 ) && ! empty( $fresh['start_utc'] ) ) {
 			// Erinnerung nach dem neuen Termin, wie bei einer neuen Buchung. Eine eingeplante gibt es nicht mehr.

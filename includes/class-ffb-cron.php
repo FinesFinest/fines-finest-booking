@@ -357,6 +357,12 @@ class FFBooking_Cron {
 		if ( null !== $only_if ) {
 			$where['reminder_state'] = (string) $only_if;
 			$where_format[]          = '%s';
+			// Wer beansprucht, um zu verschicken oder einzuplanen, tut das nur fuer eine bestaetigte Buchung.
+			// Sonst ginge eine Erinnerung raus, wenn die Absage zwischen Abfrage und Versand kam.
+			if ( in_array( $state, array( self::STATE_SENT, self::STATE_SCHEDULED ), true ) && self::STATE_OPEN === $only_if ) {
+				$where['status'] = 'confirmed';
+				$where_format[]  = '%s';
+			}
 		}
 
 		$changed = $wpdb->update( FFBooking_Install::table_bookings(), $fields, $where, $formats, $where_format ); // phpcs:ignore WordPress.DB
