@@ -1,0 +1,32 @@
+<?php
+/**
+ * Restpunkte der Pruefrunde 1.9.0, Nachzug im Hauptchat (05.12.2026).
+ */
+
+use PHPUnit\Framework\TestCase;
+
+class RestpunkteHauptchatTest extends TestCase {
+
+	/**
+	 * Die Datenschutz-Loeschung loescht im Kalender der Buchung und reiht bei einer Stoerung ein.
+	 */
+	public function test_datenschutz_loescht_im_kalender_der_buchung() {
+		$code = file_get_contents( ABSPATH . 'includes/class-ffb-privacy.php' );
+		$this->assertStringContainsString( 'FFBooking_Google::delete_or_queue( $event_id, FFBooking_Google::calendar_of( $row ), $row );', $code );
+		$this->assertStringNotContainsString( 'FFBooking_Google::delete_event( $event_id );', $code );
+		// Keine feste Spaltenliste: Fehlt google_calendar_id nach einem gescheiterten Update, faende die
+		// Abfrage sonst gar keine Buchung und nichts wuerde geloescht.
+		$this->assertStringContainsString( '"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE email = %s"', $code );
+	}
+
+	/**
+	 * Eine geloeschte Brevo-Vorlage zaehlt nicht als "Brevo verschickt", und lehnt Brevo die eigene
+	 * Kennung ab, plant das Plugin einmal ohne sie ein.
+	 */
+	public function test_brevo_geloeschte_vorlage_und_kennung_ohne_batch() {
+		$code = file_get_contents( ABSPATH . 'includes/class-ffb-brevo-mails.php' );
+		$this->assertStringContainsString( '(string) $value !== $gone', $code );
+		$this->assertStringContainsString( "unset( \$payload['batchId'] );", $code );
+		$this->assertStringContainsString( "if ( '' !== \$batch && self::outcome_unclear( \$result ) ) {", $code );
+	}
+}

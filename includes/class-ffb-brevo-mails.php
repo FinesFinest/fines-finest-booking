@@ -57,6 +57,13 @@ class FFBooking_Brevo_Mails {
 	const TIMEOUT = 5;
 
 	/**
+	 * Zeitueberschreitung fuer Mails, die sofort rausgehen (Bestaetigung, Verschoben, Absage, faellige Erinnerung).
+	 * Etwas laenger: Antwortet Brevo erst nach Ablauf, hat es die Mail oft trotzdem angenommen, und die
+	 * Plugin-Mail geht zusaetzlich raus. Jede Sekunde mehr macht diese doppelte Mail seltener.
+	 */
+	const SEND_TIMEOUT = 8;
+
+	/**
 	 * Markiert eine Erinnerung, die Brevo nicht einplanen wollte. Der Cron verschickt sie dann zum Zeitpunkt.
 	 */
 	const REJECTED = 'rejected';
@@ -698,7 +705,7 @@ class FFBooking_Brevo_Mails {
 		}
 
 		$payload = self::payload( $template_id, $key, $booking, $mail, $event );
-		$result  = self::request( 'POST', '/smtp/email', $payload, self::TIMEOUT );
+		$result  = self::request( 'POST', '/smtp/email', $payload, self::SEND_TIMEOUT );
 
 		if ( ! is_wp_error( $result ) && 201 === $result['status'] ) {
 			self::mark_ok();
@@ -707,7 +714,47 @@ class FFBooking_Brevo_Mails {
 
 		self::fail( $key, $booking, is_wp_error( $result ) ? $result : self::http_error( $result ) );
 
+		// Keine Antwort in der Zeit heisst nicht, dass Brevo die Mail nicht angenommen hat. Die Plugin-Mail geht
+		// trotzdem raus (keine Mail waere schlimmer als zwei), der moegliche Doppelversand steht aber im Log.
+		if ( is_wp_error( $result ) && self::is_timeout( $result ) ) {
+			FFBooking_Google::log(
+				sprintf(
+					/* translators: 1: name of the email, 2: booking ID */
+					__( 'Brevo, %1$s for booking #%2$d: Brevo did not answer in time. It may have sent the email anyway, so the customer may have received it twice.', 'fines-finest-booking' ),
+					FFBooking_Mail_Texts::label( $key ),
+					isset( $booking['id'] ) ? (int) $booking['id'] : 0
+				)
+			);
+		}
+
 		return false;
+	}
+
+	/**
+	 * Ist der Fehler eine Zeitueberschreitung? Dann ist offen, ob Brevo die Anfrage noch ausgefuehrt hat.
+	 *
+	 * WordPress meldet sie als "cURL error 28: Operation timed out ...", ohne cURL als "timed out".
+	 *
+	 * @param WP_Error $error Fehler aus request().
+	 * @return bool
+	 */
+	public static function is_timeout( $error ) {
+		return is_wp_error( $error ) && 1 === preg_match( '/cURL error 28\b|timed out|timeout/i', (string) $error->get_error_message() );
+	}
+
+	/**
+	 * Ist nach diesem Ergebnis unklar, ob Brevo die Anfrage ausgefuehrt hat? Ja, wenn keine Antwort kam
+	 * (Zeitueberschreitung, Verbindung abgebrochen) oder Brevo mit einem Serverfehler antwortet.
+	 *
+	 * @param array|WP_Error $result Ergebnis von request().
+	 * @return bool
+	 */
+	public static function outcome_unclear( $result ) {
+		if ( is_wp_error( $result ) ) {
+			return 'ffbooking_brevo_unreachable' === $result->get_error_code();
+		}
+
+		return isset( $result['status'] ) && (int) $result['status'] >= 500;
 	}
 
 	/**
@@ -888,8 +935,21 @@ class FFBooking_Brevo_Mails {
 
 		$payload                = self::payload( self::template_for( 'reminder', $event ), 'reminder', $booking, $mail, $event );
 		$payload['scheduledAt'] = gmdate( 'Y-m-d\TH:i:s', $at ) . '.000Z';
+		// Eigene Kennung fuer diese Einplanung (Brevo nimmt bei eingeplanten Mails eine batchId als UUIDv4 an
+		// und loescht auch danach). Kommt keine Antwort, kennt das Plugin sonst keine Kennung und koennte eine
+		// trotzdem angenommene Erinnerung nie mehr loeschen.
+		$batch              = wp_generate_uuid4();
+		$payload['batchId'] = $batch;
 
 		$result = self::request( 'POST', '/smtp/email', $payload, self::TIMEOUT );
+
+		// Lehnt Brevo genau die eigene Kennung ab, einmal ohne sie einplanen. Dann gilt wie vor dieser
+		// Aenderung die Kennung aus Brevos Antwort.
+		if ( ! is_wp_error( $result ) && 400 === (int) $result['status'] && false !== stripos( (string) wp_json_encode( isset( $result['body'] ) ? $result['body'] : '' ), 'batch' ) ) {
+			unset( $payload['batchId'] );
+			$batch  = '';
+			$result = self::request( 'POST', '/smtp/email', $payload, self::TIMEOUT );
+		}
 
 		if ( ! is_wp_error( $result ) && in_array( $result['status'], array( 201, 202 ), true ) ) {
 			$ref = '';
@@ -938,6 +998,20 @@ class FFBooking_Brevo_Mails {
 		} else {
 			// Nicht erreichbar, Schluessel abgelehnt (401, 403) oder zu viele Anfragen (429): Das liegt nicht an
 			// dieser Buchung. Pause, beim naechsten Lauf nach der Pause noch einmal.
+			if ( '' !== $batch && self::outcome_unclear( $result ) ) {
+				// Keine Antwort oder Serverfehler: Brevo kann die Erinnerung trotzdem angenommen haben. Bevor die
+				// Buchung wieder offen ist und spaeter noch einmal eingeplant oder vom Plugin verschickt wird,
+				// kommt die eigene Kennung auf die Liste zum Loeschen. Der naechste Cron-Lauf loescht sie bei
+				// Brevo. Hat Brevo nichts angenommen, antwortet es mit 404 und der Eintrag ist erledigt.
+				self::queue_delete(
+					$batch,
+					array(
+						'id'          => $id,
+						'reminder_at' => $booking['reminder_at'],
+					)
+				);
+				delete_transient( self::RETRY_TRANSIENT );
+			}
 			FFBooking_Bookings::set_reminder( $id, FFBooking_Cron::STATE_OPEN, '' );
 			set_transient( self::PAUSE_TRANSIENT, time(), 15 * MINUTE_IN_SECONDS );
 			if ( ! is_wp_error( $result ) && in_array( (int) $result['status'], array( 401, 403 ), true ) ) {
@@ -999,12 +1073,7 @@ class FFBooking_Brevo_Mails {
 			return true;
 		}
 
-		$pending         = self::pending();
-		$pending[ $ref ] = array(
-			'booking' => isset( $booking['id'] ) ? (int) $booking['id'] : 0,
-			'at'      => ! empty( $booking['reminder_at'] ) ? (int) strtotime( $booking['reminder_at'] . ' UTC' ) : 0,
-		);
-		update_option( self::PENDING_OPTION, $pending, false );
+		self::queue_delete( $ref, $booking );
 
 		FFBooking_Google::log(
 			sprintf(
@@ -1015,6 +1084,26 @@ class FFBooking_Brevo_Mails {
 		);
 
 		return false;
+	}
+
+	/**
+	 * Setzt eine Kennung auf die Liste der Erinnerungen, die Brevo noch loeschen muss.
+	 *
+	 * @param string $ref     messageId oder batchId.
+	 * @param array  $booking Buchung mit id und reminder_at.
+	 */
+	protected static function queue_delete( $ref, $booking ) {
+		$ref = (string) $ref;
+		if ( '' === $ref || self::REJECTED === $ref ) {
+			return;
+		}
+
+		$pending         = self::pending();
+		$pending[ $ref ] = array(
+			'booking' => isset( $booking['id'] ) ? (int) $booking['id'] : 0,
+			'at'      => ! empty( $booking['reminder_at'] ) ? (int) strtotime( $booking['reminder_at'] . ' UTC' ) : 0,
+		);
+		update_option( self::PENDING_OPTION, $pending, false );
 	}
 
 	/**
@@ -1438,6 +1527,7 @@ class FFBooking_Brevo_Mails {
 		if ( null !== $current && $current > 0 && ! isset( $options[ (string) $current ] ) ) {
 			/* translators: %d: template ID */
 			$options[ (string) $current ] = sprintf( __( 'Brevo: #%d (deleted or inactive)', 'fines-finest-booking' ), $current );
+			$gone                           = is_wp_error( $templates ) ? '' : (string) $current;
 			if ( ! is_wp_error( $templates ) ) {
 				$problem = __( 'The chosen template is deleted or inactive in Brevo. Until you pick another one, the plugin sends its own email.', 'fines-finest-booking' );
 			}
@@ -1445,7 +1535,8 @@ class FFBooking_Brevo_Mails {
 
 		$selected = null === $current ? 'inherit' : (string) $current;
 		foreach ( array_keys( $options ) as $value ) {
-			if ( (int) $value > 0 ) {
+			// Eine geloeschte Vorlage verschickt nichts: Die Karte zeigt dann weiter die Texte der Plugin-Mail.
+			if ( (int) $value > 0 && ( ! isset( $gone ) || (string) $value !== $gone ) ) {
 				$brevo[] = (string) $value;
 			}
 		}

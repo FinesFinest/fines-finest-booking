@@ -159,13 +159,15 @@ class FFBooking_Privacy {
 		global $wpdb;
 
 		$table = FFBooking_Install::table_bookings();
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, google_event_id, google_before_id, google_after_id, reminder_at, brevo_reminder_id FROM {$wpdb->prefix}ffbooking_bookings WHERE email = %s", $email ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE email = %s", $email ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 		$brevo   = class_exists( 'FFBooking_Brevo_Mails' ) && FFBooking_Brevo::is_configured();
 		$waiting = false;
 
 		foreach ( (array) $rows as $row ) {
 			foreach ( FFBooking_Bookings::google_event_ids( $row ) as $event_id ) {
-				FFBooking_Google::delete_event( $event_id );
+				// Im Kalender der Buchung, und bei einer Stoerung auf die Warteliste: Sonst bliebe der Eintrag
+				// mit dem Namen der geloeschten Person im Kalender stehen.
+				FFBooking_Google::delete_or_queue( $event_id, FFBooking_Google::calendar_of( $row ), $row );
 			}
 			// Eine bei Brevo eingeplante Erinnerung ginge sonst noch an die geloeschte Person.
 			// Scheitert das Loeschen, wiederholt der Cron es stuendlich (Liste ohne Personendaten).

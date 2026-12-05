@@ -522,12 +522,14 @@ class FFBooking_Google {
 	/**
 	 * Holt belegte Zeiten aus Google.
 	 *
-	 * @param DateTimeInterface $from Start (UTC).
-	 * @param DateTimeInterface $to   Ende (UTC).
+	 * @param DateTimeInterface $from  Start (UTC).
+	 * @param DateTimeInterface $to    Ende (UTC).
+	 * @param bool              $fresh Zwischenspeicher uebergehen und Google jetzt fragen. Beim Buchen und Verschieben,
+	 *                                 damit ein eben von Hand eingetragener Termin zaehlt. Das Ergebnis wird gespeichert.
 	 * @return array|WP_Error Liste aus [start_ts, end_ts]. Fehler, wenn Google nicht antwortet
 	 *                        oder den Zielkalender nicht liefert: Dann ist unbekannt, was belegt ist.
 	 */
-	public static function get_busy( $from, $to ) {
+	public static function get_busy( $from, $to, $fresh = false ) {
 		if ( ! self::is_connected() ) {
 			return array();
 		}
@@ -535,7 +537,7 @@ class FFBooking_Google {
 		$version   = (int) get_option( 'ffbooking_busy_cache_version', 1 );
 		$allday    = FFBooking_Allday::enabled();
 		$cache_key = 'ffbooking_busy_' . md5( $version . $from->format( 'c' ) . $to->format( 'c' ) . implode( ',', self::busy_calendar_ids() ) . ( $allday ? '|allday|' . wp_json_encode( array( FFBooking_Allday::rules(), FFBooking_Allday::choices() ) ) : '' ) );
-		$cached    = get_transient( $cache_key );
+		$cached    = $fresh ? false : get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
 		}
@@ -661,27 +663,33 @@ class FFBooking_Google {
 	 *
 	 * @param array $booking Buchungsdaten.
 	 * @param array $event   Termintyp.
-	 * @return array|WP_Error Array mit id und meet_url.
+	 * @return array|WP_Error Array mit id, meet_url und calendar_id.
 	 */
 	public static function create_event( $booking, $event ) {
 		if ( ! self::is_connected() ) {
 			return new WP_Error( 'ffbooking_not_connected', __( 'Google Calendar is not connected.', 'fines-finest-booking' ) );
 		}
 
-		$calendar_id = ffbooking_get_setting( 'google_calendar_id', 'primary' );
-		$tz          = ffbooking_timezone()->getName();
+		$calendar_id = self::target_calendar_id();
+		$tz          = ffbooking_timezone();
+
+		// Ohne Token geht keine Anfrage an den Kalender raus. Dann kann dort auch nichts entstanden sein.
+		$token = self::access_token();
+		if ( is_wp_error( $token ) ) {
+			self::log( 'events.insert: ' . $token->get_error_message() );
+			return $token;
+		}
+
+		// Die ID vergibt das Plugin selbst. Antwortet Google nicht rechtzeitig und legt den Eintrag trotzdem
+		// an, ist er ueber diese ID zu finden und wird wieder geloescht (siehe unten).
+		$event_id = self::new_event_id();
 
 		$payload = array(
+			'id'          => $event_id,
 			'summary'     => self::build_summary( $booking, $event ),
 			'description' => self::build_description( $booking ),
-			'start'       => array(
-				'dateTime' => $booking['start_local'],
-				'timeZone' => $tz,
-			),
-			'end'         => array(
-				'dateTime' => $booking['end_local'],
-				'timeZone' => $tz,
-			),
+			'start'       => self::time_field( $booking['start_local'], $tz ),
+			'end'         => self::time_field( $booking['end_local'], $tz ),
 			'attendees'   => array(
 				array(
 					'email'       => $booking['email'],
@@ -720,12 +728,132 @@ class FFBooking_Google {
 
 		if ( is_wp_error( $result ) ) {
 			self::log( 'events.insert: ' . $result->get_error_message() );
+
+			// Keine Antwort oder ein Serverfehler: unklar, ob der Eintrag entstanden ist. Die Buchung gilt als
+			// "ohne Kalendereintrag". Damit kein Eintrag ohne Buchung im Kalender bleibt, kommt die ID auf die
+			// Warteliste zum Loeschen. Gibt es den Eintrag nicht, antwortet Google mit 404 und sie ist erledigt.
+			if ( self::outcome_unclear( $result ) ) {
+				self::queue_delete( $event_id, $calendar_id, $booking );
+			}
+
 			return $result;
 		}
 
 		return array(
-			'id'       => isset( $result['id'] ) ? $result['id'] : '',
-			'meet_url' => self::meet_from_result( $result ),
+			'id'          => isset( $result['id'] ) && '' !== (string) $result['id'] ? (string) $result['id'] : $event_id,
+			'meet_url'    => self::meet_from_result( $result ),
+			'calendar_id' => $calendar_id,
+		);
+	}
+
+	/**
+	 * Zielkalender aus den Einstellungen.
+	 *
+	 * @return string
+	 */
+	public static function target_calendar_id() {
+		$id = (string) ffbooking_get_setting( 'google_calendar_id', 'primary' );
+
+		return '' !== $id ? $id : 'primary';
+	}
+
+	/**
+	 * Kalender, in dem die Google-Eintraege einer Buchung stehen.
+	 *
+	 * Seit 1.9.0 merkt sich jede Buchung ihren Kalender. Wechselt die Betreiber*in spaeter den Zielkalender,
+	 * finden Absage und Verschieben die alten Eintraege weiter. Leer (aeltere Buchungen) heisst: Zielkalender.
+	 *
+	 * @param array|null $booking Buchung mit google_calendar_id.
+	 * @return string
+	 */
+	public static function calendar_of( $booking ) {
+		$id = is_array( $booking ) && isset( $booking['google_calendar_id'] ) ? (string) $booking['google_calendar_id'] : '';
+
+		return '' !== $id ? $id : self::target_calendar_id();
+	}
+
+	/**
+	 * Neue ID fuer einen Kalendereintrag: "ffb" und 32 zufaellige Hex-Zeichen.
+	 *
+	 * Google erlaubt eigene IDs aus den Zeichen a bis v und 0 bis 9 (base32hex), 5 bis 1024 Zeichen lang.
+	 * Hex-Zeichen liegen darin. Jeder Versuch bekommt eine neue ID: Google vergibt die ID eines geloeschten
+	 * Eintrags nicht noch einmal, eine feste ID je Buchung scheiterte beim Neuanlegen nach dem Verschieben.
+	 *
+	 * @return string
+	 */
+	public static function new_event_id() {
+		return 'ffb' . bin2hex( random_bytes( 16 ) );
+	}
+
+	/**
+	 * Ist nach diesem Fehler unklar, ob Google die Anfrage ausgefuehrt hat?
+	 *
+	 * Ja bei einem Fehler ohne HTTP-Status (Zeitueberschreitung, Verbindung abgebrochen) und bei 5xx.
+	 * Bei 4xx hat Google die Anfrage abgelehnt.
+	 *
+	 * @param WP_Error $error Fehler aus request().
+	 * @return bool
+	 */
+	public static function outcome_unclear( $error ) {
+		$status = self::error_status( $error );
+
+		return 0 === $status || $status >= 500;
+	}
+
+	/**
+	 * HTTP-Status eines Fehlers aus request(), 0 ohne Antwort von Google.
+	 *
+	 * @param WP_Error $error Fehler.
+	 * @return int
+	 */
+	public static function error_status( $error ) {
+		$info = is_wp_error( $error ) ? $error->get_error_data() : null;
+
+		return is_array( $info ) && isset( $info['status'] ) ? (int) $info['status'] : 0;
+	}
+
+	/**
+	 * Zeitangabe fuer start und end eines Kalendereintrags.
+	 *
+	 * Google verlangt in timeZone einen IANA-Namen wie Europe/Berlin. Steht die Website auf einem festen
+	 * Abstand zu UTC ("UTC+2"), heisst die Zeitzone in PHP "+02:00", das lehnt Google ab. Bei vollen
+	 * Stunden gibt es dafuer die Namen Etc/GMT, mit umgekehrtem Vorzeichen: UTC+2 ist Etc/GMT-2. Bei
+	 * halben Stunden gibt es keinen Namen, dann steht der Abstand in dateTime und timeZone entfaellt.
+	 *
+	 * @param string       $local Ortszeit, Y-m-d\TH:i:s.
+	 * @param DateTimeZone $tz    Zeitzone der Website.
+	 * @return array dateTime und, wenn es einen gueltigen Namen gibt, timeZone.
+	 */
+	public static function time_field( $local, $tz ) {
+		$name = $tz->getName();
+
+		if ( ! preg_match( '/^([+-])(\d{1,2}):?(\d{2})$/', $name, $m ) ) {
+			return array(
+				'dateTime' => (string) $local,
+				'timeZone' => $name,
+			);
+		}
+
+		$hours   = (int) $m[2];
+		$minutes = (int) $m[3];
+
+		if ( 0 === $minutes && 0 === $hours ) {
+			return array(
+				'dateTime' => (string) $local,
+				'timeZone' => 'UTC',
+			);
+		}
+
+		// Etc/GMT gibt es von Etc/GMT-14 (UTC+14) bis Etc/GMT+12 (UTC-12).
+		if ( 0 === $minutes && $hours <= ( '+' === $m[1] ? 14 : 12 ) ) {
+			return array(
+				'dateTime' => (string) $local,
+				'timeZone' => 'Etc/GMT' . ( '+' === $m[1] ? '-' : '+' ) . $hours,
+			);
+		}
+
+		return array(
+			'dateTime' => (string) $local . sprintf( '%s%02d:%02d', $m[1], $hours, $minutes ),
 		);
 	}
 
@@ -846,14 +974,8 @@ class FFBooking_Google {
 			$payloads[ $key ] = array(
 				'summary'      => $span[0],
 				'description'  => __( 'Buffer time for the appointment, entered by Fines Finest Booking. It is deleted together with the appointment.', 'fines-finest-booking' ),
-				'start'        => array(
-					'dateTime' => $span[1]->setTimezone( $tz )->format( 'Y-m-d\TH:i:s' ),
-					'timeZone' => $tz->getName(),
-				),
-				'end'          => array(
-					'dateTime' => $span[2]->setTimezone( $tz )->format( 'Y-m-d\TH:i:s' ),
-					'timeZone' => $tz->getName(),
-				),
+				'start'        => self::time_field( $span[1]->setTimezone( $tz )->format( 'Y-m-d\TH:i:s' ), $tz ),
+				'end'          => self::time_field( $span[2]->setTimezone( $tz )->format( 'Y-m-d\TH:i:s' ), $tz ),
 				'transparency' => 'opaque',
 				'reminders'    => array(
 					'useDefault' => false,
@@ -885,7 +1007,7 @@ class FFBooking_Google {
 			return $ids;
 		}
 
-		$calendar_id = ffbooking_get_setting( 'google_calendar_id', 'primary' );
+		$calendar_id = self::target_calendar_id();
 
 		foreach ( self::buffer_payloads( $booking, $event ) as $key => $payload ) {
 			$result = self::request( 'POST', '/calendars/' . rawurlencode( $calendar_id ) . '/events', $payload );
@@ -959,31 +1081,28 @@ class FFBooking_Google {
 	 * @param array      $event     Neuer Termintyp.
 	 * @param array      $old       Buchung vor dem Verschieben (Datenbankzeile).
 	 * @param array|null $old_event Termintyp vor dem Verschieben.
-	 * @return array|WP_Error id, meet_url, before_id, after_id. Fehler, wenn der Termin nicht im Kalender steht.
+	 * @return array|WP_Error id, meet_url, calendar_id, before_id, after_id. Fehler, wenn der Termin nicht im Kalender steht.
 	 */
 	public static function move_event( $booking, $event, $old, $old_event ) {
 		if ( ! self::is_connected() ) {
 			return new WP_Error( 'ffbooking_not_connected', __( 'Google Calendar is not connected.', 'fines-finest-booking' ) );
 		}
 
-		$calendar_id = ffbooking_get_setting( 'google_calendar_id', 'primary' );
-		$tz          = ffbooking_timezone()->getName();
-		$old_id      = isset( $old['google_event_id'] ) ? (string) $old['google_event_id'] : '';
-		$same_place  = is_array( $old_event ) && $old_event['location'] === $event['location'];
-		$result      = null;
+		// Die alten Eintraege stehen in dem Kalender, der beim Buchen Zielkalender war. Ist inzwischen ein
+		// anderer eingestellt, zieht der Termin um: neuer Eintrag im neuen Kalender, der alte wird geloescht.
+		$calendar_id  = self::target_calendar_id();
+		$old_calendar = self::calendar_of( $old );
+		$tz           = ffbooking_timezone();
+		$old_id       = isset( $old['google_event_id'] ) ? (string) $old['google_event_id'] : '';
+		$same_place   = is_array( $old_event ) && $old_event['location'] === $event['location'];
+		$result       = null;
 
-		if ( '' !== $old_id && $same_place ) {
+		if ( '' !== $old_id && $same_place && $old_calendar === $calendar_id ) {
 			$patch = array(
 				'summary'     => self::build_summary( $booking, $event ),
 				'description' => self::build_description( $booking ),
-				'start'       => array(
-					'dateTime' => $booking['start_local'],
-					'timeZone' => $tz,
-				),
-				'end'         => array(
-					'dateTime' => $booking['end_local'],
-					'timeZone' => $tz,
-				),
+				'start'       => self::time_field( $booking['start_local'], $tz ),
+				'end'         => self::time_field( $booking['end_local'], $tz ),
 			);
 			$location = self::location_text( $booking, $event );
 			if ( 'meet' !== $event['location'] ) {
@@ -997,8 +1116,9 @@ class FFBooking_Google {
 			} else {
 				$meet   = self::meet_from_result( $patched );
 				$result = array(
-					'id'       => $old_id,
-					'meet_url' => '' !== $meet ? $meet : ( isset( $old['meet_url'] ) ? (string) $old['meet_url'] : '' ),
+					'id'          => $old_id,
+					'meet_url'    => '' !== $meet ? $meet : ( isset( $old['meet_url'] ) ? (string) $old['meet_url'] : '' ),
+					'calendar_id' => $calendar_id,
 				);
 			}
 		}
@@ -1009,14 +1129,14 @@ class FFBooking_Google {
 				return $created;
 			}
 			if ( '' !== $old_id ) {
-				self::delete_event( $old_id );
+				self::delete_or_queue( $old_id, $old_calendar, $old );
 			}
 			$result = $created;
 		}
 
 		foreach ( array( 'google_before_id', 'google_after_id' ) as $column ) {
 			if ( ! empty( $old[ $column ] ) ) {
-				self::delete_event( (string) $old[ $column ] );
+				self::delete_or_queue( (string) $old[ $column ], $old_calendar, $old );
 			}
 		}
 
@@ -1033,23 +1153,223 @@ class FFBooking_Google {
 	/**
 	 * Loescht einen Termin.
 	 *
-	 * @param string $event_id Google-Event-ID.
-	 * @return bool
+	 * @param string $event_id    Google-Event-ID.
+	 * @param string $calendar_id Kalender des Eintrags, leer fuer den Zielkalender aus den Einstellungen.
+	 * @return bool True auch, wenn Google den Eintrag nicht mehr kennt (404, 410): Dann ist er schon weg.
 	 */
-	public static function delete_event( $event_id ) {
+	public static function delete_event( $event_id, $calendar_id = '' ) {
 		if ( ! self::is_connected() || ! $event_id ) {
 			return false;
 		}
 
-		$calendar_id = ffbooking_get_setting( 'google_calendar_id', 'primary' );
+		$calendar_id = '' !== (string) $calendar_id ? (string) $calendar_id : self::target_calendar_id();
 		$result      = self::request( 'DELETE', '/calendars/' . rawurlencode( $calendar_id ) . '/events/' . rawurlencode( $event_id ), null, array( 'sendUpdates' => 'none' ) );
 
 		if ( is_wp_error( $result ) ) {
+			if ( in_array( self::error_status( $result ), array( 404, 410 ), true ) ) {
+				return true;
+			}
 			self::log( 'events.delete: ' . $result->get_error_message() );
 			return false;
 		}
 
 		return true;
+	}
+
+	/*
+	 * ------------------------------------------------------------------
+	 * Warteliste: Eintraege, die Google noch loeschen muss
+	 * ------------------------------------------------------------------
+	 */
+
+	/**
+	 * Option mit den Kalendereintraegen, deren Loeschen bei Google gescheitert ist.
+	 */
+	const PENDING_OPTION = 'ffbooking_google_pending_deletes';
+
+	/**
+	 * Transient: Das Loeschen wird hoechstens einmal je Stunde wiederholt.
+	 */
+	const RETRY_TRANSIENT = 'ffbooking_google_retry_deletes';
+
+	/**
+	 * Hoechstens so viele Eintraege je Lauf, so viele Versuche je Eintrag und so lange auf der Liste.
+	 */
+	const DELETE_BATCH     = 10;
+	const DELETE_MAX_TRIES = 10;
+	const DELETE_MAX_AGE   = 7 * DAY_IN_SECONDS;
+
+	/**
+	 * Loescht einen Eintrag. Scheitert das (Serverfehler, Zeitueberschreitung, Token), kommt er auf die
+	 * Warteliste und der Cron versucht es stuendlich wieder. Sonst bliebe er im Kalender und sperrte die Zeit.
+	 *
+	 * @param string     $event_id    Google-Event-ID.
+	 * @param string     $calendar_id Kalender des Eintrags, leer fuer den Zielkalender.
+	 * @param array|null $booking     Buchung, fuer Nummer und Zeit im Hinweis.
+	 * @return bool Ob der Eintrag jetzt weg ist.
+	 */
+	public static function delete_or_queue( $event_id, $calendar_id = '', $booking = null ) {
+		$event_id = (string) $event_id;
+		// Ohne Verbindung gibt es nichts zu wiederholen: Das Plugin hat keinen Zugriff mehr auf den Kalender.
+		if ( '' === $event_id || ! self::is_connected() ) {
+			return false;
+		}
+
+		$calendar_id = '' !== (string) $calendar_id ? (string) $calendar_id : self::target_calendar_id();
+		if ( self::delete_event( $event_id, $calendar_id ) ) {
+			return true;
+		}
+
+		self::queue_delete( $event_id, $calendar_id, $booking );
+
+		return false;
+	}
+
+	/**
+	 * Setzt einen Eintrag auf die Warteliste zum Loeschen.
+	 *
+	 * @param string     $event_id    Google-Event-ID.
+	 * @param string     $calendar_id Kalender des Eintrags.
+	 * @param array|null $booking     Buchung, fuer Nummer und Zeit im Hinweis.
+	 */
+	public static function queue_delete( $event_id, $calendar_id, $booking = null ) {
+		$event_id = (string) $event_id;
+		if ( '' === $event_id ) {
+			return;
+		}
+		$calendar_id = '' !== (string) $calendar_id ? (string) $calendar_id : self::target_calendar_id();
+
+		$pending = self::pending_deletes();
+		$key     = md5( $calendar_id . '|' . $event_id );
+		if ( isset( $pending[ $key ] ) ) {
+			return;
+		}
+
+		$pending[ $key ] = array(
+			'event'    => $event_id,
+			'calendar' => $calendar_id,
+			'time'     => ffbooking_now_utc()->getTimestamp(),
+			'tries'    => 0,
+			'booking'  => is_array( $booking ) && isset( $booking['id'] ) ? (int) $booking['id'] : 0,
+			'start'    => is_array( $booking ) && isset( $booking['start_utc'] ) ? (string) $booking['start_utc'] : '',
+		);
+		update_option( self::PENDING_OPTION, $pending, false );
+	}
+
+	/**
+	 * Warteliste der Eintraege, die Google noch loeschen muss.
+	 *
+	 * @return array Schluessel => [ event, calendar, time, tries, booking, start ].
+	 */
+	public static function pending_deletes() {
+		$pending = get_option( self::PENDING_OPTION, array() );
+
+		return is_array( $pending ) ? $pending : array();
+	}
+
+	/**
+	 * Arbeitet die Warteliste ab: hoechstens einmal je Stunde, hoechstens zehn Eintraege je Lauf.
+	 *
+	 * Nach zehn Versuchen oder sieben Tagen gibt das Plugin einen Eintrag auf, schreibt das ins Log
+	 * und meldet es der technischen Adresse. Laeuft im Erinnerungs-Cron.
+	 *
+	 * @param bool $force Stundensperre uebergehen (Tests).
+	 */
+	public static function retry_deletes( $force = false ) {
+		$pending = self::pending_deletes();
+		if ( ! $pending ) {
+			return;
+		}
+		if ( ! $force && get_transient( self::RETRY_TRANSIENT ) ) {
+			return;
+		}
+		set_transient( self::RETRY_TRANSIENT, time(), HOUR_IN_SECONDS - MINUTE_IN_SECONDS );
+
+		$now       = ffbooking_now_utc()->getTimestamp();
+		$connected = self::is_connected();
+		$done      = 0;
+		$started   = time();
+
+		foreach ( $pending as $key => $item ) {
+			// Antwortet Google langsam, wartet jede Anfrage bis zu 20 Sekunden. Nach 15 Sekunden ist fuer
+			// diesen Lauf Schluss, der Rest kommt beim naechsten dran.
+			if ( $done >= self::DELETE_BATCH || time() - $started >= 15 ) {
+				break;
+			}
+			++$done;
+
+			$event_id = isset( $item['event'] ) ? (string) $item['event'] : '';
+			$calendar = isset( $item['calendar'] ) ? (string) $item['calendar'] : '';
+			if ( '' === $event_id ) {
+				unset( $pending[ $key ] );
+				continue;
+			}
+
+			if ( $connected && self::delete_event( $event_id, $calendar ) ) {
+				unset( $pending[ $key ] );
+				continue;
+			}
+
+			$item['tries'] = ( isset( $item['tries'] ) ? (int) $item['tries'] : 0 ) + ( $connected ? 1 : 0 );
+			$age           = $now - ( isset( $item['time'] ) ? (int) $item['time'] : $now );
+
+			if ( $item['tries'] >= self::DELETE_MAX_TRIES || $age >= self::DELETE_MAX_AGE ) {
+				self::give_up_delete( $item );
+				unset( $pending[ $key ] );
+				continue;
+			}
+
+			// Ans Ende der Liste: Beim naechsten Lauf kommen zuerst die, die noch nicht dran waren.
+			unset( $pending[ $key ] );
+			$pending[ $key ] = $item;
+		}
+
+		if ( $pending ) {
+			update_option( self::PENDING_OPTION, $pending, false );
+		} else {
+			delete_option( self::PENDING_OPTION );
+		}
+	}
+
+	/**
+	 * Ein Eintrag liess sich nach allen Versuchen nicht loeschen: Logeintrag und Hinweis an die technische Adresse.
+	 *
+	 * @param array $item Eintrag der Warteliste.
+	 */
+	protected static function give_up_delete( $item ) {
+		$nr   = isset( $item['booking'] ) ? (int) $item['booking'] : 0;
+		$when = ! empty( $item['start'] ) ? FFBooking_Mailer::format_datetime( (string) $item['start'] ) : '';
+
+		self::log(
+			sprintf(
+				/* translators: 1: booking ID, 2: calendar ID */
+				__( 'Booking #%1$d: the calendar entry in "%2$s" could not be deleted at Google. The plugin has stopped trying. Please check Google Calendar and delete the entry by hand.', 'fines-finest-booking' ),
+				$nr,
+				isset( $item['calendar'] ) ? (string) $item['calendar'] : ''
+			)
+		);
+
+		// Die Buchungsnummer steht im Betreff: notify_tech() drosselt je Betreff auf eine Mail am Tag.
+		FFBooking_Mailer::notify_tech(
+			sprintf(
+				/* translators: %d: booking ID */
+				__( 'Calendar entry could not be deleted (booking #%d)', 'fines-finest-booking' ),
+				$nr
+			),
+			( '' !== $when
+				? sprintf(
+					/* translators: 1: booking ID, 2: date and time of the appointment */
+					__( 'The booking plugin tried several times to delete a Google Calendar entry for booking #%1$d (%2$s) and has stopped trying.', 'fines-finest-booking' ),
+					$nr,
+					$when
+				)
+				: sprintf(
+					/* translators: %d: booking ID */
+					__( 'The booking plugin tried several times to delete a Google Calendar entry for booking #%d and has stopped trying.', 'fines-finest-booking' ),
+					$nr
+				)
+			) . "\n\n" . __( 'The entry may still be in your calendar and block that time for new bookings. Please check Google Calendar and delete the entry by hand. You get this email at most once a day.', 'fines-finest-booking' )
+		);
 	}
 
 	/**

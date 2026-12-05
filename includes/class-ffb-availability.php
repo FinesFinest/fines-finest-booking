@@ -27,9 +27,10 @@ class FFBooking_Availability {
 	 * @param DateTimeInterface|null $now   Jetzt, nur fuer Tests; sonst die aktuelle Zeit.
 	 * @param array|null             $ignore Buchung, die beim Verschieben nicht als belegt zaehlt: ihr
 	 *                                      Eintrag in der Datenbank und ihre eigenen Google-Eintraege.
+	 * @param bool                   $fresh  Google jetzt fragen statt den Zwischenspeicher zu nehmen (Buchen, Verschieben).
 	 * @return array|WP_Error Fehler, wenn belegte Zeiten nicht ermittelt werden konnten.
 	 */
-	public static function get_slots( $event, $from = '', $days = 14, $now = null, $ignore = null ) {
+	public static function get_slots( $event, $from = '', $days = 14, $now = null, $ignore = null, $fresh = false ) {
 		$tz  = ffbooking_timezone();
 		$now = $now instanceof DateTimeInterface
 			? ( new DateTimeImmutable( '@' . $now->getTimestamp() ) )->setTimezone( $tz )
@@ -49,7 +50,7 @@ class FFBooking_Availability {
 			$busy_from = new DateTimeImmutable( '@' . ( $range_from->getTimestamp() - max( 0, (int) $event['buffer_before'] ) * 60 ) );
 			$busy_to   = new DateTimeImmutable( '@' . ( $range_to->getTimestamp() + max( 0, (int) $event['buffer_after'] ) * 60 ) );
 
-			$busy = self::collect_busy( $busy_from, $busy_to, $ignore );
+			$busy = self::collect_busy( $busy_from, $busy_to, $ignore, $fresh );
 			if ( is_wp_error( $busy ) ) {
 				// Ohne Wissen ueber belegte Zeiten lieber keine Slots als falsche.
 				return $busy;
@@ -326,12 +327,13 @@ class FFBooking_Availability {
 	 * @param DateTimeInterface $from   Start (UTC).
 	 * @param DateTimeInterface $to     Ende (UTC).
 	 * @param array|null        $ignore Buchung, die nicht als belegt zaehlt (Verschieben).
+	 * @param bool              $fresh  Google jetzt fragen statt den Zwischenspeicher zu nehmen.
 	 * @return array|WP_Error Fehler, wenn Google verbunden ist, aber nicht antwortet.
 	 */
-	protected static function collect_busy( $from, $to, $ignore = null ) {
+	protected static function collect_busy( $from, $to, $ignore = null, $fresh = false ) {
 		$busy = self::booked_spans( $from, $to, $ignore ? (int) $ignore['id'] : 0 );
 
-		$google = FFBooking_Google::get_busy( $from, $to );
+		$google = FFBooking_Google::get_busy( $from, $to, $fresh );
 		if ( is_wp_error( $google ) ) {
 			return $google;
 		}
@@ -514,12 +516,14 @@ class FFBooking_Availability {
 	 * @param array             $event  Termintyp.
 	 * @param DateTimeImmutable $start  Start (UTC).
 	 * @param array|null        $ignore Buchung, die nicht als belegt zaehlt (Verschieben).
+	 * @param bool              $fresh  Google jetzt fragen statt den Zwischenspeicher zu nehmen. Beim Buchen und
+	 *                                  Verschieben, sonst wird ein eben von Hand eingetragener Termin uebersehen.
 	 * @return true|WP_Error
 	 */
-	public static function validate_slot( $event, $start, $ignore = null ) {
+	public static function validate_slot( $event, $start, $ignore = null, $fresh = false ) {
 		$tz    = ffbooking_timezone();
 		$local = $start->setTimezone( $tz );
-		$data  = self::get_slots( $event, $local->format( 'Y-m-d' ), 1, null, $ignore );
+		$data  = self::get_slots( $event, $local->format( 'Y-m-d' ), 1, null, $ignore, $fresh );
 		$want  = $start->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d\TH:i:s\Z' );
 
 		if ( is_wp_error( $data ) ) {

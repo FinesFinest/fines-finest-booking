@@ -253,7 +253,7 @@ class BrevoMailsTest extends TestCase {
 
 		$event = FFBooking_Brevo_Mails::selector_html( 'confirmation', 3 );
 		$this->assertStringContainsString( 'As in the global setting (Brevo: Start)', $event );
-		$this->assertStringContainsString( '<option value="99" data-ffb-brevo="1" selected>Brevo: #99 (deleted or inactive)</option>', $event );
+		$this->assertStringContainsString( '<option value="99" selected>Brevo: #99 (deleted or inactive)</option>', $event );
 		$this->assertStringContainsString( 'color:#b32d2e;">The chosen template is deleted or inactive', $event, 'Geloeschte Vorlage rot.' );
 
 		$this->assertSame( '', FFBooking_Brevo_Mails::selector_html( 'operator_new', 0 ) );
@@ -382,7 +382,7 @@ class BrevoMailsTest extends TestCase {
 		$call = $this->calls()[0];
 		$this->assertSame( 'POST', $call['method'] );
 		$this->assertSame( 'https://api.brevo.com/v3/smtp/email', $call['url'] );
-		$this->assertSame( 5, $call['args']['timeout'] );
+		$this->assertSame( FFBooking_Brevo_Mails::SEND_TIMEOUT, $call['args']['timeout'], 'Sofort-Mails warten etwas laenger als das Einplanen.' );
 		$this->assertSame( 8, $call['body']['templateId'] );
 		$this->assertSame( array( array( 'email' => 'sophie@example.com', 'name' => 'Sophie Beispiel' ) ), $call['body']['to'] );
 		$this->assertSame( 'Sophie', $call['body']['params']['VORNAME'] );
@@ -407,7 +407,8 @@ class BrevoMailsTest extends TestCase {
 
 		$this->assertTrue( FFBooking_Brevo_Mails::paused() );
 		$log = get_option( 'ffbooking_google_log' );
-		$this->assertStringContainsString( 'Brevo, Confirmation for booking #42: Brevo could not be reached: cURL error 28', $log[0]['text'] );
+		$this->assertStringContainsString( 'Brevo, Confirmation for booking #42: Brevo could not be reached: cURL error 28', $log[1]['text'] );
+		$this->assertStringContainsString( 'may have received it twice', $log[0]['text'], 'Bei einer Zeitueberschreitung steht der moegliche Doppelversand im Log.' );
 		$this->assertSame( 'tech@example.com', $GLOBALS['ffbooking_test_mails'][0]['to'] );
 		$this->assertStringContainsString( 'Brevo template could not be sent', $GLOBALS['ffbooking_test_mails'][0]['subject'] );
 		$this->assertIsArray( get_option( FFBooking_Brevo_Mails::STATUS_OPTION ) );
@@ -484,7 +485,7 @@ class BrevoMailsTest extends TestCase {
 
 		$result = FFBooking_Privacy::erase( 'sophie@example.com' );
 
-		$this->assertStringContainsString( 'brevo_reminder_id', $this->db->queries[0] );
+		$this->assertStringContainsString( 'ffbooking_bookings WHERE email', $this->db->queries[0] );
 		$this->assertCount( 1, $this->calls() );
 		$this->assertSame( 'DELETE', $this->calls()[0]['method'] );
 		$this->assertStringEndsWith( '/smtp/email/m-1', $this->calls()[0]['url'] );

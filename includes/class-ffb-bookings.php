@@ -378,20 +378,31 @@ class FFBooking_Bookings {
 	 * @param string $event_id  Google-Event-ID.
 	 * @param string $meet_url  Meet-Link.
 	 * @param string $before_id Google-Event-ID der Sperrzeit vor dem Termin, leer ohne.
-	 * @param string $after_id  Google-Event-ID der Sperrzeit nach dem Termin, leer ohne.
+	 * @param string      $after_id    Google-Event-ID der Sperrzeit nach dem Termin, leer ohne.
+	 * @param string|null $calendar_id Kalender, in dem die Eintraege stehen. Null laesst die Spalte, wie sie ist.
 	 */
-	public static function set_google( $id, $event_id, $meet_url, $before_id = '', $after_id = '' ) {
+	public static function set_google( $id, $event_id, $meet_url, $before_id = '', $after_id = '', $calendar_id = null ) {
 		global $wpdb;
+
+		$fields  = array(
+			'google_event_id'  => (string) $event_id,
+			'meet_url'         => esc_url_raw( (string) $meet_url ),
+			'google_before_id' => (string) $before_id,
+			'google_after_id'  => (string) $after_id,
+		);
+		$formats = array( '%s', '%s', '%s', '%s' );
+		if ( null !== $calendar_id ) {
+			// Der Kalender steht an der Buchung: Wechselt spaeter der Zielkalender, finden Absage und
+			// Verschieben die Eintraege weiter dort, wo sie angelegt wurden.
+			$fields['google_calendar_id'] = (string) $calendar_id;
+			$formats[]                    = '%s';
+		}
+
 		$wpdb->update( // phpcs:ignore WordPress.DB
 			FFBooking_Install::table_bookings(),
-			array(
-				'google_event_id'  => (string) $event_id,
-				'meet_url'         => esc_url_raw( (string) $meet_url ),
-				'google_before_id' => (string) $before_id,
-				'google_after_id'  => (string) $after_id,
-			),
+			$fields,
 			array( 'id' => (int) $id ),
-			array( '%s', '%s', '%s', '%s' ),
+			$formats,
 			array( '%d' )
 		);
 	}
@@ -455,8 +466,9 @@ class FFBooking_Bookings {
 			return false;
 		}
 
+		// Termin und Sperrzeiten. Scheitert das Loeschen, versucht es der Cron stuendlich wieder.
 		foreach ( self::google_event_ids( $booking ) as $event_id ) {
-			FFBooking_Google::delete_event( $event_id );
+			FFBooking_Google::delete_or_queue( $event_id, FFBooking_Google::calendar_of( $booking ), $booking );
 		}
 
 		self::bump_ics_sequence( $id );
@@ -777,8 +789,24 @@ class FFBooking_Bookings {
 						$google->get_error_message()
 					)
 				);
+				// Nicht nur im Log: Die Betreiber*in sieht im Kalender sonst die alte Zeit. Die Buchungsnummer
+				// steht im Betreff, notify_tech() drosselt je Betreff auf eine Mail am Tag.
+				FFBooking_Mailer::notify_tech(
+					sprintf(
+						/* translators: %d: booking ID */
+						__( 'Calendar entry was not moved (booking #%d)', 'fines-finest-booking' ),
+						(int) $old['id']
+					),
+					sprintf(
+						/* translators: 1: booking ID, 2: new date and time, 3: error message from Google */
+						__( 'Booking #%1$d was moved to %2$s, but the entry in Google Calendar could not be moved. Google reports: %3$s', 'fines-finest-booking' ),
+						(int) $old['id'],
+						FFBooking_Mailer::format_datetime( $moved['start_utc'] ),
+						$google->get_error_message()
+					) . "\n\n" . __( 'The calendar entry still shows the old time. Please correct it in Google Calendar by hand. You get this email at most once a day.', 'fines-finest-booking' )
+				);
 			} else {
-				self::set_google( (int) $old['id'], $google['id'], $google['meet_url'], $google['before_id'], $google['after_id'] );
+				self::set_google( (int) $old['id'], $google['id'], $google['meet_url'], $google['before_id'], $google['after_id'], isset( $google['calendar_id'] ) ? (string) $google['calendar_id'] : null );
 			}
 		}
 

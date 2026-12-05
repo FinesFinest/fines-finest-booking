@@ -819,6 +819,19 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Stehen in der Buchung die Angaben, die eine Kalenderdatei mindestens braucht: Nummer (fuer die UID),
+	 * Start und Ende?
+	 *
+	 * @param array $booking Buchung.
+	 * @return bool
+	 */
+	protected static function has_ics_basics( $booking ) {
+		return ! empty( $booking['id'] )
+			&& ! empty( $booking['start_utc'] ) && false !== strtotime( $booking['start_utc'] . ' UTC' )
+			&& ! empty( $booking['end_utc'] ) && false !== strtotime( $booking['end_utc'] . ' UTC' );
+	}
+
+	/**
 	 * Faltet eine Zeile der Kalenderdatei: hoechstens 75 Oktette, Fortsetzungen beginnen mit einem Leerzeichen.
 	 * Geteilt wird nie mitten in einem UTF-8-Zeichen.
 	 *
@@ -1020,12 +1033,18 @@ class FFBooking_Mailer {
 			// Bestaetigung und Verschoben tragen den Termin, die Absage nimmt ihn mit METHOD:CANCEL wieder aus dem
 			// Kalender. Wer die Datei der Bestaetigung importiert hat, behielte den Termin sonst.
 			$ics_method = '';
+			$ics_event  = $event;
 			if ( $event && in_array( $mail_key, array( 'confirmation', 'rescheduled' ), true ) ) {
 				$ics_method = 'REQUEST';
-			} elseif ( $event && 'cancellation' === $mail_key ) {
+			} elseif ( 'cancellation' === $mail_key && ( $event || self::has_ics_basics( $booking ) ) ) {
+				// Die Absage braucht nur UID, Zeiten und SEQUENCE, und die stehen in der Buchung. Sie geht darum auch
+				// raus, wenn es den Termintyp nicht mehr gibt. Sonst bliebe der Termin im Kalender der Endkund*in.
 				$ics_method = 'CANCEL';
+				if ( ! $event ) {
+					$ics_event = array( 'title' => $values['termintyp'] );
+				}
 			}
-			$ics        = '' !== $ics_method ? self::ics_content( $booking, $event, $ics_method ) : '';
+			$ics        = '' !== $ics_method ? self::ics_content( $booking, $ics_event, $ics_method ) : '';
 
 			$operator = FFBooking_Mail_Texts::is_operator( $mail_key );
 			if ( isset( $extra['to'] ) ) {
@@ -1390,11 +1409,42 @@ class FFBooking_Mailer {
 	public static function send_cancellation( $booking, $extra = array() ) {
 		$by = isset( $extra['by'] ) ? (string) $extra['by'] : ( isset( $booking['cancelled_by'] ) ? (string) $booking['cancelled_by'] : '' );
 
-		$sent = self::send( 'cancellation', $booking, $extra );
+		$sent = self::send_logged( 'cancellation', $booking, $extra );
 
 		// Wer selbst absagt, braucht keine Mail an sich selbst.
 		if ( 'operator' !== $by ) {
-			self::send( 'operator_cancellation', $booking, $extra );
+			self::send_logged( 'operator_cancellation', $booking, $extra );
+		}
+
+		return $sent;
+	}
+
+	/**
+	 * Verschickt eine Buchungs-Mail und schreibt ins Log-Fenster, wenn der Mailversand sie nicht annimmt.
+	 * So wie FFBooking_Rest::send_booking_mails() es fuer Bestaetigung und Benachrichtigung tut. Eine
+	 * abgeschaltete Mail ist kein Fehler.
+	 *
+	 * @param string $mail_key Mail-Schluessel.
+	 * @param array  $booking  Buchung.
+	 * @param array  $extra    Wie bei render().
+	 * @return bool Ob die Mail angenommen wurde.
+	 */
+	protected static function send_logged( $mail_key, $booking, $extra = array() ) {
+		if ( ! isset( $extra['event'] ) || ! is_array( $extra['event'] ) ) {
+			$extra['event'] = FFBooking_Event_Types::get( isset( $booking['event_type_id'] ) ? (int) $booking['event_type_id'] : 0 );
+		}
+
+		$sent = self::send( $mail_key, $booking, $extra );
+
+		if ( ! $sent && FFBooking_Mail_Texts::enabled( $mail_key, is_array( $extra['event'] ) ? $extra['event'] : 0 ) ) {
+			FFBooking_Google::log(
+				sprintf(
+					/* translators: 1: name of the email, e.g. "Cancellation", 2: booking ID */
+					__( 'Email "%1$s" for booking #%2$d could not be sent. Check email sending in the settings.', 'fines-finest-booking' ),
+					FFBooking_Mail_Texts::label( $mail_key ),
+					isset( $booking['id'] ) ? (int) $booking['id'] : 0
+				)
+			);
 		}
 
 		return $sent;
@@ -1411,8 +1461,8 @@ class FFBooking_Mailer {
 	public static function send_rescheduled( $booking, $old_booking, $extra = array() ) {
 		$extra['old_booking'] = $old_booking;
 
-		$sent = self::send( 'rescheduled', $booking, $extra );
-		self::send( 'operator_rescheduled', $booking, $extra );
+		$sent = self::send_logged( 'rescheduled', $booking, $extra );
+		self::send_logged( 'operator_rescheduled', $booking, $extra );
 
 		return $sent;
 	}

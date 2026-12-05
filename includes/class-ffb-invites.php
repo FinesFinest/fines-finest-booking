@@ -553,7 +553,9 @@ class FFBooking_Invites {
 	 */
 	public static function ip_key( $ip = null ) {
 		if ( null === $ip ) {
-			$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+			// Wie beim Buchen: Hinter einem Proxy oder CDN reicht die Website die echte Adresse ueber den Filter
+			// ffbooking_client_ip durch. Sonst teilten sich alle Besucher*innen einen Zaehler.
+			$ip = FFBooking_Rest::client_ip();
 		}
 
 		return 'ffbooking_rl_invite_' . substr( hash_hmac( 'sha256', (string) $ip, FFBooking_Rest::plugin_secret() ), 0, 32 );

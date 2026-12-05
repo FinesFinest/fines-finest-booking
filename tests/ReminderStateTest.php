@@ -65,33 +65,41 @@ class ReminderStateTest extends TestCase {
 	 * Die Umstellung fasst nur Zeilen ohne Zustand an und loescht nichts.
 	 */
 	public function test_umstellung_der_buchungen() {
+		// Seit den Restpunkten der Pruefrunde 1.9.0 (R3) in Mengen-UPDATEs je Termintyp statt Zeile fuer Zeile.
+		// Die Einzelheiten prueft tests/RestpunkteServerInstallTest.php.
 		$this->db->results = array(
 			array(
 				array(
 					'id'               => '1',
-					'start_utc'        => '2026-03-03 09:00:00',
-					'reminder_sent'    => '1',
-					'reminder_minutes' => '1440',
-				),
-				array(
-					'id'               => '2',
-					'start_utc'        => '2026-03-10 09:00:00',
-					'reminder_sent'    => '0',
-					'reminder_minutes' => null,
+					'reminder_minutes' => '60',
 				),
 			),
 		);
 
 		$this->assertTrue( FFBooking_Install::migrate_reminders() );
-		$this->assertStringContainsString( "WHERE b.reminder_state = ''", $this->db->queries[0] );
 		$this->assertStringNotContainsString( 'DELETE', implode( ' ', $this->db->queries ) );
-		$this->assertCount( 2, $this->db->updates );
+		$this->assertSame( array(), $this->db->updates, 'Keine Zeile wird einzeln geschrieben.' );
 
-		$this->assertSame( 'wp_ffbooking_bookings', $this->db->updates[0]['table'] );
-		$this->assertSame( array( 'reminder_state' => 'sent', 'reminder_at' => '2026-03-02 09:00:00' ), $this->db->updates[0]['data'] );
-		$this->assertSame( array( 'id' => 1, 'reminder_state' => '' ), $this->db->updates[0]['where'], 'Nur, wenn noch nicht umgestellt.' );
-		$this->assertSame( array( 'reminder_state' => 'open', 'reminder_at' => '2026-03-09 09:00:00' ), $this->db->updates[1]['data'] );
-		$this->assertArrayNotHasKey( 'reminder_sent', $this->db->updates[1]['data'], 'Das alte Feld bleibt, wie es ist.' );
+		$updates = array_values(
+			array_filter(
+				$this->db->queries,
+				static function ( $q ) {
+					return 0 === strpos( $q, 'UPDATE wp_ffbooking_bookings' );
+				}
+			)
+		);
+		$this->assertCount( 4, $updates, 'Je Termintyp verschickt und offen, dazu zweimal der Rest ohne Termintyp.' );
+		foreach ( $updates as $sql ) {
+			$this->assertStringContainsString( "WHERE reminder_state = ''", $sql, 'Nur, wenn noch nicht umgestellt.' );
+			$this->assertStringNotContainsString( 'reminder_sent =', strstr( $sql, 'WHERE', true ), 'Das alte Feld bleibt, wie es ist.' );
+		}
+		$this->assertStringContainsString( "reminder_state = 'sent'", $updates[0] );
+		$this->assertMatchesRegularExpression( "/INTERVAL '?60'? MINUTE/", $updates[0], 'Zeitpunkt nach dem Termintyp.' );
+		$this->assertMatchesRegularExpression( "/reminder_sent = 1 AND event_type_id = '?1'?$/", $updates[0] );
+		$this->assertStringContainsString( "reminder_state = 'open'", $updates[1] );
+		$this->assertMatchesRegularExpression( "/reminder_sent <> 1 AND event_type_id = '?1'?$/", $updates[1] );
+		$this->assertMatchesRegularExpression( "/INTERVAL '?1440'? MINUTE/", $updates[2], 'Ohne Termintyp: 24 Stunden.' );
+		$this->assertStringNotContainsString( 'event_type_id', $updates[2] );
 	}
 
 	/**
@@ -116,7 +124,7 @@ class ReminderStateTest extends TestCase {
 	 */
 	public function test_fehlende_spalten_werden_erkannt() {
 		$types = array( 'id', 'slug', 'title', 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to' );
-		$books = array( 'id', 'start_utc', 'reminder_sent', 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token' );
+		$books = array( 'id', 'start_utc', 'reminder_sent', 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id' );
 
 		$this->db->cols = array( $types, $books );
 		$this->assertSame( array(), FFBooking_Install::missing_columns() );
@@ -127,7 +135,8 @@ class ReminderStateTest extends TestCase {
 		$missing        = FFBooking_Install::missing_columns();
 		$this->assertContains( 'wp_ffbooking_bookings.reminder_state', $missing );
 		$this->assertContains( 'wp_ffbooking_bookings.operator_token', $missing );
-		$this->assertCount( 9, $missing );
+		$this->assertContains( 'wp_ffbooking_bookings.google_calendar_id', $missing, 'Restpunkte R2b: Kalender je Buchung.' );
+		$this->assertCount( 10, $missing );
 
 		$this->db->cols = array( array( 'id', 'slug', 'title' ), $books );
 		$this->assertSame(

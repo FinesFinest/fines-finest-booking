@@ -169,6 +169,9 @@ The limit on booking attempts counts per visitor address, so a website behind a 
 * A cancellation link no longer works for appointments in the past. Names that contain a web address are rejected.
 * Brevo tab: if your Brevo account has no contact lists yet, the hint now says so instead of asking for the API key.
 * If stored credentials can no longer be decrypted, for example after the key in wp-config.php changed, a notice names them and says what to do.
+* Google Calendar: if an entry cannot be deleted or moved, the plugin retries deleting every hour and tells the address for technical notices when it needs your help. Each booking remembers its calendar, so cancelling and rescheduling still work after you choose another target calendar.
+* Booking and rescheduling always check the current state of your Google calendar, so an entry you made a moment ago counts at once. The list of free times is limited to 120 requests per 10 minutes per visitor.
+* The placeholder {vorname} skips titles such as "Dr." and understands "Surname, First name". The cancellation email carries its calendar file even when the appointment type has been deleted.
 
 = 1.8.1 =
 * All-day entries tab: the single switch is replaced by two default settings, "Recurring all-day entries prevent bookings" and "One-time all-day entries prevent bookings". Both are ticked by default, which is the behaviour before 1.8.0. Untick the first one so birthdays no longer prevent bookings. Sites that had switched on "Decide all-day entries individually" in 1.8.0 get the first box unticked automatically.

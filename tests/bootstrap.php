@@ -399,6 +399,15 @@ function wp_generate_password( $length = 12, $special_chars = true, $extra_speci
 	return $out;
 }
 
+/**
+ * UUIDv4 wie in WordPress. Das Brevo-Paket vergibt damit die batchId einer eingeplanten Erinnerung.
+ */
+if ( ! function_exists( 'wp_generate_uuid4' ) ) {
+	function wp_generate_uuid4() {
+		return '00000000-0000-4000-8000-' . bin2hex( random_bytes( 6 ) );
+	}
+}
+
 function sanitize_hex_color( $color ) {
 	if ( '' === $color ) {
 		return '';

@@ -342,15 +342,87 @@ class FFBooking_Placeholders {
 	}
 
 	/**
-	 * Vorname: erstes Wort des Namens.
+	 * Vorname: das erste Wort des Namens, das kein Titel ist.
+	 *
+	 * "Dr. Anna Schmidt" ergibt Anna, "Prof. Dr. med. Jo Weber" ergibt Jo. Bei "Schmidt, Anna" zaehlt der
+	 * Teil nach dem Komma. Satzzeichen am Ende fallen weg. Bleibt nichts uebrig (etwa "Dr."), kommt der
+	 * ganze Name zurueck, damit die Anrede nie leer ist.
 	 *
 	 * @param string $name Name.
 	 * @return string
 	 */
 	public static function first_name( $name ) {
-		$parts = preg_split( '/\s+/', trim( (string) $name ) );
+		$full = trim( (string) $name );
+		$rest = $full;
 
-		return $parts && '' !== $parts[0] ? $parts[0] : (string) $name;
+		// "Nachname, Vorname": der Teil nach dem ersten Komma, wenn dort etwas steht. Nur, wenn davor ein
+		// einzelnes Wort steht (Titel nicht mitgezaehlt). Bei "Anna Schmidt, M.A." folgt nach dem Komma kein Vorname.
+		$comma = strpos( $rest, ',' );
+		if ( false !== $comma && '' !== trim( substr( $rest, $comma + 1 ), " \t,.;:" ) ) {
+			$before = array_filter(
+				(array) preg_split( '/\s+/u', trim( substr( $rest, 0, $comma ) ), -1, PREG_SPLIT_NO_EMPTY ),
+				static function ( $word ) {
+					return ! self::is_title( $word );
+				}
+			);
+			if ( 1 === count( $before ) ) {
+				$rest = substr( $rest, $comma + 1 );
+			}
+		}
+
+		$parts = preg_split( '/\s+/u', trim( $rest ), -1, PREG_SPLIT_NO_EMPTY );
+		foreach ( (array) $parts as $part ) {
+			// Titel und Zusaetze in Klammern wie "(FH)" ueberspringen.
+			if ( self::is_title( $part ) || '(' === $part[0] ) {
+				continue;
+			}
+			$part = rtrim( $part, ',;:.!?' );
+			if ( '' !== $part ) {
+				return $part;
+			}
+		}
+
+		return $full;
+	}
+
+	/**
+	 * Ist das Wort ein Titel oder eine Anrede vor dem Namen?
+	 *
+	 * Erkannt werden die gaengigen deutschen und englischen Formen mit und ohne Punkt, auch verbunden
+	 * ("Dipl.-Ing.", "Dr.-Ing.") und Fachzusaetze nach dem Doktor ("med.", "rer.", "nat.", "h.c.").
+	 *
+	 * @param string $word Wort ohne Leerzeichen.
+	 * @return bool
+	 */
+	public static function is_title( $word ) {
+		$word = function_exists( 'mb_strtolower' ) ? mb_strtolower( (string) $word, 'UTF-8' ) : strtolower( (string) $word );
+		$word = trim( $word, ',;:' );
+		if ( '' === $word ) {
+			return false;
+		}
+
+		// Mit Punkt geschrieben ist auch die Kurzform eindeutig ein Titel: "Dr.", "Prof.", "Dipl.-Ing.", "med.".
+		$with_dot = array( 'dr', 'prof', 'dipl', 'mag', 'ing', 'med', 'dent', 'vet', 'rer', 'nat', 'phil', 'jur', 'iur', 'pol', 'oec', 'theol', 'habil', 'h.c', 'hc', 'e.h', 'univ', 'pd', 'priv', 'doz', 'lic', 'bakk', 'kfm', 'kffr', 'päd', 'paed', 'psych', 'inf', 'biol', 'chem', 'phys', 'math', 'wirt', 'wirtsch', 'soz', 'betriebsw', 'verw', 'fh', 'mr', 'mrs', 'ms', 'mx' );
+		// Ohne Punkt nur, was kein Vorname sein kann.
+		$without_dot = array( 'dr', 'prof', 'professor', 'professorin', 'doktor', 'herr', 'frau', 'mr', 'mrs', 'ms', 'mx', 'dipl', 'mag', 'pd' );
+
+		// "Dipl.-Ing." und "Dr.-Ing.": jeder Teil muss fuer sich ein Titel sein.
+		$pieces = preg_split( '/-/', $word, -1, PREG_SPLIT_NO_EMPTY );
+		if ( ! $pieces ) {
+			return false;
+		}
+		foreach ( $pieces as $piece ) {
+			$dotted = '.' === substr( $piece, -1 );
+			$bare   = rtrim( $piece, '.' );
+			if ( '' === $bare ) {
+				return false;
+			}
+			if ( ! in_array( $bare, $dotted ? $with_dot : $without_dot, true ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**

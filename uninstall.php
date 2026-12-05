@@ -116,6 +116,10 @@ if ( ! function_exists( 'ffbooking_uninstall_site' ) ) {
 		delete_option( 'ffbooking_brevo_templates' );
 		delete_option( 'ffbooking_brevo_mail_status' );
 		delete_option( 'ffbooking_brevo_pending_deletes' );
+		// Warteliste der Kalendereintraege, die Google noch loeschen muss (FFBooking_Google::PENDING_OPTION), und
+		// der Stand der Spalten innerhalb der Schemaversion (FFBooking_Install::REVISION_OPTION).
+		delete_option( 'ffbooking_google_pending_deletes' );
+		delete_option( 'ffbooking_db_revision' );
 		// Zwischenspeicher des Updaters der GitHub-Fassung.
 		delete_site_transient( 'ffbooking_github_release' );
 

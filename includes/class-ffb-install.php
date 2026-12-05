@@ -36,6 +36,18 @@ class FFBooking_Install {
 	const INSTALL_ERROR_OPTION = 'ffbooking_install_error';
 
 	/**
+	 * Stand der Spalten innerhalb einer Schemaversion.
+	 *
+	 * Schema 6 (Version 1.9.0) bekam vor der Veroeffentlichung noch die Spalte google_calendar_id. Eine
+	 * Installation, die schon auf Schema 6 stand (Testseiten mit einer Vorabfassung), haette sie nie
+	 * bekommen, weil das Upgrade nur bei einer anderen Schemaversion laeuft. Darum zaehlt zusaetzlich
+	 * dieser Stand: Ist er aelter als SCHEMA_REVISION, laeuft dbDelta noch einmal. Kommt innerhalb einer
+	 * Schemaversion wieder eine Spalte dazu, hier um eins erhoehen.
+	 */
+	const REVISION_OPTION = 'ffbooking_db_revision';
+	const SCHEMA_REVISION = 1;
+
+	/**
 	 * Ergebnis von maybe_upgrade() in diesem Aufruf. Null heisst: noch nicht gelaufen.
 	 *
 	 * @var bool|null
@@ -125,6 +137,87 @@ class FFBooking_Install {
 	 * @return bool Ob Tabellen und Schema stehen.
 	 */
 	protected static function upgrade() {
+		if ( self::is_current( (int) get_option( 'ffbooking_db_version', 0 ) ) ) {
+			return true;
+		}
+
+		// Solange die Version alt ist, kaeme jeder gleichzeitige Seitenaufruf hier an und stellte dieselben
+		// Tabellen um. Nur einer arbeitet, die anderen ueberspringen und sehen beim naechsten Aufruf nach.
+		$lock = self::acquire_upgrade_lock();
+		if ( false === $lock ) {
+			return false;
+		}
+
+		try {
+			return self::run_upgrade();
+		} finally {
+			if ( true === $lock ) {
+				self::release_upgrade_lock();
+			}
+		}
+	}
+
+	/**
+	 * Stehen Schemaversion und Stand der Spalten auf dem dieser Plugin-Fassung?
+	 *
+	 * @param int $installed Gespeicherte Schemaversion.
+	 * @return bool
+	 */
+	protected static function is_current( $installed ) {
+		return FFBOOKING_DB_VERSION === (int) $installed && (int) get_option( self::REVISION_OPTION, 0 ) >= self::SCHEMA_REVISION;
+	}
+
+	/**
+	 * Name der Datenbanksperre fuer das Schema-Upgrade, je Datenbank und Tabellenpraefix.
+	 *
+	 * @return string
+	 */
+	protected static function upgrade_lock_name() {
+		global $wpdb;
+
+		return 'ffbooking_upgrade_' . md5( $wpdb->dbname . '|' . $wpdb->prefix );
+	}
+
+	/**
+	 * Holt die Sperre fuer das Schema-Upgrade, ohne zu warten.
+	 *
+	 * Eine benannte MySQL-Sperre wie bei der Buchung (siehe FFBooking_Bookings::acquire_lock()): atomar, und
+	 * die Datenbank gibt sie selbst frei, wenn der Aufruf abbricht. Es bleibt also nie eine Sperre haengen.
+	 *
+	 * @return bool|null True: Sperre geholt. False: Ein anderer Aufruf stellt gerade um. Null: Die Datenbank
+	 *                   kennt keine Sperren, dann laeuft das Upgrade wie bisher ohne.
+	 */
+	protected static function acquire_upgrade_lock() {
+		global $wpdb;
+
+		$suppress = method_exists( $wpdb, 'suppress_errors' ) ? $wpdb->suppress_errors() : null;
+		$result   = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', self::upgrade_lock_name(), 0 ) ); // phpcs:ignore WordPress.DB
+		if ( null !== $suppress ) {
+			$wpdb->suppress_errors( $suppress );
+		}
+
+		if ( null === $result ) {
+			return null;
+		}
+
+		return 1 === (int) $result;
+	}
+
+	/**
+	 * Gibt die Sperre fuer das Schema-Upgrade frei.
+	 */
+	protected static function release_upgrade_lock() {
+		global $wpdb;
+
+		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', self::upgrade_lock_name() ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
+	 * Umstellung und Schema-Upgrade, unter der Sperre aus upgrade().
+	 *
+	 * @return bool Ob Tabellen und Schema stehen.
+	 */
+	protected static function run_upgrade() {
 		$installed = (int) get_option( 'ffbooking_db_version', 0 );
 
 		if ( 0 === $installed && (int) get_option( self::LEGACY_DB_VERSION_OPTION, 0 ) > 0 ) {
@@ -135,7 +228,7 @@ class FFBooking_Install {
 			$installed = (int) get_option( 'ffbooking_db_version', 0 );
 		}
 
-		if ( $installed === FFBOOKING_DB_VERSION ) {
+		if ( self::is_current( $installed ) ) {
 			return true;
 		}
 
@@ -177,6 +270,7 @@ class FFBooking_Install {
 			delete_option( self::INSTALL_ERROR_OPTION );
 		}
 		update_option( 'ffbooking_db_version', FFBOOKING_DB_VERSION, true );
+		update_option( self::REVISION_OPTION, self::SCHEMA_REVISION, true );
 
 		if ( 0 === $installed ) {
 			// Erste Einrichtung, auch nach einer zuvor gescheiterten Aktivierung. Der Beispiel-Termintyp
@@ -225,6 +319,11 @@ class FFBooking_Install {
 	 * Fasst nur Zeilen mit leerem reminder_state an und laesst sich darum gefahrlos wiederholen.
 	 * Loescht nichts, auch reminder_sent bleibt stehen (falls jemand auf 1.8 zurueckgeht).
 	 *
+	 * Arbeitet in wenigen Mengen-UPDATEs statt Zeile fuer Zeile: je Termintyp eines fuer verschickte und
+	 * eines fuer offene Erinnerungen, am Ende zwei fuer Buchungen, deren Termintyp es nicht mehr gibt.
+	 * So laedt der erste Seitenaufruf nach dem Update nicht alle Buchungen in den Speicher. Das Ergebnis
+	 * je Buchung ist dasselbe wie in legacy_reminder_fields().
+	 *
 	 * @return true|WP_Error
 	 */
 	public static function migrate_reminders() {
@@ -234,11 +333,7 @@ class FFBooking_Install {
 		$types = self::table_event_types();
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Eigene Tabellen, Namen aus $wpdb->prefix, einmalig beim Update.
-		$rows = $wpdb->get_results(
-			"SELECT b.id, b.start_utc, b.reminder_sent, t.reminder_minutes FROM {$books} b LEFT JOIN {$types} t ON t.id = b.event_type_id WHERE b.reminder_state = ''",
-			ARRAY_A
-		);
-		// phpcs:enable
+		$rows = $wpdb->get_results( "SELECT id, reminder_minutes FROM {$types}", ARRAY_A );
 
 		// Bei einem SQL-Fehler gibt wpdb hier ein leeres Feld zurueck, nie null. Die Meldung zaehlt.
 		if ( '' !== (string) $wpdb->last_error ) {
@@ -246,41 +341,54 @@ class FFBooking_Install {
 				'columns_missing',
 				'',
 				array(
-					'missing' => array( $books ),
+					'missing' => array( $types ),
 					'error'   => (string) $wpdb->last_error,
 				)
 			);
 		}
 
+		// Erst die Buchungen mit Termintyp, dann der Rest (Termintyp geloescht) mit 24 Stunden. Die Reihenfolge
+		// zaehlt: Der letzte Schritt nimmt alles, was noch ohne Zustand ist.
+		$steps = array();
 		foreach ( (array) $rows as $row ) {
-			$fields = self::legacy_reminder_fields(
-				$row['start_utc'],
-				(int) $row['reminder_sent'],
-				isset( $row['reminder_minutes'] ) && null !== $row['reminder_minutes'] ? (int) $row['reminder_minutes'] : null
-			);
+			$steps[] = array( (int) $row['id'], FFBooking_Cron::clamp_minutes( isset( $row['reminder_minutes'] ) ? $row['reminder_minutes'] : 0 ) );
+		}
+		$steps[] = array( 0, FFBooking_Cron::DEFAULT_REMINDER_MINUTES );
 
-			$ok = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				$books,
-				$fields,
-				array(
-					'id'             => (int) $row['id'],
-					'reminder_state' => '',
-				),
-				array( '%s', '%s' ),
-				array( '%d', '%s' )
-			);
+		// Ein leeres Datum (0000-00-00) bekommt keinen Zeitpunkt. Der Cron fasst die Buchung dann nicht an.
+		$at = "IF(start_utc > '1000-01-01 00:00:00', DATE_SUB(start_utc, INTERVAL %d MINUTE), NULL)";
 
-			if ( false === $ok ) {
-				return new WP_Error(
-					'tables_missing',
-					'',
-					array(
-						'missing' => array( $books ),
-						'error'   => (string) $wpdb->last_error,
-					)
-				);
+		foreach ( $steps as $step ) {
+			// reminder_sent = 1 heisst verschickt, alles andere offen.
+			foreach ( array( FFBooking_Cron::STATE_SENT => 'reminder_sent = 1', FFBooking_Cron::STATE_OPEN => 'reminder_sent <> 1' ) as $state => $sent ) {
+				if ( $step[0] > 0 ) {
+					$sql = $wpdb->prepare(
+						"UPDATE {$books} SET reminder_state = %s, reminder_at = {$at} WHERE reminder_state = '' AND {$sent} AND event_type_id = %d",
+						$state,
+						$step[1],
+						$step[0]
+					);
+				} else {
+					$sql = $wpdb->prepare(
+						"UPDATE {$books} SET reminder_state = %s, reminder_at = {$at} WHERE reminder_state = '' AND {$sent}",
+						$state,
+						$step[1]
+					);
+				}
+
+				if ( false === $wpdb->query( $sql ) ) {
+					return new WP_Error(
+						'columns_missing',
+						'',
+						array(
+							'missing' => array( $books ),
+							'error'   => (string) $wpdb->last_error,
+						)
+					);
+				}
 			}
 		}
+		// phpcs:enable
 
 		return true;
 	}
@@ -442,7 +550,7 @@ class FFBooking_Install {
 
 		$needed = array(
 			self::table_event_types() => array( 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to' ),
-			self::table_bookings()    => array( 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token' ),
+			self::table_bookings()    => array( 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id' ),
 		);
 		$suppress = method_exists( $wpdb, 'suppress_errors' ) ? $wpdb->suppress_errors() : null;
 		$have     = array(
@@ -611,7 +719,9 @@ class FFBooking_Install {
 	public static function create_tables() {
 		global $wpdb;
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		if ( ! function_exists( 'dbDelta' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		}
 
 		$charset = $wpdb->get_charset_collate();
 		$types   = self::table_event_types();
@@ -662,6 +772,7 @@ class FFBooking_Install {
 			google_event_id varchar(255) NOT NULL DEFAULT '',
 			google_before_id varchar(255) NOT NULL DEFAULT '',
 			google_after_id varchar(255) NOT NULL DEFAULT '',
+			google_calendar_id varchar(255) NOT NULL DEFAULT '',
 			meet_url varchar(255) NOT NULL DEFAULT '',
 			token varchar(64) NOT NULL DEFAULT '',
 			source varchar(190) NOT NULL DEFAULT '',

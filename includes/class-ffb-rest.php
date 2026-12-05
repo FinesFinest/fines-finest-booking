@@ -330,6 +330,105 @@ class FFBooking_Rest {
 	}
 
 	/**
+	 * Abrufe der freien Zeiten je Adresse in zehn Minuten. Grosszuegig: Das Formular fragt je Seitenaufruf
+	 * und je Wechsel des Termintyps einmal. Wer in einer Schleife fragt, loest sonst jedes Mal Abfragen
+	 * bei Google aus.
+	 */
+	const SLOTS_LIMIT  = 120;
+	const SLOTS_WINDOW = 600;
+
+	/**
+	 * Feste Stufen fuer den Parameter days. Jede Stufe hat bei Google einen eigenen Zwischenspeicher,
+	 * mit wenigen Stufen laesst sich der nicht mit beliebig vielen Zeitraeumen umgehen.
+	 */
+	const DAY_STEPS = array( 7, 14, 30, 45, 60 );
+
+	/**
+	 * Rundet die gewuenschte Zahl der Tage auf die naechste Stufe auf. Das Formular bekommt so immer
+	 * mindestens, was es anfragt. Der Buchungshorizont des Termintyps begrenzt das Ergebnis wie bisher.
+	 *
+	 * @param mixed $days Parameter days der Anfrage.
+	 * @return int
+	 */
+	public static function round_days( $days ) {
+		$days = is_scalar( $days ) ? (int) $days : 0;
+		if ( $days < 1 ) {
+			$days = 14;
+		}
+
+		foreach ( self::DAY_STEPS as $step ) {
+			if ( $days <= $step ) {
+				return $step;
+			}
+		}
+
+		return 60;
+	}
+
+	/**
+	 * Laesst von den berechneten Tagen nur die im gewuenschten Zeitraum uebrig.
+	 *
+	 * @param array  $days   Tage aus FFBooking_Availability::get_slots(), je mit date (Y-m-d).
+	 * @param array  $event  Termintyp.
+	 * @param string $from   Startdatum Y-m-d, leer fuer heute.
+	 * @param int    $wanted Gewuenschte Zahl der Tage.
+	 * @return array
+	 */
+	public static function trim_days( $days, $event, $from, $wanted ) {
+		// Dieselbe Uhr wie FFBooking_Availability::get_slots().
+		$range = FFBooking_Availability::range( $event, new DateTimeImmutable( 'now', ffbooking_timezone() ), $from, $wanted );
+		$end   = $range['end']->format( 'Y-m-d' );
+
+		return array_values(
+			array_filter(
+				(array) $days,
+				static function ( $day ) use ( $end ) {
+					return isset( $day['date'] ) && (string) $day['date'] < $end;
+				}
+			)
+		);
+	}
+
+	/**
+	 * Limit fuer die Abfrage der freien Zeiten je Adresse: 120 Abrufe in zehn Minuten.
+	 *
+	 * Die Adresse kommt aus client_ip(), hinter einem Proxy also ueber den Filter ffbooking_client_ip.
+	 *
+	 * @return true|WP_Error
+	 */
+	protected static function check_slots_limit() {
+		/**
+		 * Abrufe der freien Zeiten je Adresse in zehn Minuten. 0 schaltet das Limit ab.
+		 *
+		 * @param int $limit Ab Werk 120.
+		 */
+		$limit = (int) apply_filters( 'ffbooking_slots_rate_limit', self::SLOTS_LIMIT );
+		if ( $limit <= 0 ) {
+			return true;
+		}
+
+		$key   = 'ffbooking_rl_slots_' . substr( hash_hmac( 'sha256', self::client_ip(), self::secret() ), 0, 32 );
+		$now   = time();
+		$state = get_transient( $key );
+		// Beginn des Fensters und Zaehler. So faengt das Fenster nicht mit jedem Abruf neu an.
+		if ( ! is_array( $state ) || ! isset( $state['start'], $state['count'] ) || $now - (int) $state['start'] >= self::SLOTS_WINDOW ) {
+			$state = array(
+				'start' => $now,
+				'count' => 0,
+			);
+		}
+
+		if ( (int) $state['count'] >= $limit ) {
+			return new WP_Error( 'ffbooking_rate', __( 'Too many requests from your connection. Please wait a few minutes and try again.', 'fines-finest-booking' ), array( 'status' => 429 ) );
+		}
+
+		++$state['count'];
+		set_transient( $key, $state, max( 1, self::SLOTS_WINDOW - ( $now - (int) $state['start'] ) ) );
+
+		return true;
+	}
+
+	/**
 	 * So oft laesst sich eine Buchung je Stunde verschieben. Jedes Verschieben loest zwei Mails und
 	 * Anfragen an Google und Brevo aus, wer den Link hat, soll das nicht in einer Schleife tun koennen.
 	 */
@@ -480,9 +579,20 @@ class FFBooking_Rest {
 			$from = '';
 		}
 
-		$days = (int) $request->get_param( 'days' );
-		if ( $days < 1 ) {
-			$days = 14;
+		// Gerechnet wird mit einer festen Stufe (wenige Zwischenspeicher bei Google), geliefert werden danach
+		// nur die Tage, nach denen gefragt wurde.
+		$wanted = is_scalar( $request->get_param( 'days' ) ) ? (int) $request->get_param( 'days' ) : 0;
+		if ( $wanted < 1 ) {
+			$wanted = 14;
+		}
+		$days = self::round_days( $wanted );
+
+		// Erst hier, nach den billigen Pruefungen: Ab jetzt kostet die Anfrage Datenbank und Google.
+		if ( ! $preview ) {
+			$limit = self::check_slots_limit();
+			if ( is_wp_error( $limit ) ) {
+				return $limit;
+			}
 		}
 
 		// Beim Verschieben zaehlt die eigene Buchung nicht als belegt.
@@ -503,6 +613,7 @@ class FFBooking_Rest {
 		if ( is_wp_error( $data ) ) {
 			return self::busy_unavailable_error();
 		}
+		$data['days'] = self::trim_days( $data['days'], $event, $from, $wanted );
 
 		if ( $ignore ) {
 			// Nur die Schluessel der offenen Fragen. Alte Antworten verlassen den Server nie.
@@ -690,7 +801,9 @@ class FFBooking_Rest {
 			return new WP_Error( 'ffbooking_start', __( 'The selected time is invalid.', 'fines-finest-booking' ), array( 'status' => 400 ) );
 		}
 
-		$valid = FFBooking_Availability::validate_slot( $event, $start );
+		// Mit frischer Abfrage bei Google: Ein eben von Hand eingetragener Termin zaehlt sofort, nicht erst
+		// nach Ablauf des Zwischenspeichers.
+		$valid = FFBooking_Availability::validate_slot( $event, $start, null, true );
 		if ( is_wp_error( $valid ) ) {
 			if ( 'ffbooking_slot_gone' === $valid->get_error_code() ) {
 				return new WP_Error( $valid->get_error_code(), $valid->get_error_message(), array( 'status' => 409 ) );
@@ -755,7 +868,7 @@ class FFBooking_Rest {
 						'after_id'  => '',
 					);
 
-				FFBooking_Bookings::set_google( $booking_id, $google['id'], $google['meet_url'], $buffers['before_id'], $buffers['after_id'] );
+				FFBooking_Bookings::set_google( $booking_id, $google['id'], $google['meet_url'], $buffers['before_id'], $buffers['after_id'], isset( $google['calendar_id'] ) ? (string) $google['calendar_id'] : null );
 			}
 		}
 
@@ -957,7 +1070,8 @@ class FFBooking_Rest {
 			return new WP_Error( $answers->get_error_code(), $answers->get_error_message(), array( 'status' => 400 ) );
 		}
 
-		$valid = FFBooking_Availability::validate_slot( $event, $start, $booking );
+		// Wie beim Buchen mit frischer Abfrage bei Google.
+		$valid = FFBooking_Availability::validate_slot( $event, $start, $booking, true );
 		if ( is_wp_error( $valid ) ) {
 			if ( 'ffbooking_slot_gone' === $valid->get_error_code() ) {
 				return new WP_Error( $valid->get_error_code(), $valid->get_error_message(), array( 'status' => 409 ) );

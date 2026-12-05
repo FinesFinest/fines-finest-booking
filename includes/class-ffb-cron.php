@@ -331,6 +331,10 @@ class FFBooking_Cron {
 				);
 			}
 		}
+
+		// Nach den Erinnerungen, die eiliger sind: Kalendereintraege, deren Loeschen bei Google gescheitert
+		// ist, noch einmal versuchen. Hoechstens einmal je Stunde, siehe FFBooking_Google::retry_deletes().
+		FFBooking_Google::retry_deletes();
 	}
 
 	/**
