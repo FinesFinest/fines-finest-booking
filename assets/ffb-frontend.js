@@ -445,13 +445,16 @@
 		if ( switcher ) {
 			switcher.remove();
 		}
+		// Der Kasten oben nennt den alten Termin und bittet um eine neue Zeit. Beides gilt jetzt nicht mehr.
+		removeAsk( page );
 
 		this.root.innerHTML = '';
 		var box = el( 'div', 'ffb-success' );
 		box.setAttribute( 'role', 'status' );
 		box.appendChild( el( 'h3', 'ffb-success__title', t( 'moveTitle', 'Your appointment has been moved.' ) ) );
 		box.appendChild( el( 'p', 'ffb-success__when', result.title + ', ' + result.when ) );
-		box.appendChild( el( 'p', null, result.message ) );
+		// Die Meldung des Servers beginnt mit demselben Satz wie die Ueberschrift, darum hier nur der zweite Teil.
+		box.appendChild( el( 'p', null, t( 'moveMail', 'You will get an email with the new time shortly.' ) ) );
 		if ( result.meet_url ) {
 			var link = el( 'a', 'ffb-btn ffb-btn--primary', t( 'toVideoCall', 'Join video call' ) );
 			link.href = result.meet_url;
@@ -602,6 +605,17 @@
 		node.hidden = false;
 	}
 
+	// Nimmt Frage oder Hinweis weg, sobald die Sache erledigt ist. Sonst steht ueber "Der Termin ist abgesagt"
+	// noch "Soll ich den Termin absagen?".
+	function removeAsk( scope ) {
+		if ( ! scope ) {
+			return;
+		}
+		Array.prototype.forEach.call( scope.querySelectorAll( '[data-ffb-ask]' ), function ( node ) {
+			node.remove();
+		} );
+	}
+
 	function initCancel( box ) {
 		var button = box.querySelector( '[data-ffb-cancel-confirm]' );
 		var message = box.querySelector( '[data-ffb-cancel-message]' );
@@ -633,6 +647,7 @@
 				} )
 				.then( function ( result ) {
 					button.remove();
+					removeAsk( box );
 					showMessage( message, result.message, false );
 				} )
 				.catch( function ( error ) {
@@ -678,6 +693,7 @@
 					if ( text && text.closest( '.ffb-field' ) ) {
 						text.closest( '.ffb-field' ).remove();
 					}
+					removeAsk( box );
 					showMessage( message, result.message, false );
 				} )
 				.catch( function ( error ) {

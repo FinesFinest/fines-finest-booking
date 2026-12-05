@@ -529,6 +529,7 @@ class FFBooking_Shortcode {
 				'moveSubmit'      => __( 'Move appointment', 'fines-finest-booking' ),
 				'moving'          => __( 'Moving …', 'fines-finest-booking' ),
 				'moveTitle'       => __( 'Your appointment has been moved.', 'fines-finest-booking' ),
+				'moveMail'        => __( 'You will get an email with the new time shortly.', 'fines-finest-booking' ),
 				'moveIntro'       => __( 'Please answer these questions for the new appointment type.', 'fines-finest-booking' ),
 				'opCancelling'    => __( 'Cancelling …', 'fines-finest-booking' ),
 			),
@@ -964,7 +965,8 @@ class FFBooking_Shortcode {
 		ob_start();
 		?>
 		<div class="ffb ffb-reschedule">
-			<div class="ffb-cancel">
+			<?php // data-ffb-ask: Nach dem Verschieben nimmt das Skript diesen Kasten weg, er nennt dann den alten Termin. ?>
+			<div class="ffb-cancel" data-ffb-ask>
 				<h2 class="ffb-cancel__title"><?php esc_html_e( 'Reschedule appointment', 'fines-finest-booking' ); ?></h2>
 				<p class="ffb-cancel__meta">
 					<?php
@@ -1043,7 +1045,7 @@ class FFBooking_Shortcode {
 				<?php elseif ( $past ) : ?>
 					<p class="ffb-note"><?php esc_html_e( 'This appointment is in the past.', 'fines-finest-booking' ); ?></p>
 				<?php else : ?>
-					<p><?php esc_html_e( 'The person gets an email with your message and a link to book a new appointment.', 'fines-finest-booking' ); ?></p>
+					<p data-ffb-ask><?php esc_html_e( 'The person gets an email with your message and a link to book a new appointment.', 'fines-finest-booking' ); ?></p>
 					<div class="ffb-field">
 						<label class="ffb-field__label" for="<?php echo esc_attr( $field ); ?>">
 						<?php
@@ -1092,7 +1094,7 @@ class FFBooking_Shortcode {
 				<?php elseif ( $past ) : ?>
 					<p class="ffb-note"><?php esc_html_e( 'This appointment is in the past.', 'fines-finest-booking' ); ?></p>
 				<?php else : ?>
-					<p><?php esc_html_e( 'Do you want to cancel the appointment? The slot becomes available again.', 'fines-finest-booking' ); ?></p>
+					<p data-ffb-ask><?php esc_html_e( 'Do you want to cancel the appointment? The slot becomes available again.', 'fines-finest-booking' ); ?></p>
 					<button type="button" class="ffb-btn ffb-btn--primary" data-ffb-cancel-confirm><?php esc_html_e( 'Yes, cancel appointment', 'fines-finest-booking' ); ?></button>
 					<div class="ffb-message" data-ffb-cancel-message hidden></div>
 				<?php endif; ?>

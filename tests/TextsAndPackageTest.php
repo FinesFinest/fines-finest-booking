@@ -87,6 +87,21 @@ class TextsAndPackageTest extends TestCase {
 	}
 
 	/**
+	 * Klicktest 05.12.2026: Nach dem Verschieben und nach einer Absage verschwinden Frage und Hinweis von
+	 * davor. Vorher stand ueber "Dein Termin ist verschoben" noch der alte Termin mit "Waehl eine neue Zeit".
+	 */
+	public function test_hinweise_verschwinden_nach_erledigter_aktion() {
+		$php = file_get_contents( ABSPATH . 'includes/class-ffb-shortcode.php' );
+		$js  = file_get_contents( ABSPATH . 'assets/ffb-frontend.js' );
+
+		$this->assertSame( 3, substr_count( $php, 'data-ffb-ask>' ), 'Verschieben, Absage, Absage durch die Betreiber*in.' );
+		$this->assertSame( 3, substr_count( $js, 'removeAsk( ' ) - 1, 'Drei Aufrufe neben der Funktion selbst.' );
+		$this->assertStringContainsString( "t( 'moveMail'", $js );
+		$this->assertStringContainsString( "'moveMail'", $php );
+		$this->assertStringNotContainsString( "box.appendChild( el( 'p', null, result.message ) );\n		if ( result.meet_url )", $js, 'Der Satz der Ueberschrift steht nicht noch einmal darunter.' );
+	}
+
+	/**
 	 * Nr. 39: Der Spendenlink steht nicht mehr unter jedem Reiter, nur in der Pluginliste und im Reiter
 	 * "About & feedback". Arbeitsunterlagen gehen nicht mit ins Paket.
 	 */

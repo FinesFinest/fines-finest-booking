@@ -467,9 +467,9 @@ msgstr "Abgesagt"
 #: includes/class-ffb-mailer.php:1148
 #: includes/class-ffb-mailer.php:1187
 #: includes/class-ffb-privacy.php:75
-#: includes/class-ffb-shortcode.php:954
-#: includes/class-ffb-shortcode.php:1029
-#: includes/class-ffb-shortcode.php:1079
+#: includes/class-ffb-shortcode.php:955
+#: includes/class-ffb-shortcode.php:1031
+#: includes/class-ffb-shortcode.php:1081
 msgid "Appointment"
 msgstr "Termin"
 
@@ -1920,8 +1920,8 @@ msgstr "Wann"
 #. translators: %d: duration in minutes
 #: includes/class-ffb-placeholders.php:417
 #: includes/class-ffb-shortcode.php:497
-#: includes/class-ffb-shortcode.php:763
-#: includes/class-ffb-shortcode.php:995
+#: includes/class-ffb-shortcode.php:764
+#: includes/class-ffb-shortcode.php:997
 #, php-format
 msgid "%d minute"
 msgid_plural "%d minutes"
@@ -1979,8 +1979,8 @@ msgstr "Wenn es doch nicht passt, sag rechtzeitig ab: %s"
 #: includes/class-ffb-mailer.php:1239
 #: includes/class-ffb-mailer.php:1254
 #: includes/class-ffb-shortcode.php:304
-#: includes/class-ffb-shortcode.php:1038
-#: includes/class-ffb-shortcode.php:1087
+#: includes/class-ffb-shortcode.php:1040
+#: includes/class-ffb-shortcode.php:1089
 msgid "Cancel appointment"
 msgstr "Termin absagen"
 
@@ -2179,8 +2179,8 @@ msgid "Preview: %s"
 msgstr "Vorschau: %s"
 
 #: includes/class-ffb-shortcode.php:494
-#: includes/class-ffb-shortcode.php:807
-#: includes/class-ffb-shortcode.php:1004
+#: includes/class-ffb-shortcode.php:808
+#: includes/class-ffb-shortcode.php:1006
 msgid "Loading appointments …"
 msgstr "Termine werden geladen …"
 
@@ -2257,12 +2257,12 @@ msgid "I will call you at the agreed time."
 msgstr "Ich rufe dich zur vereinbarten Zeit an."
 
 #: includes/class-ffb-shortcode.php:524
-#: includes/class-ffb-shortcode.php:533
+#: includes/class-ffb-shortcode.php:534
 msgid "Cancelling …"
 msgstr "Wird abgesagt …"
 
 #: includes/class-ffb-shortcode.php:525
-#: includes/class-ffb-shortcode.php:1096
+#: includes/class-ffb-shortcode.php:1098
 msgid "Yes, cancel appointment"
 msgstr "Ja, Termin absagen"
 
@@ -2276,50 +2276,50 @@ msgstr "%1$s, %2$d. %3$s"
 msgid "Preview: booking is switched off"
 msgstr "Vorschau: Buchen ist abgeschaltet"
 
-#: includes/class-ffb-shortcode.php:616
-#: includes/class-ffb-shortcode.php:643
+#: includes/class-ffb-shortcode.php:617
+#: includes/class-ffb-shortcode.php:644
 msgid "No appointment type can be booked right now."
 msgstr "Es ist gerade kein Termintyp buchbar."
 
-#: includes/class-ffb-shortcode.php:654
+#: includes/class-ffb-shortcode.php:655
 msgid "This appointment type cannot be booked right now."
 msgstr "Dieser Termintyp ist gerade nicht buchbar."
 
-#: includes/class-ffb-shortcode.php:800
+#: includes/class-ffb-shortcode.php:801
 msgid "Preview for you as admin. Visitors see the same calendar. Nothing can be booked here."
 msgstr "Vorschau für dich als Admin. Besucher*innen sehen denselben Kalender. Hier lässt sich nichts buchen."
 
-#: includes/class-ffb-shortcode.php:801
+#: includes/class-ffb-shortcode.php:802
 msgid "Preview for you as admin. This appointment type is not bookable yet, visitors do not see it. Nothing can be booked here."
 msgstr "Vorschau für dich als Admin. Dieser Termintyp ist noch nicht buchbar, Besucher*innen sehen ihn nicht. Hier lässt sich nichts buchen."
 
 #. translators: %s: email address as link
-#: includes/class-ffb-shortcode.php:815
+#: includes/class-ffb-shortcode.php:816
 #, php-format
 msgid "Booking an appointment needs JavaScript. Otherwise just send me an email at %s."
 msgstr "Für die Terminbuchung brauchst du JavaScript. Schreib mir sonst einfach eine E-Mail an %s."
 
-#: includes/class-ffb-shortcode.php:950
-#: includes/class-ffb-shortcode.php:1025
-#: includes/class-ffb-shortcode.php:1075
+#: includes/class-ffb-shortcode.php:951
+#: includes/class-ffb-shortcode.php:1027
+#: includes/class-ffb-shortcode.php:1077
 msgid "There is no appointment for this link. Maybe it has already been deleted."
 msgstr "Zu diesem Link gibt es keinen Termin. Vielleicht wurde er schon gelöscht."
 
 #: includes/class-ffb-bookings.php:628
-#: includes/class-ffb-shortcode.php:882
-#: includes/class-ffb-shortcode.php:1042
-#: includes/class-ffb-shortcode.php:1091
+#: includes/class-ffb-shortcode.php:883
+#: includes/class-ffb-shortcode.php:1044
+#: includes/class-ffb-shortcode.php:1093
 msgid "This appointment has already been cancelled."
 msgstr "Dieser Termin ist bereits abgesagt."
 
 #: includes/class-ffb-rest.php:787
-#: includes/class-ffb-shortcode.php:884
-#: includes/class-ffb-shortcode.php:1044
-#: includes/class-ffb-shortcode.php:1093
+#: includes/class-ffb-shortcode.php:885
+#: includes/class-ffb-shortcode.php:1046
+#: includes/class-ffb-shortcode.php:1095
 msgid "This appointment is in the past."
 msgstr "Dieser Termin liegt in der Vergangenheit."
 
-#: includes/class-ffb-shortcode.php:1095
+#: includes/class-ffb-shortcode.php:1097
 msgid "Do you want to cancel the appointment? The slot becomes available again."
 msgstr "Soll ich den Termin absagen? Der Slot wird danach wieder frei."
 
@@ -2589,7 +2589,7 @@ msgstr "Ohne Haken zeigen die Zeitknöpfe nur den Beginn, zum Beispiel 11:00."
 msgid "%1$s–%2$s"
 msgstr "%1$s–%2$s"
 
-#: includes/class-ffb-shortcode.php:745
+#: includes/class-ffb-shortcode.php:746
 msgid "Choose your appointment type"
 msgstr "Wähle deine Terminart"
 
@@ -3594,13 +3594,13 @@ msgstr "verschoben am %1$s, vorher %2$s"
 #. translators: %s: name of the person who booked
 #. translators: %s: first name of the person who booked
 #: includes/class-ffb-admin.php:1765
-#: includes/class-ffb-shortcode.php:1051
+#: includes/class-ffb-shortcode.php:1053
 #, php-format
 msgid "Message to %s (optional)"
 msgstr "Nachricht an %s (optional)"
 
 #: includes/class-ffb-admin.php:1769
-#: includes/class-ffb-shortcode.php:1056
+#: includes/class-ffb-shortcode.php:1058
 msgid "Cancel and send email"
 msgstr "Absagen und E-Mail schicken"
 
@@ -4023,7 +4023,7 @@ msgstr "Passt es doch nicht, ändere es bitte rechtzeitig: %1$s oder %2$s"
 #: includes/class-ffb-brevo-mails.php:636
 #: includes/class-ffb-mailer.php:1238
 #: includes/class-ffb-shortcode.php:304
-#: includes/class-ffb-shortcode.php:968
+#: includes/class-ffb-shortcode.php:970
 msgid "Reschedule appointment"
 msgstr "Termin verschieben"
 
@@ -4461,47 +4461,47 @@ msgstr "Wird verschoben …"
 msgid "Your appointment has been moved."
 msgstr "Dein Termin ist verschoben."
 
-#: includes/class-ffb-shortcode.php:532
+#: includes/class-ffb-shortcode.php:533
 msgid "Please answer these questions for the new appointment type."
 msgstr "Beantworte bitte diese Fragen für den neuen Termintyp."
 
 #. translators: %s: email address
-#: includes/class-ffb-shortcode.php:887
+#: includes/class-ffb-shortcode.php:888
 #, php-format
 msgid "This appointment cannot be moved online. Please get in touch directly: %s"
 msgstr "Dieser Termin lässt sich online nicht verschieben. Melde dich bitte direkt: %s"
 
 #. translators: %s: email address
-#: includes/class-ffb-shortcode.php:890
+#: includes/class-ffb-shortcode.php:891
 #, php-format
 msgid "It is too short notice to move the appointment. Please get in touch directly: %s"
 msgstr "Zum Verschieben ist es zu kurzfristig. Melde dich bitte direkt: %s"
 
 #. translators: %s: first name
-#: includes/class-ffb-shortcode.php:972
+#: includes/class-ffb-shortcode.php:974
 #, php-format
 msgid "Hello %s, your appointment:"
 msgstr "Hallo %s, dein Termin:"
 
 #. translators: %s: first name
-#: includes/class-ffb-shortcode.php:972
+#: includes/class-ffb-shortcode.php:974
 msgid "Your appointment:"
 msgstr "Dein Termin:"
 
-#: includes/class-ffb-shortcode.php:979
+#: includes/class-ffb-shortcode.php:981
 msgid "Pick a new time. Your old slot becomes free and you get an email with the new appointment."
 msgstr "Wähl eine neue Zeit. Dein alter Termin wird frei und du bekommst eine E-Mail mit dem neuen."
 
-#: includes/class-ffb-shortcode.php:986
+#: includes/class-ffb-shortcode.php:988
 msgid "Choose a different appointment type"
 msgstr "Anderen Termintyp wählen"
 
-#: includes/class-ffb-shortcode.php:1046
+#: includes/class-ffb-shortcode.php:1048
 msgid "The person gets an email with your message and a link to book a new appointment."
 msgstr "Die Person bekommt eine E-Mail mit deiner Nachricht und einem Link, um einen neuen Termin zu buchen."
 
 #. translators: %s: first name of the person who booked
-#: includes/class-ffb-shortcode.php:1051
+#: includes/class-ffb-shortcode.php:1053
 msgid "the person"
 msgstr "die Person"
 
@@ -4644,3 +4644,7 @@ msgstr "Lösch die eingeplante E-Mail bitte in Brevo unter Transaktional, Logs. 
 #: includes/class-ffb-privacy.php:218
 msgid "Your name, your email address, your phone number if given, the appointment type, the day of the appointment, its status and the page or ad you booked from are also stored as a contact with Brevo (Brevo SAS, Paris, France), the service I use for emails and contacts."
 msgstr "Dein Name, deine E-Mail-Adresse, deine Telefonnummer, falls angegeben, der Termintyp, der Tag des Termins, sein Status und die Seite oder Anzeige, über die du gebucht hast, werden außerdem als Kontakt bei Brevo gespeichert (Brevo SAS, Paris, Frankreich). Brevo nutze ich für E-Mails und Kontakte."
+
+#: includes/class-ffb-shortcode.php:532
+msgid "You will get an email with the new time shortly."
+msgstr "Du bekommst gleich eine E-Mail mit der neuen Zeit."
