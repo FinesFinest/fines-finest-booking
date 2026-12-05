@@ -241,7 +241,9 @@ class FFBooking_Placeholders {
 	/**
 	 * Werte fuer eine Brevo-Vorlage: params.VORNAME usw.
 	 *
-	 * Mit brevo_escape() sind Textwerte mit esc_html() und Links mit esc_url() maskiert, sonst roh.
+	 * Mit brevo_escape() sind Textwerte mit esc_html() maskiert. Links laufen ueber esc_url_raw(): Das
+	 * prueft das Protokoll, laesst aber "&" und kodierte Umbrueche stehen. esc_url() wuerde aus "&" ein
+	 * "&#038;" machen und den Outlook-Link veraendern. Ohne brevo_escape() geht alles roh raus.
 	 *
 	 * @param array $values Rohe Werte aus values().
 	 * @return array GROSSER_NAME => Wert.
@@ -254,7 +256,7 @@ class FFBooking_Placeholders {
 			$value = (string) $value;
 			if ( $escape ) {
 				$is_link = 'buchungsseite' === $key || '_link' === substr( $key, -5 );
-				$value   = $is_link ? esc_url( $value ) : esc_html( $value );
+				$value   = $is_link ? esc_url_raw( $value ) : esc_html( $value );
 			}
 			$params[ strtoupper( $key ) ] = $value;
 		}

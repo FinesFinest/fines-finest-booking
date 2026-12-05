@@ -189,7 +189,20 @@ function admin_url( $path = '' ) {
 	return 'https://example.com/wp-admin/' . ltrim( $path, '/' );
 }
 
+/**
+ * esc_url() reicht in den Tests durch. Mit $GLOBALS['ffbooking_test_real_esc_url'] verhaelt es sich an den
+ * zwei Stellen wie WordPress, die Links veraendern: "&" wird "&#038;", kodierte Umbrueche verschwinden.
+ */
 function esc_url( $url ) {
+	$url = (string) $url;
+	if ( ! empty( $GLOBALS['ffbooking_test_real_esc_url'] ) ) {
+		$url = str_ireplace( array( '%0d', '%0a' ), '', $url );
+		$url = str_replace( '&', '&#038;', $url );
+	}
+	return $url;
+}
+
+function esc_url_raw( $url ) {
 	return (string) $url;
 }
 

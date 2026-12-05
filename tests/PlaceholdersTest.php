@@ -191,8 +191,31 @@ class PlaceholdersTest extends TestCase {
 		$this->assertSame( '&lt;b&gt;x&lt;/b&gt; &lt;a href=&quot;https://evil.example&quot;&gt;Klick&lt;/a&gt;', $params['NAME'], 'Kein fremder Link in der Mail.' );
 		$this->assertStringNotContainsString( '<script', $params['NACHRICHT'] );
 		$this->assertStringContainsString( "Zeile 1\n", $params['NACHRICHT'], 'Umbrueche bleiben.' );
-		$this->assertSame( 'https://example.com/?a=1&b=2', $params['ABSAGE_LINK'], 'Links laufen ueber esc_url(), nicht ueber esc_html().' );
+		$this->assertSame( 'https://example.com/?a=1&b=2', $params['ABSAGE_LINK'], 'Links werden nicht fuer HTML maskiert.' );
 		$this->assertSame( array( 'VORNAME', 'NAME', 'NACHRICHT', 'ABSAGE_LINK', 'BUCHUNGSSEITE' ), array_keys( $params ) );
+	}
+
+	/**
+	 * Nachpruefung Nr. 9: Links gehen unveraendert an Brevo. Das echte esc_url() macht aus "&" ein "&#038;"
+	 * und entfernt kodierte Umbrueche, der Outlook-Link kaeme veraendert an.
+	 */
+	public function test_brevo_params_lassen_links_heil() {
+		$GLOBALS['ffbooking_test_real_esc_url'] = true;
+		try {
+			$params = FFBooking_Placeholders::brevo_params(
+				array(
+					'outlook_link' => 'https://outlook.office.com/calendar/0/deeplink/compose?subject=Termin&body=Zeile%201%0AZeile%202',
+					'absage_link'  => 'https://example.com/?ffbooking_cancel=abc&x=1',
+					'name'         => 'Anna & Ben',
+				)
+			);
+		} finally {
+			unset( $GLOBALS['ffbooking_test_real_esc_url'] );
+		}
+
+		$this->assertSame( 'https://outlook.office.com/calendar/0/deeplink/compose?subject=Termin&body=Zeile%201%0AZeile%202', $params['OUTLOOK_LINK'] );
+		$this->assertSame( 'https://example.com/?ffbooking_cancel=abc&x=1', $params['ABSAGE_LINK'] );
+		$this->assertSame( 'Anna &amp; Ben', $params['NAME'], 'Text bleibt maskiert.' );
 	}
 
 	/**
