@@ -346,7 +346,10 @@ class FFBooking_Placeholders {
 	 *
 	 * "Dr. Anna Schmidt" ergibt Anna, "Prof. Dr. med. Jo Weber" ergibt Jo. Bei "Schmidt, Anna" zaehlt der
 	 * Teil nach dem Komma. Satzzeichen am Ende fallen weg. Bleibt nichts uebrig (etwa "Dr."), kommt der
-	 * ganze Name zurueck, damit die Anrede nie leer ist.
+	 * ganze Name zurueck, damit die Anrede nie leer ist. Steht neben Anrede oder Titel nur ein einziges Wort
+	 * ("Herr Müller", "Frau Dr. Meier"), ist es meist der Nachname: Dann kommt ebenfalls der ganze Name
+	 * zurueck, die Anrede lautet "Hallo Herr Müller" statt "Hallo Müller". Woerter ohne Buchstaben (Emojis,
+	 * Zeichen) zaehlen nicht.
 	 *
 	 * @param string $name Name.
 	 * @return string
@@ -355,25 +358,34 @@ class FFBooking_Placeholders {
 		$full = trim( (string) $name );
 		$rest = $full;
 
-		// "Nachname, Vorname": der Teil nach dem ersten Komma, wenn dort etwas steht. Nur, wenn davor ein
-		// einzelnes Wort steht (Titel nicht mitgezaehlt). Bei "Anna Schmidt, M.A." folgt nach dem Komma kein Vorname.
+		if ( self::has_title( $full ) && 1 === count( self::name_words( $full ) ) ) {
+			return $full;
+		}
+
+		// "Nachname, Vorname": der Teil nach dem ersten Komma, wenn davor ein Nachname steht
+		// ("Mueller, Anna", "von Meier, Anna"). Titel und Kuerzel
+		// zaehlen nicht mit: Bei "Anna Schmidt, M.A." und "Schmidt, M.A." folgt nach dem Komma kein Vorname.
 		$comma = strpos( $rest, ',' );
-		if ( false !== $comma && '' !== trim( substr( $rest, $comma + 1 ), " \t,.;:" ) ) {
-			$before = array_filter(
-				(array) preg_split( '/\s+/u', trim( substr( $rest, 0, $comma ) ), -1, PREG_SPLIT_NO_EMPTY ),
-				static function ( $word ) {
-					return ! self::is_title( $word );
+		if ( false !== $comma ) {
+			$after  = count( self::name_words( substr( $rest, $comma + 1 ) ) );
+			$before = self::name_words( substr( $rest, 0, $comma ) );
+			// Vor dem Komma muss ein Nachname stehen: ein Wort, davor hoechstens Namenszusaetze wie "von".
+			// Sonst wuerde aus "Anna Schmidt, Berlin" die Anrede "Hallo Berlin".
+			$surname = count( $before ) >= 1;
+			foreach ( array_slice( $before, 0, -1 ) as $word ) {
+				if ( ! in_array( strtolower( $word ), array( 'von', 'van', 'de', 'der', 'den', 'zu', 'zur', 'vom', 'la', 'le', 'di', 'da', 'del', 'ten', 'ter' ), true ) ) {
+					$surname = false;
 				}
-			);
-			if ( 1 === count( $before ) ) {
+			}
+			if ( $after >= 1 && $surname ) {
 				$rest = substr( $rest, $comma + 1 );
 			}
 		}
 
 		$parts = preg_split( '/\s+/u', trim( $rest ), -1, PREG_SPLIT_NO_EMPTY );
 		foreach ( (array) $parts as $part ) {
-			// Titel und Zusaetze in Klammern wie "(FH)" ueberspringen.
-			if ( self::is_title( $part ) || '(' === $part[0] ) {
+			// Titel, Zusaetze in Klammern wie "(FH)" und Woerter ohne Buchstaben ueberspringen.
+			if ( self::is_title( $part ) || '(' === $part[0] || 1 !== preg_match( '/\p{L}/u', $part ) ) {
 				continue;
 			}
 			$part = rtrim( $part, ',;:.!?' );
@@ -383,6 +395,45 @@ class FFBooking_Placeholders {
 		}
 
 		return $full;
+	}
+
+	/**
+	 * Woerter eines Namens oder Namensteils, die Vor- oder Nachname sein koennen: mit Buchstaben, kein Titel,
+	 * kein Zusatz in Klammern und kein Kuerzel mit Punkten wie "M.A." oder "B.Sc.".
+	 *
+	 * @param string $text Name oder Teil davon.
+	 * @return string[]
+	 */
+	protected static function name_words( $text ) {
+		$words = array();
+		foreach ( (array) preg_split( '/[\s,]+/u', (string) $text, -1, PREG_SPLIT_NO_EMPTY ) as $word ) {
+			if ( self::is_title( $word ) || '(' === $word[0] || 1 !== preg_match( '/\p{L}/u', $word ) ) {
+				continue;
+			}
+			// Kuerzel: ein Punkt mitten im Wort ("M.A.", "M.Sc") oder ein einzelner Buchstabe mit Punkt ("A.").
+			if ( 1 === preg_match( '/^\p{L}\.$|\.\p{L}/u', $word ) ) {
+				continue;
+			}
+			$words[] = $word;
+		}
+
+		return $words;
+	}
+
+	/**
+	 * Enthaelt der Name eine Anrede oder einen Titel?
+	 *
+	 * @param string $text Name.
+	 * @return bool
+	 */
+	protected static function has_title( $text ) {
+		foreach ( (array) preg_split( '/[\s,]+/u', (string) $text, -1, PREG_SPLIT_NO_EMPTY ) as $word ) {
+			if ( self::is_title( $word ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -402,7 +453,7 @@ class FFBooking_Placeholders {
 		}
 
 		// Mit Punkt geschrieben ist auch die Kurzform eindeutig ein Titel: "Dr.", "Prof.", "Dipl.-Ing.", "med.".
-		$with_dot = array( 'dr', 'prof', 'dipl', 'mag', 'ing', 'med', 'dent', 'vet', 'rer', 'nat', 'phil', 'jur', 'iur', 'pol', 'oec', 'theol', 'habil', 'h.c', 'hc', 'e.h', 'univ', 'pd', 'priv', 'doz', 'lic', 'bakk', 'kfm', 'kffr', 'päd', 'paed', 'psych', 'inf', 'biol', 'chem', 'phys', 'math', 'wirt', 'wirtsch', 'soz', 'betriebsw', 'verw', 'fh', 'mr', 'mrs', 'ms', 'mx' );
+		$with_dot = array( 'dr', 'prof', 'dipl', 'mag', 'ing', 'med', 'dent', 'vet', 'rer', 'nat', 'phil', 'jur', 'iur', 'pol', 'oec', 'theol', 'habil', 'h.c', 'hc', 'e.h', 'univ', 'pd', 'priv', 'doz', 'lic', 'bakk', 'kfm', 'kffr', 'päd', 'paed', 'psych', 'inf', 'biol', 'chem', 'phys', 'math', 'wirt', 'wirtsch', 'soz', 'betriebsw', 'verw', 'fh', 'mr', 'mrs', 'ms', 'mx', 'herr', 'frau' );
 		// Ohne Punkt nur, was kein Vorname sein kann.
 		$without_dot = array( 'dr', 'prof', 'professor', 'professorin', 'doktor', 'herr', 'frau', 'mr', 'mrs', 'ms', 'mx', 'dipl', 'mag', 'pd' );
 

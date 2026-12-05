@@ -222,7 +222,7 @@ class ReminderStateTest extends TestCase {
 
 		FFBooking_Cron::send_reminders();
 
-		$query = $this->db->queries[1]; // Abfrage 0 zieht bei Brevo Eingeplantes auf verschickt.
+		$query = $this->db->queries[2]; // Abfragen 0 und 1 raeumen bei Brevo Eingeplantes auf (wieder offen, verschickt).
 		$this->assertStringContainsString( "reminder_state = 'open'", $query );
 		$this->assertStringContainsString( "reminder_at <= '2026-03-02 09:05:00'", $query );
 		$this->assertStringContainsString( "start_utc > '2026-03-02 09:05:00'", $query, 'Vergangene Termine bekommen keine Erinnerung.' );
@@ -350,11 +350,12 @@ class ReminderStateTest extends TestCase {
 		FFBooking_Cron::send_reminders();
 
 		$sweep = array_values( array_filter( $this->db->queries, function ( $q ) { return 0 === strpos( $q, 'UPDATE' ); } ) );
-		$this->assertCount( 1, $sweep );
-		$this->assertStringContainsString( "SET reminder_state = 'sent', reminder_sent = 1", $sweep[0] );
-		$this->assertStringContainsString( "WHERE reminder_state = 'scheduled'", $sweep[0] );
-		$this->assertStringContainsString( "reminder_at <= '2026-03-02 09:05:00'", $sweep[0] );
-		$this->assertStringContainsString( "brevo_reminder_id <> ''", $sweep[0], 'Ohne Kennung hat Brevo nichts angenommen.' );
+		// Seit der Nachpruefung (Punkt E) zwei: erst die ohne Kennung wieder oeffnen, dann die mit Kennung schliessen.
+		$this->assertCount( 2, $sweep );
+		$this->assertStringContainsString( "SET reminder_state = 'sent', reminder_sent = 1", $sweep[1] );
+		$this->assertStringContainsString( "WHERE reminder_state = 'scheduled'", $sweep[1] );
+		$this->assertStringContainsString( "reminder_at <= '2026-03-02 09:05:00'", $sweep[1] );
+		$this->assertStringContainsString( "brevo_reminder_id <> ''", $sweep[1], 'Ohne Kennung hat Brevo nichts angenommen.' );
 	}
 
 	/**

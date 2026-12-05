@@ -390,7 +390,8 @@ class FFBooking_Rest {
 	}
 
 	/**
-	 * Limit fuer die Abfrage der freien Zeiten je Adresse: 120 Abrufe in zehn Minuten.
+	 * Limit fuer die Abfrage der freien Zeiten je Adresse: 120 Abrufe in zehn Minuten. Gezaehlt werden nur
+	 * Abrufe, die eine Anfrage bei Google ausloesen, siehe do_slots().
 	 *
 	 * Die Adresse kommt aus client_ip(), hinter einem Proxy also ueber den Filter ffbooking_client_ip.
 	 *
@@ -476,6 +477,41 @@ class FFBooking_Rest {
 		$moves   = self::recent_moves( $booking_id );
 		$moves[] = ffbooking_now_utc()->getTimestamp();
 		set_transient( 'ffbooking_rl_move_' . (int) $booking_id, $moves, HOUR_IN_SECONDS );
+	}
+
+	/**
+	 * So viele Versuche je Buchung und Stunde, ob gelungen oder nicht. Jeder Versuch fragt Google frisch nach
+	 * den belegten Zeiten. Wer den Link hat, soll mit ungueltigen Zeiten nicht in einer Schleife Googles
+	 * Kontingent verbrauchen koennen.
+	 */
+	const MOVE_TRY_LIMIT = 20;
+
+	/**
+	 * Zaehlt einen Versuch, die Buchung zu verschieben, und meldet, ob das Limit schon erreicht war.
+	 *
+	 * @param int $booking_id Buchungs-ID.
+	 * @return bool True: Limit erreicht, dieser Versuch laeuft nicht mehr.
+	 */
+	protected static function move_tries_reached( $booking_id ) {
+		$key   = 'ffbooking_rl_movetry_' . (int) $booking_id;
+		$now   = ffbooking_now_utc()->getTimestamp();
+		$state = get_transient( $key );
+		// Beginn des Fensters und Zaehler, wie beim Limit der Terminabfrage.
+		if ( ! is_array( $state ) || ! isset( $state['start'], $state['count'] ) || $now - (int) $state['start'] >= HOUR_IN_SECONDS ) {
+			$state = array(
+				'start' => $now,
+				'count' => 0,
+			);
+		}
+
+		if ( (int) $state['count'] >= self::MOVE_TRY_LIMIT ) {
+			return true;
+		}
+
+		++$state['count'];
+		set_transient( $key, $state, max( 1, HOUR_IN_SECONDS - ( $now - (int) $state['start'] ) ) );
+
+		return false;
 	}
 
 	/**
@@ -587,8 +623,11 @@ class FFBooking_Rest {
 		}
 		$days = self::round_days( $wanted );
 
-		// Erst hier, nach den billigen Pruefungen: Ab jetzt kostet die Anfrage Datenbank und Google.
-		if ( ! $preview ) {
+		// Das Limit zaehlt nur Abrufe, die eine Anfrage bei Google ausloesen. Stehen die belegten Zeiten im
+		// Zwischenspeicher (oder ist Google nicht verbunden), kostet der Abruf nichts und schreibt keinen
+		// Zaehler. Hinter einem Proxy oder CDN teilen sich alle Besucher*innen eine Adresse: So bekommen sie
+		// auch bei erreichtem Limit weiter Antwort, solange der Zwischenspeicher sie hergibt.
+		if ( ! $preview && FFBooking_Availability::asks_google( $event, $from, $days ) ) {
 			$limit = self::check_slots_limit();
 			if ( is_wp_error( $limit ) ) {
 				return $limit;
@@ -1068,6 +1107,19 @@ class FFBooking_Rest {
 		$answers = FFBooking_Bookings::merge_answers( $booking, $event, (array) $request->get_param( 'answers' ) );
 		if ( is_wp_error( $answers ) ) {
 			return new WP_Error( $answers->get_error_code(), $answers->get_error_message(), array( 'status' => 400 ) );
+		}
+
+		// Jeder Versuch zaehlt, bevor Google gefragt wird, auch der mit einer Zeit, die es nicht gibt.
+		if ( self::move_tries_reached( (int) $booking['id'] ) ) {
+			return new WP_Error(
+				'ffbooking_rate',
+				sprintf(
+					/* translators: %s: email address */
+					__( 'Too many attempts to move this appointment. Please try again in an hour or get in touch directly: %s', 'fines-finest-booking' ),
+					FFBooking_Shortcode::contact_email()
+				),
+				array( 'status' => 429 )
+			);
 		}
 
 		// Wie beim Buchen mit frischer Abfrage bei Google.

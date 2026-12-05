@@ -258,6 +258,18 @@ class RestpunkteServerMiscTest extends FFBooking_Brevo_Test_Case {
 
 		$request = new WP_REST_Request( array( 'event' => 'erstgespraech', 'days' => 9 ) );
 
+		// Seit der Nachpruefung (Punkt B) zaehlt das Limit nur Abrufe, die Google fragen. Darum mit Verbindung.
+		$GLOBALS['ffbooking_test_settings']['google_calendar_id'] = 'primary';
+		update_option(
+			FFBooking_Google::OPTION,
+			array(
+				'refresh_token' => 'r',
+				'access_token'  => 'a',
+				'expires_at'    => time() + 3000,
+			)
+		);
+		$GLOBALS['ffbooking_test_http'] = array( array( 200, array( 'calendars' => array( 'primary' => array( 'busy' => array() ) ) ) ) );
+
 		$ok = FFBooking_Rest::slots( $request );
 		$this->assertSame( 200, $ok->get_status() );
 		$dates = array_column( $ok->get_data()['days'], 'date' );
@@ -265,6 +277,12 @@ class RestpunkteServerMiscTest extends FFBooking_Brevo_Test_Case {
 		$this->assertLessThan( ( new DateTimeImmutable( 'now', ffbooking_timezone() ) )->modify( '+9 days' )->format( 'Y-m-d' ), max( $dates ), 'Neun Tage gefragt, neun Tage geliefert, auch wenn mit 14 gerechnet wird.' );
 
 		$GLOBALS['ffbooking_test_filters']['ffbooking_slots_rate_limit'] = 1;
+		// Der Zwischenspeicher der belegten Zeiten ist abgelaufen, der naechste Abruf muesste Google fragen.
+		foreach ( array_keys( $GLOBALS['ffbooking_test_transients'] ) as $name ) {
+			if ( 0 === strpos( $name, 'ffbooking_busy_' ) ) {
+				delete_transient( $name );
+			}
+		}
 		$blocked = FFBooking_Rest::slots( $request );
 		$this->assertSame( 429, $blocked->get_status() );
 		$this->assertSame( 'ffbooking_rate', $blocked->get_data()['code'] );

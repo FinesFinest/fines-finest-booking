@@ -342,12 +342,25 @@ class FFBooking_Cron {
 	 *
 	 * Brevo meldet den Versand nicht zurueck. Ohne diesen Schritt bliebe die Buchung fuer immer
 	 * "eingeplant" und eine spaeter geaenderte Erinnerungszeit wuerde eine zweite Erinnerung ausloesen.
-	 * Ohne Kennung hat Brevo nichts angenommen, diese Zeilen bleiben stehen.
+	 *
+	 * Eine Zeile ohne Kennung hat Brevo nicht angenommen, oder das Plugin weiss es nicht. Ist ihr Zeitpunkt
+	 * erreicht und der Termin noch nicht vorbei, wird sie wieder offen, und dieser Lauf verschickt die
+	 * Erinnerung selbst. Eine Einplanung, die gerade laeuft, hat ihren Zeitpunkt in der Zukunft und bleibt unberuehrt.
 	 *
 	 * @param string $now Jetzt in UTC, Y-m-d H:i:s.
 	 */
 	protected static function close_scheduled( $now ) {
 		global $wpdb;
+
+		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}ffbooking_bookings SET reminder_state = %s, reminder_sent = 0 WHERE status = 'confirmed' AND reminder_state = %s AND reminder_at IS NOT NULL AND reminder_at <= %s AND start_utc > %s AND ( brevo_reminder_id IS NULL OR brevo_reminder_id = '' )",
+				self::STATE_OPEN,
+				self::STATE_SCHEDULED,
+				$now,
+				$now
+			)
+		);
 
 		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 			$wpdb->prepare(

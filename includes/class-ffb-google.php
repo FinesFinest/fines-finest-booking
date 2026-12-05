@@ -198,6 +198,9 @@ class FFBooking_Google {
 		}
 
 		delete_option( self::OPTION );
+		// Ohne Zugriff auf den Kalender gibt es nichts mehr zu loeschen oder zu uebernehmen.
+		delete_option( self::PENDING_OPTION );
+		delete_transient( self::RETRY_TRANSIENT );
 		FFBooking_Secrets::clear_problem( 'google_tokens' );
 		FFBooking_Google_Check::forget();
 		update_option( 'ffbooking_busy_cache_version', (int) get_option( 'ffbooking_busy_cache_version', 1 ) + 1, false );
@@ -321,13 +324,15 @@ class FFBooking_Google {
 		}
 
 		$message = isset( $data['error']['message'] ) ? $data['error']['message'] : ( isset( $data['error_description'] ) ? $data['error_description'] : $raw );
+		// Bei einem Serverfehler schickt Google mitunter eine ganze HTML-Seite. Die gehoert weder ins Log noch in eine Mail.
+		$message = self::short_error( $message );
 
 		// Die Angaben zum Fehler bleiben am WP_Error, damit die Einstellungsseite ihn in einfachen Worten erklaeren kann.
 		$info = array(
 			'status'  => $code,
 			'oauth'   => ( is_array( $data ) && isset( $data['error'] ) && is_string( $data['error'] ) ) ? $data['error'] : '',
 			'reason'  => '',
-			'message' => is_string( $message ) ? $message : '',
+			'message' => $message,
 		);
 		if ( isset( $data['error']['errors'][0]['reason'] ) ) {
 			$info['reason'] = (string) $data['error']['errors'][0]['reason'];
@@ -345,6 +350,18 @@ class FFBooking_Google {
 			),
 			$info
 		);
+	}
+
+	/**
+	 * Fehlertext fuer Log und Hinweis-Mail: ohne HTML, in einer Zeile, hoechstens 300 Zeichen.
+	 *
+	 * @param mixed $text Fehlertext, etwa der Inhalt einer Fehlerantwort.
+	 * @return string
+	 */
+	public static function short_error( $text ) {
+		$text = is_scalar( $text ) ? trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( (string) $text ) ) ) : '';
+
+		return mb_strlen( $text ) > 300 ? mb_substr( $text, 0, 300 ) . '...' : $text;
 	}
 
 	/**
@@ -520,6 +537,32 @@ class FFBooking_Google {
 	}
 
 	/**
+	 * Name des Zwischenspeichers fuer die belegten Zeiten eines Zeitraums.
+	 *
+	 * @param DateTimeInterface $from Start (UTC).
+	 * @param DateTimeInterface $to   Ende (UTC).
+	 * @return string
+	 */
+	protected static function busy_cache_key( $from, $to ) {
+		$version = (int) get_option( 'ffbooking_busy_cache_version', 1 );
+		$allday  = FFBooking_Allday::enabled();
+
+		return 'ffbooking_busy_' . md5( $version . $from->format( 'c' ) . $to->format( 'c' ) . implode( ',', self::busy_calendar_ids() ) . ( $allday ? '|allday|' . wp_json_encode( array( FFBooking_Allday::rules(), FFBooking_Allday::choices() ) ) : '' ) );
+	}
+
+	/**
+	 * Kommt get_busy() fuer diesen Zeitraum ohne Anfrage bei Google aus? Ja ohne Verbindung und solange die
+	 * belegten Zeiten im Zwischenspeicher stehen. Das Limit der Terminabfrage zaehlt nur die anderen Abrufe.
+	 *
+	 * @param DateTimeInterface $from Start (UTC).
+	 * @param DateTimeInterface $to   Ende (UTC).
+	 * @return bool
+	 */
+	public static function busy_cached( $from, $to ) {
+		return ! self::is_connected() || is_array( get_transient( self::busy_cache_key( $from, $to ) ) );
+	}
+
+	/**
 	 * Holt belegte Zeiten aus Google.
 	 *
 	 * @param DateTimeInterface $from  Start (UTC).
@@ -534,9 +577,8 @@ class FFBooking_Google {
 			return array();
 		}
 
-		$version   = (int) get_option( 'ffbooking_busy_cache_version', 1 );
 		$allday    = FFBooking_Allday::enabled();
-		$cache_key = 'ffbooking_busy_' . md5( $version . $from->format( 'c' ) . $to->format( 'c' ) . implode( ',', self::busy_calendar_ids() ) . ( $allday ? '|allday|' . wp_json_encode( array( FFBooking_Allday::rules(), FFBooking_Allday::choices() ) ) : '' ) );
+		$cache_key = self::busy_cache_key( $from, $to );
 		$cached    = $fresh ? false : get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
@@ -729,11 +771,12 @@ class FFBooking_Google {
 		if ( is_wp_error( $result ) ) {
 			self::log( 'events.insert: ' . $result->get_error_message() );
 
-			// Keine Antwort oder ein Serverfehler: unklar, ob der Eintrag entstanden ist. Die Buchung gilt als
-			// "ohne Kalendereintrag". Damit kein Eintrag ohne Buchung im Kalender bleibt, kommt die ID auf die
-			// Warteliste zum Loeschen. Gibt es den Eintrag nicht, antwortet Google mit 404 und sie ist erledigt.
+			// Keine Antwort oder ein Serverfehler: unklar, ob der Eintrag entstanden ist. Die Buchung gilt vorerst
+			// als "ohne Kalendereintrag", die ID kommt auf die Warteliste. Der Cron sieht bei Google nach: Gibt es
+			// den Eintrag und passt die Buchung noch dazu, bekommt sie ihn samt Meet-Link zurueck. Gibt es ihn
+			// nicht, ist die Sache erledigt. Passt die Buchung nicht mehr, wird er geloescht (retry_deletes()).
 			if ( self::outcome_unclear( $result ) ) {
-				self::queue_delete( $event_id, $calendar_id, $booking );
+				self::queue_delete( $event_id, $calendar_id, $booking, true );
 			}
 
 			return $result;
@@ -1231,21 +1274,18 @@ class FFBooking_Google {
 	 * @param string     $event_id    Google-Event-ID.
 	 * @param string     $calendar_id Kalender des Eintrags.
 	 * @param array|null $booking     Buchung, fuer Nummer und Zeit im Hinweis.
+	 * @param bool       $adopt       Unklar, ob der Eintrag beim Anlegen entstanden ist: vor dem Loeschen nachsehen
+	 *                                und ihn der Buchung zurueckgeben, wenn sie noch dazu passt.
 	 */
-	public static function queue_delete( $event_id, $calendar_id, $booking = null ) {
+	public static function queue_delete( $event_id, $calendar_id, $booking = null, $adopt = false ) {
 		$event_id = (string) $event_id;
 		if ( '' === $event_id ) {
 			return;
 		}
 		$calendar_id = '' !== (string) $calendar_id ? (string) $calendar_id : self::target_calendar_id();
 
-		$pending = self::pending_deletes();
-		$key     = md5( $calendar_id . '|' . $event_id );
-		if ( isset( $pending[ $key ] ) ) {
-			return;
-		}
-
-		$pending[ $key ] = array(
+		$key  = md5( $calendar_id . '|' . $event_id );
+		$item = array(
 			'event'    => $event_id,
 			'calendar' => $calendar_id,
 			'time'     => ffbooking_now_utc()->getTimestamp(),
@@ -1253,13 +1293,75 @@ class FFBooking_Google {
 			'booking'  => is_array( $booking ) && isset( $booking['id'] ) ? (int) $booking['id'] : 0,
 			'start'    => is_array( $booking ) && isset( $booking['start_utc'] ) ? (string) $booking['start_utc'] : '',
 		);
-		update_option( self::PENDING_OPTION, $pending, false );
+		if ( $adopt ) {
+			$item['adopt'] = true;
+		}
+
+		self::with_list_lock(
+			static function () use ( $key, $item ) {
+				$pending = self::fresh_list( self::PENDING_OPTION );
+				if ( ! isset( $pending[ $key ] ) ) {
+					$pending[ $key ] = $item;
+					update_option( self::PENDING_OPTION, $pending, false );
+				}
+			}
+		);
+	}
+
+	/**
+	 * Fuehrt das Lesen, Aendern und Schreiben einer Warteliste unter einer kurzen Datenbanksperre aus.
+	 *
+	 * Der Cron und eine Absage schreiben sonst gleichzeitig, und wer zuletzt speichert, verwirft den Eintrag
+	 * des anderen. Die Sperre gilt fuer die Wartelisten von Google und Brevo. Kommt sie nach drei Sekunden
+	 * nicht oder kennt die Datenbank keine Sperren, laeuft der Aufruf trotzdem. Netzanfragen gehoeren nicht
+	 * hinein, und der Aufruf darf nicht unter der Buchungssperre stehen: Aeltere MySQL-Fassungen halten je
+	 * Verbindung nur eine benannte Sperre.
+	 *
+	 * @param callable $callback Liest die Liste frisch (fresh_list()), aendert und speichert sie.
+	 * @return mixed Rueckgabe von $callback.
+	 */
+	public static function with_list_lock( $callback ) {
+		global $wpdb;
+
+		$name = '';
+		if ( is_object( $wpdb ) ) {
+			$name     = 'ffbooking_lists_' . md5( $wpdb->dbname . '|' . $wpdb->prefix );
+			$suppress = method_exists( $wpdb, 'suppress_errors' ) ? $wpdb->suppress_errors() : null;
+			$got      = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $name, 3 ) ); // phpcs:ignore WordPress.DB
+			if ( null !== $suppress ) {
+				$wpdb->suppress_errors( $suppress );
+			}
+			if ( 1 !== (int) $got ) {
+				$name = '';
+			}
+		}
+
+		try {
+			return call_user_func( $callback );
+		} finally {
+			if ( '' !== $name ) {
+				$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) ); // phpcs:ignore WordPress.DB
+			}
+		}
+	}
+
+	/**
+	 * Liest eine Warteliste aus der Datenbank, nicht aus dem Zwischenspeicher dieses Aufrufs.
+	 *
+	 * @param string $option Optionsname.
+	 * @return array
+	 */
+	public static function fresh_list( $option ) {
+		FFBooking_Install::forget_option_cache( array( $option ) );
+		$list = get_option( $option, array() );
+
+		return is_array( $list ) ? $list : array();
 	}
 
 	/**
 	 * Warteliste der Eintraege, die Google noch loeschen muss.
 	 *
-	 * @return array Schluessel => [ event, calendar, time, tries, booking, start ].
+	 * @return array Schluessel => [ event, calendar, time, tries, booking, start, adopt ].
 	 */
 	public static function pending_deletes() {
 		$pending = get_option( self::PENDING_OPTION, array() );
@@ -1271,7 +1373,8 @@ class FFBooking_Google {
 	 * Arbeitet die Warteliste ab: hoechstens einmal je Stunde, hoechstens zehn Eintraege je Lauf.
 	 *
 	 * Nach zehn Versuchen oder sieben Tagen gibt das Plugin einen Eintrag auf, schreibt das ins Log
-	 * und meldet es der technischen Adresse. Laeuft im Erinnerungs-Cron.
+	 * und meldet es der technischen Adresse. Laeuft im Erinnerungs-Cron. Die Anfragen an Google laufen
+	 * ohne Sperre, erst das Zurueckschreiben liest die Liste frisch und steht unter der Sperre.
 	 *
 	 * @param bool $force Stundensperre uebergehen (Tests).
 	 */
@@ -1287,26 +1390,25 @@ class FFBooking_Google {
 
 		$now       = ffbooking_now_utc()->getTimestamp();
 		$connected = self::is_connected();
-		$done      = 0;
 		$started   = time();
+		$done      = array(); // Schluessel der erledigten oder aufgegebenen Eintraege.
+		$kept      = array(); // Schluessel => Eintrag mit neuem Zaehler.
+		$given_up  = array();
 
 		foreach ( $pending as $key => $item ) {
 			// Antwortet Google langsam, wartet jede Anfrage bis zu 20 Sekunden. Nach 15 Sekunden ist fuer
 			// diesen Lauf Schluss, der Rest kommt beim naechsten dran.
-			if ( $done >= self::DELETE_BATCH || time() - $started >= 15 ) {
+			if ( count( $done ) + count( $kept ) >= self::DELETE_BATCH || time() - $started >= 15 ) {
 				break;
 			}
-			++$done;
 
-			$event_id = isset( $item['event'] ) ? (string) $item['event'] : '';
-			$calendar = isset( $item['calendar'] ) ? (string) $item['calendar'] : '';
-			if ( '' === $event_id ) {
-				unset( $pending[ $key ] );
+			if ( ! is_array( $item ) || ! isset( $item['event'] ) || '' === (string) $item['event'] ) {
+				$done[] = $key;
 				continue;
 			}
 
-			if ( $connected && self::delete_event( $event_id, $calendar ) ) {
-				unset( $pending[ $key ] );
+			if ( $connected && self::settle_pending( $item ) ) {
+				$done[] = $key;
 				continue;
 			}
 
@@ -1314,40 +1416,147 @@ class FFBooking_Google {
 			$age           = $now - ( isset( $item['time'] ) ? (int) $item['time'] : $now );
 
 			if ( $item['tries'] >= self::DELETE_MAX_TRIES || $age >= self::DELETE_MAX_AGE ) {
-				self::give_up_delete( $item );
-				unset( $pending[ $key ] );
+				$given_up[] = $item;
+				$done[]     = $key;
 				continue;
 			}
 
-			// Ans Ende der Liste: Beim naechsten Lauf kommen zuerst die, die noch nicht dran waren.
-			unset( $pending[ $key ] );
-			$pending[ $key ] = $item;
+			$kept[ $key ] = $item;
 		}
 
-		if ( $pending ) {
-			update_option( self::PENDING_OPTION, $pending, false );
-		} else {
-			delete_option( self::PENDING_OPTION );
+		// Die Anfragen an Google haben gedauert. Was in der Zeit auf die Liste kam (eine Absage, ein Verschieben),
+		// steht nur in der Datenbank. Darum die Liste frisch lesen und nur die bearbeiteten Eintraege aendern.
+		self::with_list_lock(
+			static function () use ( $done, $kept ) {
+				$fresh = self::fresh_list( self::PENDING_OPTION );
+				foreach ( $done as $key ) {
+					unset( $fresh[ $key ] );
+				}
+				foreach ( $kept as $key => $item ) {
+					// Ans Ende der Liste: Beim naechsten Lauf kommen zuerst die, die noch nicht dran waren.
+					// Steht der Eintrag nicht mehr auf der Liste (Verbindung getrennt), bleibt er weg.
+					if ( isset( $fresh[ $key ] ) ) {
+						unset( $fresh[ $key ] );
+						$fresh[ $key ] = $item;
+					}
+				}
+
+				if ( $fresh ) {
+					update_option( self::PENDING_OPTION, $fresh, false );
+				} else {
+					delete_option( self::PENDING_OPTION );
+				}
+			}
+		);
+
+		if ( $given_up ) {
+			self::give_up_deletes( $given_up );
 		}
 	}
 
 	/**
-	 * Ein Eintrag liess sich nach allen Versuchen nicht loeschen: Logeintrag und Hinweis an die technische Adresse.
+	 * Erledigt einen Eintrag der Warteliste bei Google.
+	 *
+	 * Normalfall: loeschen. Bei einem Eintrag, dessen Anlegen unklar ausging (adopt), erst nachsehen. Gibt es
+	 * ihn nicht, ist nichts zu tun. Gibt es ihn und ist die Buchung noch bestaetigt, zur selben Zeit und ohne
+	 * Kalendereintrag, bekommt sie ihn samt Meet-Link. In jedem anderen Fall (abgesagt, verschoben, anderer
+	 * Eintrag) wird er geloescht.
 	 *
 	 * @param array $item Eintrag der Warteliste.
+	 * @return bool Ob der Eintrag erledigt ist.
 	 */
-	protected static function give_up_delete( $item ) {
-		$nr   = isset( $item['booking'] ) ? (int) $item['booking'] : 0;
-		$when = ! empty( $item['start'] ) ? FFBooking_Mailer::format_datetime( (string) $item['start'] ) : '';
+	protected static function settle_pending( $item ) {
+		$event_id = (string) $item['event'];
+		$calendar = isset( $item['calendar'] ) && '' !== (string) $item['calendar'] ? (string) $item['calendar'] : self::target_calendar_id();
 
-		self::log(
-			sprintf(
-				/* translators: 1: booking ID, 2: calendar ID */
-				__( 'Booking #%1$d: the calendar entry in "%2$s" could not be deleted at Google. The plugin has stopped trying. Please check Google Calendar and delete the entry by hand.', 'fines-finest-booking' ),
-				$nr,
-				isset( $item['calendar'] ) ? (string) $item['calendar'] : ''
-			)
-		);
+		if ( empty( $item['adopt'] ) ) {
+			return self::delete_event( $event_id, $calendar );
+		}
+
+		$found = self::request( 'GET', '/calendars/' . rawurlencode( $calendar ) . '/events/' . rawurlencode( $event_id ) );
+		if ( is_wp_error( $found ) ) {
+			// 404: Google hat den Eintrag nie angelegt. Alles andere: beim naechsten Lauf noch einmal nachsehen.
+			return in_array( self::error_status( $found ), array( 404, 410 ), true );
+		}
+		if ( isset( $found['status'] ) && 'cancelled' === $found['status'] ) {
+			return true;
+		}
+
+		$booking = ! empty( $item['booking'] ) ? FFBooking_Bookings::get( (int) $item['booking'] ) : null;
+		if (
+			is_array( $booking )
+			&& 'confirmed' === $booking['status']
+			&& empty( $booking['google_event_id'] )
+			&& isset( $item['start'] ) && (string) $booking['start_utc'] === (string) $item['start']
+		) {
+			FFBooking_Bookings::set_google(
+				(int) $booking['id'],
+				$event_id,
+				self::meet_from_result( $found ),
+				isset( $booking['google_before_id'] ) ? (string) $booking['google_before_id'] : '',
+				isset( $booking['google_after_id'] ) ? (string) $booking['google_after_id'] : '',
+				$calendar
+			);
+			self::log(
+				sprintf(
+					/* translators: %d: booking ID */
+					__( 'Booking #%d: Google created the calendar entry after all. It is linked to the booking again.', 'fines-finest-booking' ),
+					(int) $booking['id']
+				)
+			);
+
+			return true;
+		}
+
+		return self::delete_event( $event_id, $calendar );
+	}
+
+	/**
+	 * Eintraege liessen sich nach allen Versuchen nicht loeschen: je Eintrag eine Zeile im Log, je Lauf ein
+	 * Hinweis an die technische Adresse mit allen Buchungsnummern.
+	 *
+	 * @param array $items Eintraege der Warteliste.
+	 */
+	protected static function give_up_deletes( $items ) {
+		$numbers = array();
+		foreach ( $items as $item ) {
+			$nr        = isset( $item['booking'] ) ? (int) $item['booking'] : 0;
+			$numbers[] = $nr;
+
+			self::log(
+				sprintf(
+					/* translators: 1: booking ID, 2: calendar ID */
+					__( 'Booking #%1$d: the calendar entry in "%2$s" could not be deleted at Google. The plugin has stopped trying. Please check Google Calendar and delete the entry by hand.', 'fines-finest-booking' ),
+					$nr,
+					isset( $item['calendar'] ) ? (string) $item['calendar'] : ''
+				)
+			);
+		}
+
+		$numbers = array_values( array_unique( $numbers ) );
+
+		if ( count( $numbers ) > 1 ) {
+			// Die Buchungsnummern stehen im Betreff: notify_tech() drosselt je Betreff auf eine Mail am Tag.
+			$list = '#' . implode( ', #', $numbers );
+			FFBooking_Mailer::notify_tech(
+				sprintf(
+					/* translators: %s: booking numbers, e.g. "#12, #15" */
+					__( 'Calendar entries could not be deleted (bookings %s)', 'fines-finest-booking' ),
+					$list
+				),
+				sprintf(
+					/* translators: %s: booking numbers, e.g. "#12, #15" */
+					__( 'The booking plugin tried several times to delete Google Calendar entries for these bookings and has stopped trying: %s.', 'fines-finest-booking' ),
+					$list
+				) . "\n\n" . __( 'The entries may still be in your calendar and block those times for new bookings. Please check Google Calendar and delete the entries by hand.', 'fines-finest-booking' )
+			);
+
+			return;
+		}
+
+		$item = $items[0];
+		$nr   = $numbers[0];
+		$when = ! empty( $item['start'] ) ? FFBooking_Mailer::format_datetime( (string) $item['start'] ) : '';
 
 		// Die Buchungsnummer steht im Betreff: notify_tech() drosselt je Betreff auf eine Mail am Tag.
 		FFBooking_Mailer::notify_tech(

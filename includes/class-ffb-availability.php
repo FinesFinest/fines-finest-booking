@@ -45,10 +45,7 @@ class FFBooking_Availability {
 			$range_from = $range['start']->setTimezone( $utc );
 			$range_to   = $range['end']->setTimezone( $utc );
 
-			// Die Puffer eines Slots am Tagesrand reichen ueber den Zeitraum hinaus,
-			// darum werden belegte Zeiten um sie erweitert abgefragt.
-			$busy_from = new DateTimeImmutable( '@' . ( $range_from->getTimestamp() - max( 0, (int) $event['buffer_before'] ) * 60 ) );
-			$busy_to   = new DateTimeImmutable( '@' . ( $range_to->getTimestamp() + max( 0, (int) $event['buffer_after'] ) * 60 ) );
+			list( $busy_from, $busy_to ) = self::busy_window( $event, $range );
 
 			$busy = self::collect_busy( $busy_from, $busy_to, $ignore, $fresh );
 			if ( is_wp_error( $busy ) ) {
@@ -60,6 +57,43 @@ class FFBooking_Availability {
 		}
 
 		return self::compute( $event, $now, $range, $busy, $daily_count, self::global_limits() );
+	}
+
+	/**
+	 * Zeitraum, fuer den get_slots() die belegten Zeiten abfragt.
+	 *
+	 * Die Puffer eines Slots am Tagesrand reichen ueber den Zeitraum hinaus, darum werden belegte Zeiten
+	 * um sie erweitert abgefragt.
+	 *
+	 * @param array $event Termintyp mit buffer_before und buffer_after.
+	 * @param array $range Ergebnis von range().
+	 * @return DateTimeImmutable[] Start und Ende in UTC.
+	 */
+	protected static function busy_window( $event, $range ) {
+		return array(
+			new DateTimeImmutable( '@' . ( $range['start']->getTimestamp() - max( 0, (int) $event['buffer_before'] ) * 60 ) ),
+			new DateTimeImmutable( '@' . ( $range['end']->getTimestamp() + max( 0, (int) $event['buffer_after'] ) * 60 ) ),
+		);
+	}
+
+	/**
+	 * Muesste get_slots() fuer diese Abfrage bei Google nachfragen? Nein ohne Google-Verbindung, bei leerem
+	 * Zeitraum und solange die belegten Zeiten im Zwischenspeicher stehen.
+	 *
+	 * @param array  $event Termintyp.
+	 * @param string $from  Startdatum Y-m-d in Website-Zeitzone, leer fuer heute.
+	 * @param int    $days  Anzahl Tage.
+	 * @return bool
+	 */
+	public static function asks_google( $event, $from = '', $days = 14 ) {
+		$range = self::range( $event, new DateTimeImmutable( 'now', ffbooking_timezone() ), $from, $days );
+		if ( $range['end'] <= $range['start'] ) {
+			return false;
+		}
+
+		list( $busy_from, $busy_to ) = self::busy_window( $event, $range );
+
+		return ! FFBooking_Google::busy_cached( $busy_from, $busy_to );
 	}
 
 	/**

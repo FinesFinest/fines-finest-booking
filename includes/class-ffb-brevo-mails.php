@@ -47,6 +47,11 @@ class FFBooking_Brevo_Mails {
 	const RETRY_TRANSIENT = 'ffbooking_brevo_retry_deletes';
 
 	/**
+	 * Hoechstens so viele Eintraege der Loeschliste je Lauf.
+	 */
+	const DELETE_BATCH = 10;
+
+	/**
 	 * Erinnerungen plant das Plugin bei Brevo ein, sobald der Versand hoechstens so weit entfernt ist.
 	 */
 	const SCHEDULE_WINDOW = 72 * HOUR_IN_SECONDS;
@@ -960,6 +965,11 @@ class FFBooking_Brevo_Mails {
 			} elseif ( ! empty( $result['body']['messageIds'][0] ) ) {
 				$ref = (string) $result['body']['messageIds'][0];
 			}
+			// Angenommen, aber ohne Kennung in der Antwort: Dann gilt die eigene. Ohne Kennung bliebe die Buchung
+			// auf "eingeplant" stehen, und eine Absage koennte die Erinnerung bei Brevo nicht mehr loeschen.
+			if ( '' === $ref ) {
+				$ref = $batch;
+			}
 			self::mark_ok();
 
 			// Die Kennung nur speichern, wenn die Buchung noch so dasteht wie beim Beanspruchen. Kam waehrend der
@@ -1003,6 +1013,9 @@ class FFBooking_Brevo_Mails {
 				// Buchung wieder offen ist und spaeter noch einmal eingeplant oder vom Plugin verschickt wird,
 				// kommt die eigene Kennung auf die Liste zum Loeschen. Der naechste Cron-Lauf loescht sie bei
 				// Brevo. Hat Brevo nichts angenommen, antwortet es mit 404 und der Eintrag ist erledigt.
+				// Die Stundensperre faellt dafuer weg: Liegt der Versand weniger als eine Stunde entfernt, kaeme
+				// das Loeschen sonst zu spaet. Haelt der Ausfall an, kostet das je Lauf hoechstens eine
+				// Zeitueberschreitung, siehe retry_deletes().
 				self::queue_delete(
 					$batch,
 					array(
@@ -1044,6 +1057,17 @@ class FFBooking_Brevo_Mails {
 	 * @return bool True auch, wenn Brevo die Mail nicht mehr kennt (schon verschickt oder geloescht).
 	 */
 	public static function delete_scheduled( $ref ) {
+		return true === self::delete_outcome( $ref );
+	}
+
+	/**
+	 * Loescht eine eingeplante Mail bei Brevo und sagt, ob Brevo ueberhaupt geantwortet hat.
+	 *
+	 * @param string $ref messageId oder batchId.
+	 * @return bool|null True: geloescht oder Brevo kennt die Mail nicht mehr. False: Brevo hat abgelehnt.
+	 *                   Null: keine Antwort (Zeitueberschreitung, nicht erreichbar).
+	 */
+	protected static function delete_outcome( $ref ) {
 		$ref = (string) $ref;
 		if ( '' === $ref || self::REJECTED === $ref ) {
 			return true;
@@ -1051,7 +1075,7 @@ class FFBooking_Brevo_Mails {
 
 		$result = self::request( 'DELETE', '/smtp/email/' . rawurlencode( $ref ), null, self::TIMEOUT );
 		if ( is_wp_error( $result ) ) {
-			return false;
+			return 'ffbooking_brevo_unreachable' === $result->get_error_code() ? null : false;
 		}
 
 		return in_array( $result['status'], array( 200, 204, 404 ), true );
@@ -1098,12 +1122,19 @@ class FFBooking_Brevo_Mails {
 			return;
 		}
 
-		$pending         = self::pending();
-		$pending[ $ref ] = array(
+		$item = array(
 			'booking' => isset( $booking['id'] ) ? (int) $booking['id'] : 0,
 			'at'      => ! empty( $booking['reminder_at'] ) ? (int) strtotime( $booking['reminder_at'] . ' UTC' ) : 0,
 		);
-		update_option( self::PENDING_OPTION, $pending, false );
+
+		// Unter der Sperre und frisch gelesen: Arbeitet der Cron die Liste gerade ab, geht der Eintrag nicht verloren.
+		FFBooking_Google::with_list_lock(
+			static function () use ( $ref, $item ) {
+				$pending         = FFBooking_Google::fresh_list( self::PENDING_OPTION );
+				$pending[ $ref ] = $item;
+				update_option( self::PENDING_OPTION, $pending, false );
+			}
+		);
 	}
 
 	/**
@@ -1175,7 +1206,7 @@ class FFBooking_Brevo_Mails {
 		}
 		// Die Warteliste gehoert zum alten Schluessel: ein letzter Loeschversuch, solange er noch gilt.
 		// Was dann noch wartet, laesst sich nicht mehr loeschen und wird mit gemeldet.
-		self::retry_deletes( true );
+		self::retry_deletes( true, 200 );
 		foreach ( self::pending() as $item ) {
 			if ( ! empty( $item['booking'] ) ) {
 				$failed[] = (int) $item['booking'];
@@ -1213,9 +1244,15 @@ class FFBooking_Brevo_Mails {
 	 * Wiederholt das Loeschen, hoechstens einmal je Stunde. Ist der Versandzeitpunkt vorbei, geht ein
 	 * Hinweis an die technische Adresse, dass eine Erinnerung zu einem abgesagten Termin rausgegangen sein kann.
 	 *
+	 * Je Lauf hoechstens DELETE_BATCH Eintraege und 15 Sekunden. Antwortet Brevo auf eine Anfrage gar nicht,
+	 * ist fuer diesen Lauf Schluss: Bei einem laengeren Ausfall wartet der Cron so hoechstens eine
+	 * Zeitueberschreitung lang, auch wenn maybe_schedule() die Stundensperre aufhebt. Die Anfragen laufen ohne
+	 * Sperre, erst das Zurueckschreiben liest die Liste frisch und steht unter der Sperre.
+	 *
 	 * @param bool $force Stundensperre uebergehen (Tests).
+	 * @param int  $max   Hoechstens so viele Eintraege in diesem Lauf.
 	 */
-	public static function retry_deletes( $force = false ) {
+	public static function retry_deletes( $force = false, $max = self::DELETE_BATCH ) {
 		$pending = self::pending();
 		if ( ! $pending ) {
 			return;
@@ -1225,20 +1262,32 @@ class FFBooking_Brevo_Mails {
 		}
 		set_transient( self::RETRY_TRANSIENT, time(), HOUR_IN_SECONDS - MINUTE_IN_SECONDS );
 
-		$now  = ffbooking_now_utc()->getTimestamp();
-		$late = array();
-		$held = array();
+		$now     = ffbooking_now_utc()->getTimestamp();
+		$started = time();
+		$late    = array();
+		$held    = array(); // Zu spaet: Kennung => Eintrag mit Vermerk.
+		$done    = array(); // Bei Brevo geloescht.
+		$tried   = array(); // Nicht geloescht und noch nicht zu spaet: rueckt ans Ende.
 		foreach ( $pending as $ref => $item ) {
+			if ( count( $done ) + count( $held ) + count( $tried ) >= $max || time() - $started >= 15 ) {
+				break;
+			}
+
 			// Schon als "zu spaet" gemerkt, der Hinweis ging aber noch nicht raus: nicht noch einmal loeschen
 			// (Brevo antwortet dann mit 404 und der Eintrag verschwaende ohne Hinweis), nur melden.
-			if ( empty( $item['late'] ) && self::delete_scheduled( $ref ) ) {
-				unset( $pending[ $ref ] );
+			$outcome = empty( $item['late'] ) ? self::delete_outcome( $ref ) : false;
+			if ( true === $outcome ) {
+				$done[] = $ref;
 				continue;
 			}
 			if ( ! empty( $item['late'] ) || ( ! empty( $item['at'] ) && (int) $item['at'] <= $now ) ) {
 				$late[]       = '#' . (int) $item['booking'];
 				$held[ $ref ] = array_merge( $item, array( 'late' => 1 ) );
-				unset( $pending[ $ref ] );
+			} else {
+				$tried[] = $ref;
+			}
+			if ( null === $outcome ) {
+				break;
 			}
 		}
 
@@ -1256,19 +1305,42 @@ class FFBooking_Brevo_Mails {
 
 		// Ging der Hinweis nicht raus (heute gab es schon einen), bleiben die Eintraege bis zum naechsten Lauf
 		// stehen. Nach einer Woche ohne Hinweis faellt ein Eintrag weg, sonst bliebe er fuer immer.
+		$keep = array();
 		if ( ! $sent ) {
 			foreach ( $held as $ref => $item ) {
 				if ( empty( $item['at'] ) || (int) $item['at'] > $now - 7 * DAY_IN_SECONDS ) {
-					$pending[ $ref ] = $item;
+					$keep[ $ref ] = $item;
 				}
 			}
 		}
 
-		if ( $pending ) {
-			update_option( self::PENDING_OPTION, $pending, false );
-		} else {
-			delete_option( self::PENDING_OPTION );
-		}
+		// Die Anfragen an Brevo haben gedauert. Was in der Zeit auf die Liste kam, steht nur in der Datenbank.
+		// Darum die Liste frisch lesen und nur die bearbeiteten Eintraege aendern.
+		FFBooking_Google::with_list_lock(
+			static function () use ( $done, $held, $keep, $tried ) {
+				$fresh = FFBooking_Google::fresh_list( self::PENDING_OPTION );
+				foreach ( array_merge( $done, array_keys( $held ) ) as $ref ) {
+					unset( $fresh[ $ref ] );
+				}
+				foreach ( $keep as $ref => $item ) {
+					$fresh[ $ref ] = $item;
+				}
+				// Ans Ende der Liste: Beim naechsten Lauf kommen zuerst die, die noch nicht dran waren.
+				foreach ( $tried as $ref ) {
+					if ( isset( $fresh[ $ref ] ) ) {
+						$item = $fresh[ $ref ];
+						unset( $fresh[ $ref ] );
+						$fresh[ $ref ] = $item;
+					}
+				}
+
+				if ( $fresh ) {
+					update_option( self::PENDING_OPTION, $fresh, false );
+				} else {
+					delete_option( self::PENDING_OPTION );
+				}
+			}
+		);
 	}
 
 	/**

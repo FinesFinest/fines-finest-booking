@@ -213,11 +213,47 @@ class FFBooking_Install {
 	}
 
 	/**
+	 * Verwirft, was WordPress in diesem Aufruf zu den genannten Optionen zwischengespeichert hat. Das naechste
+	 * get_option() liest sie dann aus der Datenbank, mit dem Stand, den ein anderer Aufruf inzwischen gespeichert hat.
+	 *
+	 * @param string[] $names Optionsnamen.
+	 */
+	public static function forget_option_cache( $names ) {
+		if ( ! function_exists( 'wp_cache_delete' ) || ! function_exists( 'wp_cache_get' ) || ! function_exists( 'wp_cache_set' ) ) {
+			return;
+		}
+
+		// Automatisch geladene Optionen stehen gesammelt unter alloptions, die anderen einzeln. Optionen, die es
+		// beim letzten Lesen nicht gab, merkt sich WordPress unter notoptions.
+		wp_cache_delete( 'alloptions', 'options' );
+		$missing = wp_cache_get( 'notoptions', 'options' );
+		$changed = false;
+		foreach ( (array) $names as $name ) {
+			wp_cache_delete( $name, 'options' );
+			if ( is_array( $missing ) && isset( $missing[ $name ] ) ) {
+				unset( $missing[ $name ] );
+				$changed = true;
+			}
+		}
+		if ( $changed ) {
+			wp_cache_set( 'notoptions', $missing, 'options' );
+		}
+	}
+
+	/**
 	 * Umstellung und Schema-Upgrade, unter der Sperre aus upgrade().
 	 *
 	 * @return bool Ob Tabellen und Schema stehen.
 	 */
 	protected static function run_upgrade() {
+		// Die Pruefung vor der Sperre hat den Stand aus dem Zwischenspeicher dieses Aufrufs gelesen. Hat ein
+		// anderer Aufruf das Upgrade inzwischen beendet, steht dort noch die alte Version und alles liefe ein
+		// zweites Mal. Darum unter der Sperre frisch aus der Datenbank lesen.
+		self::forget_option_cache( array( 'ffbooking_db_version', self::REVISION_OPTION, self::LEGACY_DB_VERSION_OPTION ) );
+		if ( self::is_current( (int) get_option( 'ffbooking_db_version', 0 ) ) ) {
+			return true;
+		}
+
 		$installed = (int) get_option( 'ffbooking_db_version', 0 );
 
 		if ( 0 === $installed && (int) get_option( self::LEGACY_DB_VERSION_OPTION, 0 ) > 0 ) {

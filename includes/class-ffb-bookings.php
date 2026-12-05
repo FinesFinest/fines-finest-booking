@@ -786,7 +786,7 @@ class FFBooking_Bookings {
 						/* translators: 1: booking ID, 2: error message from Google */
 						__( 'Booking #%1$d was moved, but the calendar entry could not be moved: %2$s. The entry still shows the old time. Please correct it in Google Calendar by hand.', 'fines-finest-booking' ),
 						(int) $old['id'],
-						$google->get_error_message()
+						FFBooking_Google::short_error( $google->get_error_message() )
 					)
 				);
 				// Nicht nur im Log: Die Betreiber*in sieht im Kalender sonst die alte Zeit. Die Buchungsnummer
@@ -802,7 +802,7 @@ class FFBooking_Bookings {
 						__( 'Booking #%1$d was moved to %2$s, but the entry in Google Calendar could not be moved. Google reports: %3$s', 'fines-finest-booking' ),
 						(int) $old['id'],
 						FFBooking_Mailer::format_datetime( $moved['start_utc'] ),
-						$google->get_error_message()
+						FFBooking_Google::short_error( $google->get_error_message() )
 					) . "\n\n" . __( 'The calendar entry still shows the old time. Please correct it in Google Calendar by hand. You get this email at most once a day.', 'fines-finest-booking' )
 				);
 			} else {

@@ -496,11 +496,14 @@ class RestpunkteServerGoogleTest extends FFBooking_Brevo_Test_Case {
 		$this->assertSame( 'neu@group.calendar.google.com', $pending[0]['calendar'] );
 		$this->assertSame( 5, $pending[0]['booking'] );
 
-		// Der Cron loescht den verwaisten Eintrag. Gab es ihn nie, antwortet Google mit 404.
-		$GLOBALS['ffbooking_test_http'] = array( array( 204, null ) );
+		// Seit der Nachpruefung (Punkt D) sieht der Cron erst nach, statt gleich zu loeschen. Gab es den
+		// Eintrag nie, antwortet Google mit 404 und er ist erledigt. Die anderen Faelle: NachpruefungRestGoogleTest.
+		$this->assertTrue( $pending[0]['adopt'] );
+		$GLOBALS['ffbooking_test_http'] = array( array( 404, array( 'error' => array( 'message' => 'Not Found' ) ) ) );
 		FFBooking_Google::retry_deletes( true );
-		$this->assertSame( 'DELETE', $this->calls()[1]['method'] );
+		$this->assertSame( 'GET', $this->calls()[1]['method'] );
 		$this->assertStringContainsString( '/events/' . $pending[0]['event'], $this->calls()[1]['url'] );
+		$this->assertCount( 2, $this->calls(), 'Kein Loeschen.' );
 		$this->assertSame( array(), $this->pending() );
 	}
 

@@ -353,6 +353,37 @@ function add_option( $name, $value = '', $deprecated = '', $autoload = 'yes' ) {
 }
 
 /**
+ * Objekt-Cache der Tests. Die Optionen oben kennen keinen Zwischenspeicher, darum merken sich diese
+ * Funktionen nur die Aufrufe ($GLOBALS['ffbooking_test_cache_deletes']). Wer nachstellen will, dass ein
+ * anderer Aufruf inzwischen etwas gespeichert hat, das dieser Aufruf noch nicht sieht, legt den Stand der
+ * Datenbank unter $GLOBALS['ffbooking_test_db_options'][ Name ] ab: Er wird sichtbar, sobald der
+ * Zwischenspeicher fuer diese Option (oder alloptions) verworfen wird.
+ */
+$GLOBALS['ffbooking_test_cache_deletes'] = array();
+$GLOBALS['ffbooking_test_db_options']    = array();
+
+function wp_cache_delete( $key, $group = '' ) {
+	$GLOBALS['ffbooking_test_cache_deletes'][] = $group . ':' . $key;
+	if ( 'options' === $group ) {
+		foreach ( (array) $GLOBALS['ffbooking_test_db_options'] as $name => $value ) {
+			if ( 'alloptions' === $key || $name === $key ) {
+				$GLOBALS['ffbooking_test_options'][ $name ] = $value;
+				unset( $GLOBALS['ffbooking_test_db_options'][ $name ] );
+			}
+		}
+	}
+	return true;
+}
+
+function wp_cache_get( $key, $group = '' ) {
+	return false;
+}
+
+function wp_cache_set( $key, $value, $group = '', $expire = 0 ) {
+	return true;
+}
+
+/**
  * Transients in den Tests: ohne Ablauf, im selben Speicher wie die Optionen, aber getrennt.
  */
 $GLOBALS['ffbooking_test_transients'] = array();

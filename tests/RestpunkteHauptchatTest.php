@@ -20,6 +20,16 @@ class RestpunkteHauptchatTest extends TestCase {
 	}
 
 	/**
+	 * Der Teil nach dem Komma ist nur dann der Vorname, wenn davor ein Nachname steht.
+	 */
+	public function test_vorname_nach_komma_nur_hinter_einem_nachnamen() {
+		$this->assertSame( 'Anna', FFBooking_Placeholders::first_name( 'Anna Schmidt, Berlin' ) );
+		$this->assertSame( 'Anna', FFBooking_Placeholders::first_name( 'Müller, Anna' ) );
+		$this->assertSame( 'Anna', FFBooking_Placeholders::first_name( 'von Meier, Anna' ) );
+		$this->assertSame( 'Anna', FFBooking_Placeholders::first_name( 'Van der Berg, Anna Maria' ) );
+	}
+
+	/**
 	 * Eine geloeschte Brevo-Vorlage zaehlt nicht als "Brevo verschickt", und lehnt Brevo die eigene
 	 * Kennung ab, plant das Plugin einmal ohne sie ein.
 	 */
