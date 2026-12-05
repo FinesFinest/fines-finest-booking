@@ -101,6 +101,31 @@ class FFBooking_Privacy {
 				),
 			);
 
+			// Felder seit 1.6 und 1.9: Quelle, Verschieben, Absage.
+			$more = array();
+			if ( ! empty( $row['source'] ) ) {
+				$more[ __( 'Source', 'fines-finest-booking' ) ] = (string) $row['source'];
+			}
+			if ( ! empty( $row['rescheduled_at'] ) ) {
+				$more[ __( 'Rescheduled on', 'fines-finest-booking' ) ] = (string) $row['rescheduled_at'];
+				$previous = FFBooking_Bookings::decode_previous( $row );
+				if ( $previous ) {
+					$more[ __( 'Previous appointment', 'fines-finest-booking' ) ] = FFBooking_Mailer::format_datetime( $previous['start_utc'] );
+				}
+			}
+			if ( ! empty( $row['cancelled_by'] ) ) {
+				$more[ __( 'Cancelled by', 'fines-finest-booking' ) ] = 'operator' === $row['cancelled_by'] ? __( 'the host', 'fines-finest-booking' ) : __( 'the person who booked', 'fines-finest-booking' );
+			}
+			if ( ! empty( $row['cancel_message'] ) ) {
+				$more[ __( 'Message with the cancellation', 'fines-finest-booking' ) ] = (string) $row['cancel_message'];
+			}
+			foreach ( $more as $label => $value ) {
+				$data[] = array(
+					'name'  => $label,
+					'value' => $value,
+				);
+			}
+
 			foreach ( (array) json_decode( (string) $row['answers'], true ) as $label => $value ) {
 				$data[] = array(
 					'name'  => $label,
@@ -172,6 +197,16 @@ class FFBooking_Privacy {
 			return;
 		}
 
+		wp_add_privacy_policy_content( 'Fines Finest Booking', wp_kses_post( self::policy_text() ) );
+	}
+
+	/**
+	 * HTML des Textbausteins, nach dem, was das Plugin mit den aktuellen Einstellungen tut.
+	 *
+	 * @return string
+	 */
+	public static function policy_text() {
+
 		$days = (int) ffbooking_get_setting( 'retention_days', 730 );
 
 		$content  = '<h3>' . esc_html__( 'Appointment booking', 'fines-finest-booking' ) . '</h3>';
@@ -179,19 +214,25 @@ class FFBooking_Privacy {
 		$content .= '<p>' . esc_html__( 'The legal basis is Art. 6 (1) (b) GDPR (steps prior to entering into a contract) and your consent under Art. 6 (1) (a) GDPR.', 'fines-finest-booking' ) . '</p>';
 		$content .= '<p>' . esc_html__( 'The appointment is also added to my Google Calendar. Your name, your email address and your answers from the form are transmitted to Google for this. The provider is Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland. If the appointment takes place via Google Meet, a video call link is created as well.', 'fines-finest-booking' ) . '</p>';
 		if ( FFBooking_Brevo::is_configured() ) {
-			$content .= '<p>' . esc_html__( 'If I send emails about your appointment through Brevo, your name, your email address and the appointment details are transmitted to Brevo (Brevo SAS, Paris, France) for this. Brevo may measure whether the email was opened and links were clicked, if this is switched on in my Brevo account. A reminder can be scheduled at Brevo ahead of time and is deleted there when you cancel or move the appointment.', 'fines-finest-booking' ) . '</p>';
+			$content .= '<p>' . esc_html__( 'Your name, your email address, your phone number if given, the appointment type, the day of the appointment and its status are also stored as a contact with Brevo (Brevo SAS, Paris, France), the service I use for emails and contacts.', 'fines-finest-booking' ) . '</p>';
+			$content .= '<p>' . esc_html__( 'If I send emails about your appointment through Brevo, your name, your email address and the appointment details are transmitted to Brevo for this. Brevo measures whether the email was opened and links were clicked. A reminder can be scheduled at Brevo ahead of time and is deleted there when you cancel or move the appointment.', 'fines-finest-booking' ) . '</p>';
 		}
 		if ( FFBooking_Campaign::enabled() ) {
 			$content .= '<p>' . esc_html__( 'If you reach the booking page through a link from an ad or a social media profile, I store the identifier contained in the link (for example the name of the platform and of the ad) together with your booking. This shows me which ad or link led to the appointment. Your browser keeps the identifier only in the open tab until you close it. No cookie is set.', 'fines-finest-booking' ) . '</p>';
 		}
-		$content .= '<p>' . esc_html(
-			sprintf(
-				/* translators: %d: number of days */
-				_n( 'Booking data is deleted automatically after %d day. You can request access to or deletion of your data at any time.', 'Booking data is deleted automatically after %d days. You can request access to or deletion of your data at any time.', $days, 'fines-finest-booking' ),
-				$days
-			)
-		) . '</p>';
+		if ( $days > 0 ) {
+			$content .= '<p>' . esc_html(
+				sprintf(
+					/* translators: %d: number of days */
+					_n( 'Booking data is deleted automatically after %d day. You can request access to or deletion of your data at any time.', 'Booking data is deleted automatically after %d days. You can request access to or deletion of your data at any time.', $days, 'fines-finest-booking' ),
+					$days
+				)
+			) . '</p>';
+		} else {
+			// Aufbewahrung 0 heisst: Es wird nichts automatisch geloescht.
+			$content .= '<p>' . esc_html__( 'Booking data is not deleted automatically. I delete it when it is no longer needed. You can request access to or deletion of your data at any time.', 'fines-finest-booking' ) . '</p>';
+		}
 
-		wp_add_privacy_policy_content( 'Fines Finest Booking', wp_kses_post( $content ) );
+		return $content;
 	}
 }
