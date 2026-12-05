@@ -261,7 +261,7 @@ class FFBooking_Cron {
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 			$wpdb->prepare(
-				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_at IS NOT NULL AND reminder_at <= %s AND start_utc > %s ORDER BY reminder_at ASC LIMIT %d",
+				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_sent = 0 AND reminder_at IS NOT NULL AND reminder_at <= %s AND start_utc > %s ORDER BY reminder_at ASC LIMIT %d",
 				self::STATE_OPEN,
 				$now,
 				$now,
@@ -334,8 +334,8 @@ class FFBooking_Cron {
 	/**
 	 * Setzt den Erinnerungszustand einer Buchung.
 	 *
-	 * Mit $only_if nur dann, wenn der bisherige Zustand passt. Verschickt setzt auch das alte
-	 * Feld reminder_sent, damit eine Rueckkehr auf 1.8 keine Erinnerung doppelt schickt.
+	 * Mit $only_if nur dann, wenn der bisherige Zustand passt. Das alte Feld reminder_sent folgt
+	 * dem Zustand (offen 0, sonst 1), damit eine Rueckkehr auf 1.8 keine Erinnerung doppelt schickt.
 	 *
 	 * @param int         $booking_id Buchungs-ID.
 	 * @param string      $state      Neuer Zustand, eine der STATE_-Konstanten.
@@ -345,12 +345,13 @@ class FFBooking_Cron {
 	public static function set_state( $booking_id, $state, $only_if = null ) {
 		global $wpdb;
 
-		$fields  = array( 'reminder_state' => (string) $state );
-		$formats = array( '%s' );
-		if ( self::STATE_SENT === $state ) {
-			$fields['reminder_sent'] = 1;
-			$formats[]               = '%d';
-		}
+		// reminder_sent ist das Feld von 1.8: 0 heisst dort "Erinnerung noch schicken". Es folgt dem Zustand,
+		// damit ein Zurueck auf 1.8 und wieder hoch keine zweite Erinnerung ausloest.
+		$fields  = array(
+			'reminder_state' => (string) $state,
+			'reminder_sent'  => self::STATE_OPEN === $state ? 0 : 1,
+		);
+		$formats = array( '%s', '%d' );
 
 		$where        = array( 'id' => (int) $booking_id );
 		$where_format = array( '%d' );
@@ -435,6 +436,7 @@ class FFBooking_Cron {
 			$fields = array(
 				'reminder_at'    => $at->format( 'Y-m-d H:i:s' ),
 				'reminder_state' => $state,
+				'reminder_sent'  => self::STATE_OPEN === $state ? 0 : 1,
 			);
 			$changed = $fields['reminder_at'] !== (string) $booking['reminder_at'] || $state !== $booking['reminder_state'];
 			// Bei Brevo eingeplant und jetzt abgeschaltet: Der Zeitpunkt bleibt gleich, Brevo muss trotzdem loeschen.
@@ -444,7 +446,7 @@ class FFBooking_Cron {
 			}
 
 			if ( $changed ) {
-				$wpdb->update( FFBooking_Install::table_bookings(), $fields, array( 'id' => (int) $booking['id'] ), array( '%s', '%s' ), array( '%d' ) ); // phpcs:ignore WordPress.DB
+				$wpdb->update( FFBooking_Install::table_bookings(), $fields, array( 'id' => (int) $booking['id'] ), array( '%s', '%s', '%d' ), array( '%d' ) ); // phpcs:ignore WordPress.DB
 			}
 			$count++;
 

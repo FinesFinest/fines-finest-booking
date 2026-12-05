@@ -251,7 +251,7 @@ class ReminderStateTest extends TestCase {
 
 		FFBooking_Cron::send_reminders();
 
-		$this->assertSame( array( 'reminder_state' => 'off' ), $this->db->updates[0]['data'] );
+		$this->assertSame( array( 'reminder_state' => 'off', 'reminder_sent' => 1 ), $this->db->updates[0]['data'] );
 		$this->assertSame( array(), $GLOBALS['ffbooking_test_mails'] );
 	}
 
@@ -274,8 +274,8 @@ class ReminderStateTest extends TestCase {
 
 		$this->assertSame( 3, FFBooking_Cron::recalculate( 3, $event ) );
 
-		$this->assertSame( array( 'reminder_at' => '2026-03-03 08:00:00', 'reminder_state' => 'open' ), $this->db->updates[0]['data'] );
-		$this->assertSame( array( 'reminder_at' => '2026-03-03 08:00:00', 'reminder_state' => 'scheduled' ), $this->db->updates[1]['data'] );
+		$this->assertSame( array( 'reminder_at' => '2026-03-03 08:00:00', 'reminder_state' => 'open', 'reminder_sent' => 0 ), $this->db->updates[0]['data'] );
+		$this->assertSame( array( 'reminder_at' => '2026-03-03 08:00:00', 'reminder_state' => 'scheduled', 'reminder_sent' => 1 ), $this->db->updates[1]['data'] );
 		$this->assertSame( 'open', $this->db->updates[2]['data']['reminder_state'], 'Aus wird wieder offen, wenn der Zeitpunkt weit genug weg ist.' );
 
 		$aktionen = array_values( array_filter( $GLOBALS['ffbooking_test_actions'], function ( $a ) { return 'ffbooking_reminder_changed' === $a[0]; } ) );

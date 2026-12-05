@@ -371,6 +371,9 @@ class FFBooking_Admin {
 					exit;
 				}
 
+				// Auch die Wahl der Brevo-Vorlagen gehoert zur Kopie, sie steht nicht in der Tabelle der Termintypen.
+				FFBooking_Brevo_Mails::copy_choices( (int) $quelle['id'], (int) $neu );
+
 				wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . (int) $neu . '&ffbooking_notice=duplicated' ) );
 				exit;
 			}

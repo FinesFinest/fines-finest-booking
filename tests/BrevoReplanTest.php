@@ -48,7 +48,7 @@ class BrevoReplanTest extends FFBooking_Brevo_Test_Case {
 		FFBooking_Brevo_Mails::save_choice( 'reminder', 0, 0 );
 
 		$this->assertSame( array( 'DELETE' ), array_column( $this->calls(), 'method' ) );
-		$this->assertSame( array( 'reminder_state' => 'open', 'brevo_reminder_id' => '' ), end( $this->db->updates )['data'] );
+		$this->assertSame( array( 'reminder_state' => 'open', 'reminder_sent' => 0, 'brevo_reminder_id' => '' ), end( $this->db->updates )['data'] );
 	}
 
 	/**

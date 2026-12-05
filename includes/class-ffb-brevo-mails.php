@@ -76,7 +76,7 @@ class FFBooking_Brevo_Mails {
 	 */
 	public static function init() {
 		add_filter( 'ffbooking_mail_transport', array( __CLASS__, 'transport' ), 10, 5 );
-		add_action( 'ffbooking_booking_created', array( __CLASS__, 'on_created' ), 10, 2 );
+		add_action( 'ffbooking_booking_ready', array( __CLASS__, 'on_created' ), 10, 2 );
 		add_action( 'ffbooking_booking_cancelled', array( __CLASS__, 'on_cancelled' ), 10, 2 );
 		add_action( 'ffbooking_booking_rescheduled', array( __CLASS__, 'on_rescheduled' ), 10, 2 );
 		add_action( 'ffbooking_reminder_changed', array( __CLASS__, 'on_reminder_changed' ), 10, 3 );
@@ -148,6 +148,28 @@ class FFBooking_Brevo_Mails {
 		}
 
 		return isset( $choices['events'][ (int) $event_type_id ][ $key ] ) ? $choices['events'][ (int) $event_type_id ][ $key ] : null;
+	}
+
+	/**
+	 * Uebernimmt die Vorlagenwahl eines Termintyps fuer einen anderen, etwa beim Duplizieren.
+	 * Ohne eigene Wahl an der Quelle bleibt das Ziel bei "wie global".
+	 *
+	 * @param int $from Quelle.
+	 * @param int $to   Ziel.
+	 * @return bool Ob etwas kopiert wurde.
+	 */
+	public static function copy_choices( $from, $to ) {
+		$from = (int) $from;
+		$to   = (int) $to;
+		$raw  = get_option( self::OPTION, array() );
+		if ( $from <= 0 || $to <= 0 || $from === $to || ! is_array( $raw ) || empty( $raw['events'][ $from ] ) || ! is_array( $raw['events'][ $from ] ) ) {
+			return false;
+		}
+
+		$raw['events'][ $to ] = $raw['events'][ $from ];
+		update_option( self::OPTION, $raw, false );
+
+		return true;
 	}
 
 	/**
@@ -389,15 +411,22 @@ class FFBooking_Brevo_Mails {
 			if ( is_array( $cached ) ) {
 				return $cached;
 			}
+			// Brevo war eben nicht erreichbar: Die naechste Karte fragt nicht gleich wieder 15 Sekunden lang.
+			$failed = get_transient( $cache . '_err' );
+			if ( is_string( $failed ) && '' !== $failed ) {
+				return new WP_Error( 'ffbooking_brevo_unreachable', $failed );
+			}
 		}
 
 		$result = self::request( 'GET', '/smtp/templates?templateStatus=true&limit=1000&offset=0&sort=desc', null, 15 );
+		if ( ! is_wp_error( $result ) && ( $result['status'] < 200 || $result['status'] >= 300 ) ) {
+			$result = self::http_error( $result );
+		}
 		if ( is_wp_error( $result ) ) {
+			set_transient( $cache . '_err', $result->get_error_message(), MINUTE_IN_SECONDS );
 			return $result;
 		}
-		if ( $result['status'] < 200 || $result['status'] >= 300 ) {
-			return self::http_error( $result );
-		}
+		delete_transient( $cache . '_err' );
 
 		$list = array();
 		foreach ( (array) ( isset( $result['body']['templates'] ) ? $result['body']['templates'] : array() ) as $template ) {
@@ -442,12 +471,41 @@ class FFBooking_Brevo_Mails {
 			return new WP_Error( 'ffbooking_brevo_off', __( 'No API key saved.', 'fines-finest-booking' ) );
 		}
 
-		$texts = FFBooking_Mail_Texts::defaults( $key );
-		$body  = array(
+		self::$reused = false;
+
+		// Die Vorlage geht an die Kund*innen: Texte in der Sprache der Website, nicht in der Profilsprache
+		// der Person, die gerade im Backend klickt.
+		$switched = false;
+		if ( function_exists( 'switch_to_locale' ) && function_exists( 'determine_locale' ) && function_exists( 'get_locale' ) && determine_locale() !== get_locale() ) {
+			$switched = switch_to_locale( get_locale() );
+		}
+		try {
+			$texts = FFBooking_Mail_Texts::defaults( $key );
 			/* translators: %s: name of the email, e.g. "Confirmation" */
-			'templateName' => sprintf( __( 'Fines Finest Booking: %s', 'fines-finest-booking' ), FFBooking_Mail_Texts::label( $key ) ),
-			'subject'      => self::to_params( $texts['subject'] ),
-			'htmlContent'  => self::start_template_html( $key ),
+			$name    = sprintf( __( 'Fines Finest Booking: %s', 'fines-finest-booking' ), FFBooking_Mail_Texts::label( $key ) );
+			$subject = self::to_params( $texts['subject'] );
+			$html    = self::start_template_html( $key );
+		} finally {
+			if ( $switched && function_exists( 'restore_previous_locale' ) ) {
+				restore_previous_locale();
+			}
+		}
+
+		// Gibt es die Startvorlage in Brevo schon, nimmt das Plugin sie. Sonst legte jeder Klick eine weitere an.
+		$existing = self::templates( true );
+		if ( is_array( $existing ) ) {
+			foreach ( $existing as $id => $template ) {
+				if ( $name === $template['name'] ) {
+					self::$reused = true;
+					return (int) $id;
+				}
+			}
+		}
+
+		$body = array(
+			'templateName' => $name,
+			'subject'      => $subject,
+			'htmlContent'  => $html,
 			'sender'       => array(
 				'name'  => FFBooking_Mailer::from_name(),
 				'email' => ffbooking_from_email(),
@@ -467,6 +525,13 @@ class FFBooking_Brevo_Mails {
 
 		return (int) $result['body']['id'];
 	}
+
+	/**
+	 * Hat create_start_template() zuletzt eine vorhandene Vorlage genommen statt eine neue anzulegen?
+	 *
+	 * @var bool
+	 */
+	public static $reused = false;
 
 	/**
 	 * Macht aus {vorname} die Schreibweise von Brevo, {{ params.VORNAME }}.
@@ -506,7 +571,7 @@ class FFBooking_Brevo_Mails {
 		$radius  = FFBooking_Mailer::radius( 'card' );
 		$bradius = FFBooking_Mailer::radius( 'button' );
 		$logo    = ffbooking_logo_url( 'medium' );
-		$site    = (string) get_bloginfo( 'name' );
+		$site    = FFBooking_Mailer::from_name();
 
 		$p   = 'margin:0 0 16px;';
 		$out = FFBooking_Mail_Texts::paragraphs( esc_html( self::to_params( $texts['intro'] ) ), $p );
@@ -514,7 +579,8 @@ class FFBooking_Brevo_Mails {
 		$rows = array();
 		if ( 'cancellation' !== $key ) {
 			$rows[ __( 'Appointment', 'fines-finest-booking' ) ] = '{{ params.TERMINTYP }}';
-			$rows[ __( 'When', 'fines-finest-booking' ) ]        = '{{ params.DATUM }}, {{ params.UHRZEIT }}';
+			$zone = FFBooking_Mailer::timezone_label();
+			$rows[ __( 'When', 'fines-finest-booking' ) ] = '{{ params.DATUM }}, {{ params.UHRZEIT }}' . ( '' !== $zone ? ' (' . esc_html( $zone ) . ')' : '' );
 			if ( 'reminder' !== $key ) {
 				$rows[ __( 'Duration', 'fines-finest-booking' ) ] = '{{ params.DAUER }}';
 			}
@@ -549,8 +615,12 @@ class FFBooking_Brevo_Mails {
 		}
 
 		if ( in_array( $key, array( 'confirmation', 'rescheduled' ), true ) ) {
-			$out .= '<p style="' . $p . '">' . esc_html__( 'The appointment is attached as a calendar file so you can add it to your calendar.', 'fines-finest-booking' )
-				. '<br>' . $a( '{{ params.OUTLOOK_LINK }}', __( 'Add to Outlook calendar', 'fines-finest-booking' ) ) . '</p>';
+			$out .= '<p style="' . $p . '">' . esc_html__( 'The appointment is attached as a calendar file so you can add it to your calendar.', 'fines-finest-booking' );
+			// Wie in der Plugin-Mail: Outlook-Link nur in der Bestaetigung.
+			if ( 'confirmation' === $key ) {
+				$out .= '<br>' . $a( '{{ params.OUTLOOK_LINK }}', __( 'Add to Outlook calendar', 'fines-finest-booking' ) );
+			}
+			$out .= '</p>';
 		}
 		if ( in_array( $key, self::NEEDS_CANCEL_LINK, true ) ) {
 			$out .= '<p style="' . $p . '">' . sprintf(
@@ -566,6 +636,12 @@ class FFBooking_Brevo_Mails {
 			$out .= $button( '{{ params.BUCHUNGSSEITE }}', __( 'Book a new appointment', 'fines-finest-booking' ) );
 		}
 
+		// Fusszeile wie in der Plugin-Mail: eigener Text aus den Einstellungen, sonst der Name der Website als Link.
+		$own_footer = FFBooking_Mail_Texts::sanitize_text( (string) ffbooking_get_setting( 'mail_footer', '' ) );
+		$footer     = '' !== $own_footer
+			? FFBooking_Mail_Texts::paragraphs( $own_footer, 'margin:0 0 8px;' )
+			: $a( esc_url( home_url() ), '' !== trim( $site ) ? $site : __( 'Website', 'fines-finest-booking' ) );
+
 		$logo_row = '' !== $logo
 			? '<tr><td style="padding:28px 32px 0;"><img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $site ) . '" style="display:block;max-width:200px;max-height:64px;width:auto;height:auto;border:0;"></td></tr>'
 			: '';
@@ -578,7 +654,7 @@ class FFBooking_Brevo_Mails {
 			. $logo_row
 			. '<tr><td style="padding:32px 32px 8px;"><h1 style="margin:0 0 16px;font-family:' . esc_attr( $font ) . ';font-size:22px;line-height:1.3;color:' . esc_attr( $text ) . ';">' . esc_html( self::to_params( $texts['heading'] ) ) . '</h1></td></tr>'
 			. '<tr><td style="padding:0 32px 32px;font-family:' . esc_attr( $font ) . ';font-size:15px;line-height:1.6;color:' . esc_attr( $muted ) . ';">' . $out . '</td></tr>'
-			. '<tr><td style="padding:16px 32px 24px;border-top:1px solid ' . esc_attr( $bg ) . ';font-family:' . esc_attr( $font ) . ';font-size:12px;line-height:1.5;color:' . esc_attr( $muted ) . ';">' . $a( esc_url( home_url() ), '' !== trim( $site ) ? $site : __( 'Website', 'fines-finest-booking' ) ) . '</td></tr>'
+			. '<tr><td style="padding:16px 32px 24px;border-top:1px solid ' . esc_attr( $bg ) . ';font-family:' . esc_attr( $font ) . ';font-size:12px;line-height:1.5;color:' . esc_attr( $muted ) . ';">' . $footer . '</td></tr>'
 			. '</table></td></tr></table></body></html>';
 	}
 
@@ -1072,7 +1148,7 @@ class FFBooking_Brevo_Mails {
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 			$wpdb->prepare(
-				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_at > %s AND reminder_at <= %s AND ( brevo_reminder_id IS NULL OR brevo_reminder_id <> %s ) AND created_at <= %s AND ( rescheduled_at IS NULL OR rescheduled_at <= %s ) ORDER BY reminder_at ASC LIMIT %d",
+				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_sent = 0 AND reminder_at > %s AND reminder_at <= %s AND ( brevo_reminder_id IS NULL OR brevo_reminder_id <> %s ) AND created_at <= %s AND ( rescheduled_at IS NULL OR rescheduled_at <= %s ) ORDER BY reminder_at ASC LIMIT %d",
 				FFBooking_Cron::STATE_OPEN,
 				$now->format( 'Y-m-d H:i:s' ),
 				$now->modify( '+' . ( self::SCHEDULE_WINDOW / HOUR_IN_SECONDS ) . ' hours' )->format( 'Y-m-d H:i:s' ),
@@ -1410,8 +1486,11 @@ class FFBooking_Brevo_Mails {
 					$message  = sprintf( __( 'Template #%1$d created in Brevo, but not selected: %2$s', 'fines-finest-booking' ), $id, $saved->get_error_message() );
 					$is_error = true;
 				} else {
-					/* translators: %d: template ID */
-					$message = sprintf( __( 'Template #%d created in Brevo and selected. You can change its design in the Brevo editor.', 'fines-finest-booking' ), $id );
+					$message = self::$reused
+						/* translators: %d: template ID */
+						? sprintf( __( 'Template #%d already exists in Brevo and is now selected.', 'fines-finest-booking' ), $id )
+						/* translators: %d: template ID */
+						: sprintf( __( 'Template #%d created in Brevo and selected. You can change its design in the Brevo editor.', 'fines-finest-booking' ), $id );
 				}
 			}
 		}

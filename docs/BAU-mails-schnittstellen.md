@@ -104,7 +104,7 @@ Namen ohne Klammern: `vorname`, `name`, `termintyp`, `datum`, `uhrzeit`, `dauer`
 | `ffbooking_placeholder_values` | Filter | `$values, $booking, $key, $extra` | frei |
 | `ffbooking_mail_fixed_parts` | Filter | `$parts` (`block`, `actions`), `$key, $booking, $event, $values` | frei, Ausgabe läuft durch wp_kses |
 | `ffbooking_reschedule_available` | Filter, Standard `false` | `$available, $booking, $event` | Paket 4 gibt `true`, sobald die Verschieben-Seite steht. Erst dann zeigen die Mails den Verschieben-Knopf. |
-| `ffbooking_booking_created` | Aktion | `$booking` (DB-Zeile), `$event` | ausgelöst in `FFBooking_Bookings::announce_created()` nach dem Brevo-Abgleich in der REST-Buchung |
+| `ffbooking_booking_ready` (bis zur Prüfung 1.9.0 `ffbooking_booking_created`, das feuerte dann zweimal) | Aktion | `$booking` (DB-Zeile), `$event` | ausgelöst in `FFBooking_Bookings::announce_created()` nach dem Brevo-Abgleich in der REST-Buchung |
 | `ffbooking_reminder_changed` | Aktion | `$booking, $event, $enabled` | ausgelöst von `FFBooking_Cron::recalculate()` für Buchungen im Zustand `scheduled`. Paket 3 plant bei Brevo neu oder löscht. |
 | `ffbooking_booking_rescheduled` | Aktion | `$booking, $old_booking` | Paket 4 löst aus, Paket 3 hört |
 | `ffbooking_booking_cancelled` | Aktion | `$booking, $by` | Paket 4 löst aus, Paket 3 hört |
@@ -134,7 +134,7 @@ add_filter( 'ffbooking_mail_transport', function ( $handled, $key, $booking, $ma
 ## FFBooking_Bookings
 
 - `create()` setzt `operator_token`, `reminder_at` und `reminder_state`.
-- `announce_created( $id, $event )` löst `ffbooking_booking_created` aus.
+- `announce_created( $id, $event )` löst `ffbooking_booking_ready` aus. `ffbooking_booking_created` bleibt die ältere Aktion aus dem REST-Weg mit `$payload`.
 - `get_by_operator_token( $token )`: Buchung zum Absage-Link der Betreiber*in.
 - `set_reminder( $id, $state, $brevo_reminder_id = null )`: Zustand und Brevo-ID zusammen setzen (Paket 3).
 - `bump_ics_sequence( $id )`: SEQUENCE erhöhen. Paket 4 ruft das vor jeder Verschoben- und Absage-Mail auf und liest die Buchung danach neu.

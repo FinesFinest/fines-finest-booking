@@ -20,7 +20,7 @@ class BrevoKeyRemovedTest extends FFBooking_Brevo_Test_Case {
 
 		$this->assertSame( array(), $this->calls(), 'Keine Anfrage ohne Schluessel.' );
 		$this->assertCount( 1, $this->db->updates );
-		$this->assertSame( array( 'reminder_state' => 'off' ), $this->db->updates[0]['data'], 'Die Kennung bleibt in der Buchung.' );
+		$this->assertSame( array( 'reminder_state' => 'off', 'reminder_sent' => 1 ), $this->db->updates[0]['data'], 'Die Kennung bleibt in der Buchung.' );
 		$this->assertCount( 1, $GLOBALS['ffbooking_test_mails'] );
 		$this->assertSame( 'tech@example.com', $GLOBALS['ffbooking_test_mails'][0]['to'] );
 		$this->assertStringContainsString( 'Reminder still scheduled at Brevo', $this->mail_subjects()[0] );
@@ -66,7 +66,7 @@ class BrevoKeyRemovedTest extends FFBooking_Brevo_Test_Case {
 
 		$this->assertCount( 1, $this->db->updates, 'Nur die geloeschte wird wieder offen.' );
 		$this->assertSame( array( 'id' => 5 ), $this->db->updates[0]['where'] );
-		$this->assertSame( array( 'reminder_state' => 'open', 'brevo_reminder_id' => '' ), $this->db->updates[0]['data'] );
+		$this->assertSame( array( 'reminder_state' => 'open', 'reminder_sent' => 0, 'brevo_reminder_id' => '' ), $this->db->updates[0]['data'] );
 
 		$this->assertSame( array(), FFBooking_Brevo_Mails::pending(), 'Die Warteliste gehoerte zum alten Schluessel.' );
 		$this->assertCount( 1, $GLOBALS['ffbooking_test_mails'] );

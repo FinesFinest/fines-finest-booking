@@ -531,7 +531,8 @@ class FFBooking_Rest {
 		}
 
 		/**
-		 * Nach erfolgreicher Buchung.
+		 * Nach erfolgreicher Buchung, mit den Buchungsdaten wie seit 1.x. Wer die Datenbankzeile braucht,
+		 * nimmt ffbooking_booking_ready.
 		 *
 		 * @param array $payload Buchungsdaten.
 		 * @param array $event   Termintyp.

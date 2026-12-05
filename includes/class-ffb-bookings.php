@@ -155,8 +155,10 @@ class FFBooking_Bookings {
 	/**
 	 * Meldet eine fertige Buchung: nach Google-Termin und Mails, mit allen Angaben aus der Datenbank.
 	 *
-	 * Loest die Aktion ffbooking_booking_created aus. Darauf hoert etwa das Brevo-Paket, um die
-	 * Erinnerung einzuplanen. Absichtlich nicht in create(): Dort fehlen Meet-Link und Google-IDs noch.
+	 * Loest die Aktion ffbooking_booking_ready aus. Darauf hoert das Brevo-Paket, um die Erinnerung
+	 * einzuplanen. Absichtlich nicht in create(): Dort fehlen Meet-Link und Google-IDs noch.
+	 * Die aeltere Aktion ffbooking_booking_created (seit 1.x, mit den Buchungsdaten als $payload) feuert
+	 * weiter einmal je Buchung aus dem REST-Weg. Bis zur Pruefung von 1.9.0 trugen beide denselben Namen.
 	 *
 	 * @param int        $id    Buchungs-ID.
 	 * @param array|null $event Termintyp, sonst wird er gelesen.
@@ -171,12 +173,12 @@ class FFBooking_Bookings {
 		}
 
 		/**
-		 * Eine Buchung ist angelegt, Google-Termin und Mails sind erledigt.
+		 * Eine Buchung ist angelegt, Google-Termin und Mails sind erledigt. Mit der Datenbankzeile.
 		 *
 		 * @param array      $booking Buchung als Datenbankzeile (answers als JSON-Text).
 		 * @param array|null $event   Termintyp.
 		 */
-		do_action( 'ffbooking_booking_created', $booking, $event );
+		do_action( 'ffbooking_booking_ready', $booking, $event );
 	}
 
 	/**
@@ -207,12 +209,12 @@ class FFBooking_Bookings {
 	public static function set_reminder( $id, $state, $brevo_reminder_id = null ) {
 		global $wpdb;
 
-		$fields  = array( 'reminder_state' => (string) $state );
-		$formats = array( '%s' );
-		if ( FFBooking_Cron::STATE_SENT === $state ) {
-			$fields['reminder_sent'] = 1;
-			$formats[]               = '%d';
-		}
+		// reminder_sent (Feld von 1.8) folgt dem Zustand: offen 0, sonst 1.
+		$fields  = array(
+			'reminder_state' => (string) $state,
+			'reminder_sent'  => FFBooking_Cron::STATE_OPEN === $state ? 0 : 1,
+		);
+		$formats = array( '%s', '%d' );
 		if ( null !== $brevo_reminder_id ) {
 			$fields['brevo_reminder_id'] = (string) $brevo_reminder_id;
 			$formats[]                   = '%s';

@@ -448,7 +448,7 @@ class BrevoMailsTest extends TestCase {
 		$this->assertArrayNotHasKey( 'attachment', $call['body'], 'Erinnerung ohne Kalenderdatei.' );
 
 		// Erst beanspruchen (offen -> eingeplant), dann die Kennung speichern.
-		$this->assertSame( array( 'reminder_state' => 'scheduled' ), $this->db->updates[0]['data'] );
+		$this->assertSame( array( 'reminder_state' => 'scheduled', 'reminder_sent' => 1 ), $this->db->updates[0]['data'] );
 		$this->assertSame( 'open', $this->db->updates[0]['where']['reminder_state'] );
 		$this->assertSame( '<sched-1@smtp-relay.mailin.fr>', $this->db->updates[1]['data']['brevo_reminder_id'] );
 		$this->assertSame( 'scheduled', $this->db->updates[1]['data']['reminder_state'] );
@@ -588,7 +588,7 @@ class BrevoMailsTest extends TestCase {
 
 		$this->assertSame( 'DELETE', $this->calls()[0]['method'] );
 		$this->assertSame( 'https://api.brevo.com/v3/smtp/email/' . rawurlencode( '<sched-1@x>' ), $this->calls()[0]['url'] );
-		$this->assertSame( array( 'reminder_state' => 'off', 'brevo_reminder_id' => '' ), $this->updates_with( 'brevo_reminder_id' )[0]['data'] );
+		$this->assertSame( array( 'reminder_state' => 'off', 'reminder_sent' => 1, 'brevo_reminder_id' => '' ), $this->updates_with( 'brevo_reminder_id' )[0]['data'] );
 		$this->assertSame( array(), FFBooking_Brevo_Mails::pending() );
 
 		// Danach die Kontaktattribute: kein offener Termin mehr, also abgesagt.
@@ -715,7 +715,7 @@ class BrevoMailsTest extends TestCase {
 
 		$this->assertSame( 'DELETE', $this->calls()[2]['method'] );
 		$this->assertCount( 3, $this->calls(), 'Abgeschaltet: nicht neu einplanen.' );
-		$this->assertSame( array( 'reminder_state' => 'off', 'brevo_reminder_id' => '' ), $this->db->updates[0]['data'] );
+		$this->assertSame( array( 'reminder_state' => 'off', 'reminder_sent' => 1, 'brevo_reminder_id' => '' ), $this->db->updates[0]['data'] );
 	}
 
 	/*
@@ -723,12 +723,13 @@ class BrevoMailsTest extends TestCase {
 	 */
 
 	public function test_startvorlage_anlegen() {
-		$GLOBALS['ffbooking_test_http'] = array( array( 201, array( 'id' => 31 ) ) );
+		// Erst die Liste (keine Startvorlage da), dann das Anlegen.
+		$GLOBALS['ffbooking_test_http'] = array( array( 200, array( 'templates' => array() ) ), array( 201, array( 'id' => 31 ) ) );
 
 		$this->assertSame( 31, FFBooking_Brevo_Mails::create_start_template( 'confirmation' ) );
 
-		$body = $this->calls()[0]['body'];
-		$this->assertSame( 'https://api.brevo.com/v3/smtp/templates', $this->calls()[0]['url'] );
+		$body = $this->calls()[1]['body'];
+		$this->assertSame( 'https://api.brevo.com/v3/smtp/templates', $this->calls()[1]['url'] );
 		$this->assertSame( 'Fines Finest Booking: Confirmation', $body['templateName'] );
 		$this->assertSame( 'Appointment confirmed: {{ params.TERMINTYP }} on {{ params.DATUM }}, {{ params.UHRZEIT }}', $body['subject'] );
 		$this->assertSame( array( 'name' => 'Fines Finest', 'email' => 'termine@example.com' ), $body['sender'] );
@@ -753,6 +754,7 @@ class BrevoMailsTest extends TestCase {
 
 	public function test_startvorlage_ueber_die_karte_wird_gewaehlt() {
 		$GLOBALS['ffbooking_test_http'] = array(
+			array( 200, array( 'templates' => array() ) ),
 			array( 201, array( 'id' => 31 ) ),
 			array( 200, array( 'id' => 31, 'isActive' => true, 'htmlContent' => '<a href="{{ params.ABSAGE_LINK }}">x</a>' ) ),
 			array( 200, array( 'templates' => array( array( 'id' => 31, 'name' => 'Fines Finest Booking: Reminder', 'isActive' => true ) ) ) ),
