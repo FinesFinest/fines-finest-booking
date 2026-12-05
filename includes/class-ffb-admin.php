@@ -1469,7 +1469,7 @@ class FFBooking_Admin {
 			<?php endif; ?>
 
 			<?php if ( FFBooking_Brevo::is_configured() && ! (int) ffbooking_get_setting( 'brevo_list_id' ) ) : ?>
-				<p class="ffb-status__warn"><?php esc_html_e( 'Brevo has an API key but no list. No contacts are created this way.', 'fines-finest-booking' ); ?></p>
+				<p class="ffb-status__warn"><?php esc_html_e( 'Brevo has an API key but no list. Contacts are created, but they are not added to any list.', 'fines-finest-booking' ); ?></p>
 			<?php endif; ?>
 		</div>
 		<?php

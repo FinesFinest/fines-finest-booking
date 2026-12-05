@@ -150,7 +150,7 @@ msgid "The Google sign-in has expired or did not come from this page. Click \"Co
 msgstr "Die Anmeldung bei Google ist abgelaufen oder kam nicht von dieser Seite. Klick noch einmal auf „Mit Google verbinden“."
 
 #: includes/class-ffb-admin.php:788
-#: includes/class-ffb-brevo-mails.php:1452
+#: includes/class-ffb-brevo-mails.php:1469
 msgid "You are not allowed to do this."
 msgstr "Dafür fehlen dir die Rechte."
 
@@ -372,13 +372,9 @@ msgstr "Das ist ein fester Zeitversatz. Bei Sommerzeit verschieben sich dann all
 msgid "These calendars are configured but not visible to the connected account, so they do not block anything: %s"
 msgstr "Diese Kalender sind eingetragen, aber für das verbundene Konto nicht sichtbar und blocken nichts: %s"
 
-#: includes/class-ffb-admin.php:1472
-msgid "Brevo has an API key but no list. No contacts are created this way."
-msgstr "Brevo hat einen API-Key, aber keine Liste. So werden keine Kontakte angelegt."
-
 #: includes/class-ffb-admin.php:1379
 #: includes/class-ffb-admin.php:1596
-#: includes/class-ffb-brevo-mails.php:1483
+#: includes/class-ffb-brevo-mails.php:1500
 #: includes/class-ffb-invites-admin.php:68
 msgid "Saved."
 msgstr "Gespeichert."
@@ -466,10 +462,10 @@ msgstr "Abgesagt"
 #: includes/class-ffb-admin.php:1720
 #: includes/class-ffb-admin.php:2695
 #: includes/class-ffb-brevo-mails.php:583
-#: includes/class-ffb-mailer.php:952
-#: includes/class-ffb-mailer.php:1047
-#: includes/class-ffb-mailer.php:1126
-#: includes/class-ffb-mailer.php:1165
+#: includes/class-ffb-mailer.php:974
+#: includes/class-ffb-mailer.php:1069
+#: includes/class-ffb-mailer.php:1148
+#: includes/class-ffb-mailer.php:1187
 #: includes/class-ffb-privacy.php:75
 #: includes/class-ffb-shortcode.php:954
 #: includes/class-ffb-shortcode.php:1029
@@ -487,7 +483,7 @@ msgid "Appointment type"
 msgstr "Termintyp"
 
 #: includes/class-ffb-admin.php:1723
-#: includes/class-ffb-mailer.php:1174
+#: includes/class-ffb-mailer.php:1196
 #: includes/class-ffb-placeholders.php:109
 #: includes/class-ffb-privacy.php:107
 msgid "Source"
@@ -544,7 +540,7 @@ msgstr "Shortcode"
 #: includes/class-ffb-admin.php:1830
 #: includes/class-ffb-admin.php:1919
 #: includes/class-ffb-brevo-mails.php:587
-#: includes/class-ffb-mailer.php:1128
+#: includes/class-ffb-mailer.php:1150
 #: includes/class-ffb-placeholders.php:96
 msgid "Duration"
 msgstr "Dauer"
@@ -1239,7 +1235,7 @@ msgstr "Brevo, Buchung #%1$d: Telefonnummer abgelehnt (%2$s). Zweiter Versuch oh
 
 #: includes/class-ffb-brevo-mails.php:405
 #: includes/class-ffb-brevo-mails.php:471
-#: includes/class-ffb-brevo-mails.php:1703
+#: includes/class-ffb-brevo-mails.php:1720
 #: includes/class-ffb-brevo.php:402
 #: includes/class-ffb-brevo.php:457
 #: includes/class-ffb-brevo.php:605
@@ -1247,7 +1243,7 @@ msgid "No API key saved."
 msgstr "Kein API-Key hinterlegt."
 
 #. translators: %d: HTTP status code
-#: includes/class-ffb-brevo-mails.php:1752
+#: includes/class-ffb-brevo-mails.php:1769
 #: includes/class-ffb-brevo.php:434
 #: includes/class-ffb-brevo.php:465
 #: includes/class-ffb-brevo.php:517
@@ -1670,7 +1666,7 @@ msgstr "Gebucht über %s"
 #. translators: %s: phone number
 #: includes/class-ffb-google.php:742
 #: includes/class-ffb-mailer.php:728
-#: includes/class-ffb-mailer.php:1173
+#: includes/class-ffb-mailer.php:1195
 #: includes/class-ffb-placeholders.php:108
 #: includes/class-ffb-placeholders.php:432
 #: includes/class-ffb-privacy.php:91
@@ -1915,9 +1911,9 @@ msgid "%1$s with %2$s"
 msgstr "%1$s mit %2$s"
 
 #: includes/class-ffb-brevo-mails.php:585
-#: includes/class-ffb-mailer.php:1048
-#: includes/class-ffb-mailer.php:1127
-#: includes/class-ffb-mailer.php:1166
+#: includes/class-ffb-mailer.php:1070
+#: includes/class-ffb-mailer.php:1149
+#: includes/class-ffb-mailer.php:1188
 msgid "When"
 msgstr "Wann"
 
@@ -1933,24 +1929,24 @@ msgstr[0] "%d Minute"
 msgstr[1] "%d Minuten"
 
 #: includes/class-ffb-brevo-mails.php:592
-#: includes/class-ffb-mailer.php:1136
-#: includes/class-ffb-mailer.php:1138
-#: includes/class-ffb-mailer.php:1145
+#: includes/class-ffb-mailer.php:1158
+#: includes/class-ffb-mailer.php:1160
+#: includes/class-ffb-mailer.php:1167
 msgid "Where"
 msgstr "Wo"
 
 #. translators: %s: phone number
-#: includes/class-ffb-mailer.php:1141
+#: includes/class-ffb-mailer.php:1163
 #, php-format
 msgid "I will call you: %s"
 msgstr "Ich rufe dich an: %s"
 
-#: includes/class-ffb-mailer.php:1142
+#: includes/class-ffb-mailer.php:1164
 msgid "I will call you"
 msgstr "Ich rufe dich an"
 
 #. translators: %s: first name of the customer
-#: includes/class-ffb-mailer.php:1455
+#: includes/class-ffb-mailer.php:1477
 #, php-format
 msgid "Hello %s,"
 msgstr "Hallo %s,"
@@ -1960,28 +1956,28 @@ msgid "Your appointment is booked. Here are the details:"
 msgstr "dein Termin steht. Hier die Eckdaten:"
 
 #: includes/class-ffb-brevo-mails.php:618
-#: includes/class-ffb-mailer.php:1033
-#: includes/class-ffb-mailer.php:1052
+#: includes/class-ffb-mailer.php:1055
+#: includes/class-ffb-mailer.php:1074
 #: includes/class-ffb-shortcode.php:522
 msgid "Join video call"
 msgstr "Zum Videocall"
 
 #: includes/class-ffb-brevo-mails.php:622
-#: includes/class-ffb-mailer.php:1035
+#: includes/class-ffb-mailer.php:1057
 msgid "The appointment is attached as a calendar file so you can add it to your calendar."
 msgstr "Den Termin findest du auch im Anhang zum Eintragen in deinen Kalender."
 
 #. translators: %s: link with the text "Cancel appointment"
 #: includes/class-ffb-brevo-mails.php:640
-#: includes/class-ffb-mailer.php:1231
+#: includes/class-ffb-mailer.php:1253
 #, php-format
 msgid "If it no longer fits, please cancel in time: %s"
 msgstr "Wenn es doch nicht passt, sag rechtzeitig ab: %s"
 
 #: includes/class-ffb-brevo-mails.php:630
-#: includes/class-ffb-mailer.php:1077
-#: includes/class-ffb-mailer.php:1217
-#: includes/class-ffb-mailer.php:1232
+#: includes/class-ffb-mailer.php:1099
+#: includes/class-ffb-mailer.php:1239
+#: includes/class-ffb-mailer.php:1254
 #: includes/class-ffb-shortcode.php:304
 #: includes/class-ffb-shortcode.php:1038
 #: includes/class-ffb-shortcode.php:1087
@@ -1999,7 +1995,7 @@ msgstr "Termin bestätigt"
 
 #: includes/class-ffb-admin.php:1534
 #: includes/class-ffb-invites-admin.php:416
-#: includes/class-ffb-mailer.php:1171
+#: includes/class-ffb-mailer.php:1193
 #: includes/class-ffb-privacy.php:83
 #: includes/class-ffb-shortcode.php:510
 msgid "Name"
@@ -2007,14 +2003,14 @@ msgstr "Name"
 
 #: includes/class-ffb-admin.php:1538
 #: includes/class-ffb-invites-admin.php:420
-#: includes/class-ffb-mailer.php:1172
+#: includes/class-ffb-mailer.php:1194
 #: includes/class-ffb-placeholders.php:107
 #: includes/class-ffb-privacy.php:87
 #: includes/class-ffb-shortcode.php:511
 msgid "Email"
 msgstr "E-Mail"
 
-#: includes/class-ffb-mailer.php:1186
+#: includes/class-ffb-mailer.php:1208
 msgid "Open Google Meet"
 msgstr "Google Meet öffnen"
 
@@ -2022,7 +2018,7 @@ msgstr "Google Meet öffnen"
 msgid "New booking through the website."
 msgstr "Neue Buchung über die Website."
 
-#: includes/class-ffb-mailer.php:1070
+#: includes/class-ffb-mailer.php:1092
 msgid "View bookings"
 msgstr "Buchungen ansehen"
 
@@ -2035,13 +2031,13 @@ msgid "Your appointment is coming up"
 msgstr "Bald ist es so weit"
 
 #. translators: %s: link with the text "Cancel here"
-#: includes/class-ffb-mailer.php:1224
+#: includes/class-ffb-mailer.php:1246
 #, php-format
 msgid "Does it no longer fit? %s"
 msgstr "Passt es doch nicht? %s"
 
-#: includes/class-ffb-mailer.php:1210
-#: includes/class-ffb-mailer.php:1225
+#: includes/class-ffb-mailer.php:1232
+#: includes/class-ffb-mailer.php:1247
 msgid "Cancel here"
 msgstr "Hier absagen"
 
@@ -2050,7 +2046,7 @@ msgid "If you would like a new appointment, just book one."
 msgstr "Wenn du einen neuen Termin willst, buch dir einfach einen."
 
 #: includes/class-ffb-brevo-mails.php:648
-#: includes/class-ffb-mailer.php:1063
+#: includes/class-ffb-mailer.php:1085
 msgid "Book a new appointment"
 msgstr "Neuen Termin buchen"
 
@@ -2061,7 +2057,7 @@ msgstr "Termin abgesagt"
 
 #: includes/class-ffb-privacy.php:34
 #: includes/class-ffb-privacy.php:49
-#: includes/class-ffb-privacy.php:138
+#: includes/class-ffb-privacy.php:139
 msgid "Appointment bookings"
 msgstr "Terminbuchungen"
 
@@ -2073,28 +2069,28 @@ msgstr "Zeitpunkt"
 msgid "Consent given on"
 msgstr "Einwilligung erteilt am"
 
-#: includes/class-ffb-privacy.php:212
+#: includes/class-ffb-privacy.php:213
 msgid "Appointment booking"
 msgstr "Terminbuchung"
 
-#: includes/class-ffb-privacy.php:213
+#: includes/class-ffb-privacy.php:214
 msgid "When you book an appointment through this website, I store your name, your email address, optionally your phone number, your answers to the questions in the booking form, and the date and time of the appointment. This data is kept in the database of this website."
 msgstr "Wenn du über diese Website einen Termin buchst, speichere ich deinen Namen, deine E-Mail-Adresse, optional deine Telefonnummer, deine Antworten auf die Fragen im Buchungsformular sowie Datum und Uhrzeit des Termins. Diese Daten liegen in der Datenbank dieser Website."
 
-#: includes/class-ffb-privacy.php:214
+#: includes/class-ffb-privacy.php:215
 msgid "The legal basis is Art. 6 (1) (b) GDPR (steps prior to entering into a contract) and your consent under Art. 6 (1) (a) GDPR."
 msgstr "Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Durchführung vorvertraglicher Maßnahmen) sowie deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO."
 
-#: includes/class-ffb-privacy.php:215
+#: includes/class-ffb-privacy.php:216
 msgid "The appointment is also added to my Google Calendar. Your name, your email address and your answers from the form are transmitted to Google for this. The provider is Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland. If the appointment takes place via Google Meet, a video call link is created as well."
 msgstr "Der Termin wird zusätzlich in meinen Google-Kalender eingetragen. Dabei werden dein Name, deine E-Mail-Adresse und deine Angaben aus dem Formular an Google übermittelt. Anbieter ist Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland. Findet der Termin per Google Meet statt, wird außerdem ein Videokonferenz-Link erzeugt."
 
-#: includes/class-ffb-privacy.php:221
+#: includes/class-ffb-privacy.php:222
 msgid "If you reach the booking page through a link from an ad or a social media profile, I store the identifier contained in the link (for example the name of the platform and of the ad) together with your booking. This shows me which ad or link led to the appointment. Your browser keeps the identifier only in the open tab until you close it. No cookie is set."
 msgstr "Kommst du über einen Link aus einer Anzeige oder einem Social-Media-Profil auf die Buchungsseite, speichere ich die Kennung aus dem Link zusammen mit deiner Buchung (zum Beispiel den Namen der Plattform und der Anzeige). So sehe ich, welche Anzeige oder welcher Link zum Termin geführt hat. Dein Browser hält die Kennung nur im offenen Tab, bis du ihn schließt. Ein Cookie wird nicht gesetzt."
 
 #. translators: %d: number of days
-#: includes/class-ffb-privacy.php:227
+#: includes/class-ffb-privacy.php:228
 #, php-format
 msgid "Booking data is deleted automatically after %d day. You can request access to or deletion of your data at any time."
 msgid_plural "Booking data is deleted automatically after %d days. You can request access to or deletion of your data at any time."
@@ -2118,59 +2114,59 @@ msgstr "Das ging zu schnell. Bitte versuch es noch einmal."
 msgid "Too many booking attempts. Please try again in an hour or send me an email."
 msgstr "Zu viele Buchungsversuche. Bitte versuch es in einer Stunde noch einmal oder schreib mir eine E-Mail."
 
-#: includes/class-ffb-rest.php:290
+#: includes/class-ffb-rest.php:325
 msgid "Available times cannot be loaded right now. Please try again in a few minutes."
 msgstr "Die freien Zeiten können gerade nicht geladen werden. Bitte versuch es in ein paar Minuten noch einmal."
 
-#: includes/class-ffb-rest.php:322
-#: includes/class-ffb-rest.php:390
-#: includes/class-ffb-rest.php:636
+#: includes/class-ffb-rest.php:357
+#: includes/class-ffb-rest.php:425
+#: includes/class-ffb-rest.php:671
 msgid "This appointment type does not exist."
 msgstr "Diesen Termintyp gibt es nicht."
 
-#: includes/class-ffb-rest.php:403
+#: includes/class-ffb-rest.php:438
 msgid "Please enter your name."
 msgstr "Bitte trag deinen Namen ein."
 
-#: includes/class-ffb-rest.php:406
+#: includes/class-ffb-rest.php:441
 msgid "This email address does not look right."
 msgstr "Diese E-Mail-Adresse sieht nicht richtig aus."
 
-#: includes/class-ffb-rest.php:409
+#: includes/class-ffb-rest.php:444
 #: includes/class-ffb-shortcode.php:517
 msgid "Without your consent to data processing I cannot set up the appointment."
 msgstr "Ohne dein Einverständnis zur Datenverarbeitung kann ich den Termin nicht anlegen."
 
 #. translators: %s: label of the form field
 #: includes/class-ffb-bookings.php:532
-#: includes/class-ffb-rest.php:424
+#: includes/class-ffb-rest.php:459
 #, php-format
 msgid "Please fill in the field \"%s\"."
 msgstr "Bitte füll das Feld „%s“ aus."
 
-#: includes/class-ffb-rest.php:441
-#: includes/class-ffb-rest.php:692
+#: includes/class-ffb-rest.php:476
+#: includes/class-ffb-rest.php:727
 msgid "The selected time is invalid."
 msgstr "Der gewählte Termin ist ungültig."
 
 #. translators: 1: booking ID, 2: error message from Google
-#: includes/class-ffb-rest.php:526
+#: includes/class-ffb-rest.php:561
 #, php-format
 msgid "Booking #%1$d saved without a calendar entry: %2$s"
 msgstr "Buchung #%1$d ohne Kalendereintrag: %2$s"
 
-#: includes/class-ffb-rest.php:584
-#: includes/class-ffb-rest.php:615
-#: includes/class-ffb-rest.php:740
+#: includes/class-ffb-rest.php:619
+#: includes/class-ffb-rest.php:650
+#: includes/class-ffb-rest.php:775
 msgid "There is no appointment for this link."
 msgstr "Zu diesem Link gibt es keinen Termin."
 
-#: includes/class-ffb-rest.php:590
-#: includes/class-ffb-rest.php:746
+#: includes/class-ffb-rest.php:625
+#: includes/class-ffb-rest.php:781
 msgid "This appointment had already been cancelled."
 msgstr "Dieser Termin war bereits abgesagt."
 
-#: includes/class-ffb-rest.php:601
+#: includes/class-ffb-rest.php:636
 msgid "The appointment is cancelled. You will get a confirmation by email shortly."
 msgstr "Der Termin ist abgesagt. Du bekommst gleich eine Bestätigung per E-Mail."
 
@@ -2316,7 +2312,7 @@ msgstr "Zu diesem Link gibt es keinen Termin. Vielleicht wurde er schon gelösch
 msgid "This appointment has already been cancelled."
 msgstr "Dieser Termin ist bereits abgesagt."
 
-#: includes/class-ffb-rest.php:752
+#: includes/class-ffb-rest.php:787
 #: includes/class-ffb-shortcode.php:884
 #: includes/class-ffb-shortcode.php:1044
 #: includes/class-ffb-shortcode.php:1093
@@ -2866,7 +2862,7 @@ msgstr "Diese gespeicherten Zugangsdaten lassen sich nicht mehr entschlüsseln: 
 msgid "Your Brevo account has no contact lists yet. Create one in Brevo under Contacts, Lists, then reload this page and pick it here."
 msgstr "Dein Brevo-Konto hat noch keine Kontaktliste. Leg in Brevo unter Kontakte, Listen eine an, lade diese Seite neu und wähle sie hier aus."
 
-#: includes/class-ffb-mailer.php:1514
+#: includes/class-ffb-mailer.php:1536
 msgid "Open setup by link"
 msgstr "Einrichtung per Link öffnen"
 
@@ -2893,7 +2889,7 @@ msgid "Setup by link"
 msgstr "Einrichtung per Link"
 
 #. translators: %s: error message
-#: includes/class-ffb-brevo-mails.php:1725
+#: includes/class-ffb-brevo-mails.php:1742
 #: includes/class-ffb-brevo.php:495
 #, php-format
 msgid "Brevo could not be reached: %s"
@@ -3038,7 +3034,7 @@ msgid "Connect Google Calendar"
 msgstr "Google-Kalender verbinden"
 
 #: includes/class-ffb-invites-admin.php:54
-#: includes/class-ffb-mailer.php:1446
+#: includes/class-ffb-mailer.php:1468
 msgid "Enter Brevo key"
 msgstr "Brevo-Schlüssel eintragen"
 
@@ -3111,163 +3107,163 @@ msgid "Subject: %s"
 msgstr "Betreff: %s"
 
 #. translators: %s: name of the website
-#: includes/class-ffb-mailer.php:1435
+#: includes/class-ffb-mailer.php:1457
 #, php-format
 msgid "Connect your Google Calendar with %s"
 msgstr "Verbinde deinen Google-Kalender mit %s"
 
-#: includes/class-ffb-mailer.php:1436
+#: includes/class-ffb-mailer.php:1458
 #: includes/class-ffb-setup-page.php:819
 msgid "Connect your Google Calendar"
 msgstr "Verbinde deinen Google-Kalender"
 
-#: includes/class-ffb-mailer.php:1437
+#: includes/class-ffb-mailer.php:1459
 msgid "I have prepared the booking calendar on your website. So that bookings end up in your Google Calendar, you set up access once in your Google account. The page behind the link guides you step by step."
 msgstr "Ich habe den Buchungskalender auf deiner Website vorbereitet. Damit Buchungen in deinem Google-Kalender landen, legst du in deinem Google-Konto einmal einen Zugang an. Die Seite hinter dem Link führt dich Schritt für Schritt durch."
 
-#: includes/class-ffb-mailer.php:1438
+#: includes/class-ffb-mailer.php:1460
 msgid "It takes about 15 minutes, best at a computer. The access belongs to you, not to me."
 msgstr "Das dauert etwa 15 Minuten, am besten am Computer. Der Zugang gehört dir, nicht mir."
 
-#: includes/class-ffb-mailer.php:1439
+#: includes/class-ffb-mailer.php:1461
 msgid "Connect Google"
 msgstr "Google verbinden"
 
 #. translators: %s: name of the website
-#: includes/class-ffb-mailer.php:1442
+#: includes/class-ffb-mailer.php:1464
 #, php-format
 msgid "Enter your Brevo key for %s"
 msgstr "Trag deinen Brevo-Schlüssel für %s ein"
 
-#: includes/class-ffb-mailer.php:1443
+#: includes/class-ffb-mailer.php:1465
 #: includes/class-ffb-setup-page.php:868
 msgid "Enter your Brevo key"
 msgstr "Trag deinen Brevo-Schlüssel ein"
 
-#: includes/class-ffb-mailer.php:1444
+#: includes/class-ffb-mailer.php:1466
 msgid "So that bookings end up as contacts in your Brevo account, the website needs a key from Brevo. The page behind the link shows you where to find it."
 msgstr "Damit Buchungen als Kontakte in deinem Brevo-Konto landen, braucht die Website einen Schlüssel aus Brevo. Die Seite hinter dem Link zeigt dir, wo du ihn findest."
 
-#: includes/class-ffb-mailer.php:1445
+#: includes/class-ffb-mailer.php:1467
 msgid "It takes about five minutes. Nobody gets to see the key, not even me."
 msgstr "Das dauert etwa fünf Minuten. Den Schlüssel bekommt niemand zu sehen, auch ich nicht."
 
-#: includes/class-ffb-mailer.php:1448
+#: includes/class-ffb-mailer.php:1470
 msgid "Which all-day entries should prevent bookings?"
 msgstr "Welche ganztägigen Einträge sollen Buchungen verhindern?"
 
-#: includes/class-ffb-mailer.php:1449
+#: includes/class-ffb-mailer.php:1471
 #: includes/class-ffb-setup-page.php:890
 msgid "All-day entries in your calendar"
 msgstr "Ganztägige Einträge in deinem Kalender"
 
-#: includes/class-ffb-mailer.php:1450
+#: includes/class-ffb-mailer.php:1472
 msgid "There are all-day entries in your calendar, for example birthdays or holidays. You decide on which days people can still book."
 msgstr "In deinem Kalender stehen ganztägige Einträge, zum Beispiel Geburtstage oder Urlaub. Du entscheidest, an welchen Tagen trotzdem gebucht werden darf."
 
-#: includes/class-ffb-mailer.php:1451
+#: includes/class-ffb-mailer.php:1473
 msgid "View entries"
 msgstr "Einträge ansehen"
 
 #. translators: %s: first name of the customer
-#: includes/class-ffb-mailer.php:1455
+#: includes/class-ffb-mailer.php:1477
 msgid "Hello,"
 msgstr "Hallo,"
 
 #. translators: %s: date and time until the link is valid
-#: includes/class-ffb-mailer.php:1464
+#: includes/class-ffb-mailer.php:1486
 #, php-format
 msgid "The link is valid until %s and only for you. Please do not forward it."
 msgstr "Der Link gilt bis %s und nur für dich. Leite ihn bitte nicht weiter."
 
-#: includes/class-ffb-mailer.php:1465
+#: includes/class-ffb-mailer.php:1487
 msgid "If you get stuck, reply to this email. Then we do it together on screen."
 msgstr "Wenn du hängst, antworte auf diese E-Mail. Dann machen wir es zusammen am Bildschirm."
 
-#: includes/class-ffb-mailer.php:1466
+#: includes/class-ffb-mailer.php:1488
 msgid "If the button does not work, copy this address into your browser:"
 msgstr "Falls der Button nicht geht, kopier diese Adresse in deinen Browser:"
 
 #. translators: %s: host name of the website
-#: includes/class-ffb-mailer.php:1519
+#: includes/class-ffb-mailer.php:1541
 #, php-format
 msgid "%s: Google Calendar is connected"
 msgstr "%s: Google-Kalender ist verbunden"
 
-#: includes/class-ffb-mailer.php:1520
+#: includes/class-ffb-mailer.php:1542
 msgid "Google Calendar is connected"
 msgstr "Google-Kalender ist verbunden"
 
 #. translators: 1: name or email of the customer, 2: email address of the Google account
-#: includes/class-ffb-mailer.php:1522
+#: includes/class-ffb-mailer.php:1544
 #, php-format
 msgid "%1$s connected Google, account %2$s."
 msgstr "%1$s hat Google verbunden, Konto %2$s."
 
 #. translators: %s: host name of the website
-#: includes/class-ffb-mailer.php:1525
+#: includes/class-ffb-mailer.php:1547
 #, php-format
 msgid "%s: Brevo key is saved"
 msgstr "%s: Brevo-Schlüssel ist gespeichert"
 
-#: includes/class-ffb-mailer.php:1526
+#: includes/class-ffb-mailer.php:1548
 msgid "Brevo key is saved"
 msgstr "Brevo-Schlüssel ist gespeichert"
 
 #. translators: %s: name or email of the customer
-#: includes/class-ffb-mailer.php:1528
+#: includes/class-ffb-mailer.php:1550
 #, php-format
 msgid "%s entered the Brevo key. Now choose the list in the Brevo tab. That works with the saved key, you do not get to see it."
 msgstr "%s hat den Brevo-Schlüssel eingetragen. Wähl jetzt im Reiter Brevo noch die Liste aus. Das geht mit dem gespeicherten Schlüssel, zu sehen bekommst du ihn nicht."
 
-#: includes/class-ffb-mailer.php:1530
+#: includes/class-ffb-mailer.php:1552
 msgid "Open Brevo settings"
 msgstr "Brevo-Einstellungen öffnen"
 
 #. translators: %s: host name of the website
-#: includes/class-ffb-mailer.php:1533
+#: includes/class-ffb-mailer.php:1555
 #, php-format
 msgid "%s: All-day entries are decided"
 msgstr "%s: Ganztägige Einträge sind entschieden"
 
-#: includes/class-ffb-mailer.php:1534
+#: includes/class-ffb-mailer.php:1556
 msgid "All-day entries are decided"
 msgstr "Ganztägige Einträge sind entschieden"
 
 #. translators: %s: name or email of the customer
-#: includes/class-ffb-mailer.php:1536
+#: includes/class-ffb-mailer.php:1558
 #, php-format
 msgid "%s decided which all-day entries prevent bookings."
 msgstr "%s hat festgelegt, welche ganztägigen Einträge Buchungen verhindern."
 
 #. translators: %s: host name of the website
-#: includes/class-ffb-mailer.php:1539
+#: includes/class-ffb-mailer.php:1561
 #, php-format
 msgid "%s: Brevo link locked"
 msgstr "%s: Brevo-Link gesperrt"
 
-#: includes/class-ffb-mailer.php:1540
+#: includes/class-ffb-mailer.php:1562
 msgid "Brevo link locked"
 msgstr "Brevo-Link gesperrt"
 
 #. translators: %s: name or email of the customer
-#: includes/class-ffb-mailer.php:1542
+#: includes/class-ffb-mailer.php:1564
 #, php-format
 msgid "Brevo rejected the key five times. The link is locked. Talk to %s and send a new link if needed."
 msgstr "Brevo hat den Schlüssel fünfmal abgelehnt. Der Link ist gesperrt. Sprich mit %s und schick bei Bedarf einen neuen Link."
 
 #. translators: %s: host name of the website
-#: includes/class-ffb-mailer.php:1545
+#: includes/class-ffb-mailer.php:1567
 #, php-format
 msgid "%s: Google link sent"
 msgstr "%s: Google-Link verschickt"
 
-#: includes/class-ffb-mailer.php:1546
+#: includes/class-ffb-mailer.php:1568
 msgid "Google link sent"
 msgstr "Google-Link verschickt"
 
 #. translators: 1: name or email of the customer, 2: date and time until the link is valid
-#: includes/class-ffb-mailer.php:1548
+#: includes/class-ffb-mailer.php:1570
 #, php-format
 msgid "The link for Google went to %1$s and is valid until %2$s."
 msgstr "Der Link für Google ging an %1$s und gilt bis %2$s."
@@ -3535,11 +3531,11 @@ msgstr "Diese zweite Weiterleitungs-URI muss im Google-Client stehen. Ohne sie k
 msgid "The Google client is created in the Google account that owns the calendar. The setup page shows this redirect URI with a copy button. It must be entered in that Google client exactly as shown:"
 msgstr "Der Google-Client entsteht in dem Google-Konto, dem der Kalender gehört. Die Einrichtungsseite zeigt diese Weiterleitungs-URI mit einem Button zum Kopieren. Sie muss genau so in diesem Google-Client stehen:"
 
-#: includes/class-ffb-mailer.php:1512
+#: includes/class-ffb-mailer.php:1534
 msgid "The person with the link"
 msgstr "Die Person mit dem Link"
 
-#: includes/class-ffb-mailer.php:1549
+#: includes/class-ffb-mailer.php:1571
 msgid "Important: The Google client is created in the Google account that owns the calendar. This redirect URI must be entered in that client exactly as shown. The setup page shows it with a copy button:"
 msgstr "Wichtig: Der Google-Client entsteht in dem Google-Konto, dem der Kalender gehört. Diese Weiterleitungs-URI muss genau so in diesem Client stehen. Die Einrichtungsseite zeigt sie mit einem Button zum Kopieren:"
 
@@ -3723,13 +3719,13 @@ msgid "Fines Finest Booking: %s"
 msgstr "Fines Finest Booking: %s"
 
 #: includes/class-ffb-brevo-mails.php:590
-#: includes/class-ffb-mailer.php:1132
-#: includes/class-ffb-mailer.php:1169
+#: includes/class-ffb-mailer.php:1154
+#: includes/class-ffb-mailer.php:1191
 msgid "Previously"
 msgstr "Vorher"
 
 #: includes/class-ffb-brevo-mails.php:625
-#: includes/class-ffb-mailer.php:1038
+#: includes/class-ffb-mailer.php:1060
 msgid "Add to Outlook calendar"
 msgstr "In den Outlook-Kalender eintragen"
 
@@ -3754,137 +3750,137 @@ msgid "The plugin email went out instead, so the customer got the email. Please 
 msgstr "Stattdessen ging die Plugin-Mail raus, die E-Mail ist also angekommen. Prüf bitte die Vorlage und den API-Schlüssel in Brevo. Diese E-Mail bekommst du höchstens einmal am Tag."
 
 #. translators: 1: booking ID, 2: error message
-#: includes/class-ffb-brevo-mails.php:910
+#: includes/class-ffb-brevo-mails.php:913
 #, php-format
 msgid "Brevo did not accept the reminder for booking #%1$d in advance (%2$s). The plugin sends it at the reminder time itself."
 msgstr "Brevo hat die Erinnerung zu Buchung #%1$d nicht im Voraus angenommen (%2$s). Das Plugin verschickt sie zum Erinnerungszeitpunkt selbst."
 
 #. translators: 1: booking ID, 2: error message
-#: includes/class-ffb-brevo-mails.php:933
+#: includes/class-ffb-brevo-mails.php:936
 #, php-format
 msgid "Brevo could not schedule the reminder for booking #%1$d (%2$s). The plugin tries again later or sends it itself."
 msgstr "Brevo konnte die Erinnerung zu Buchung #%1$d nicht einplanen (%2$s). Das Plugin versucht es später noch einmal oder verschickt sie selbst."
 
 #. translators: %d: booking ID
-#: includes/class-ffb-brevo-mails.php:989
+#: includes/class-ffb-brevo-mails.php:992
 #, php-format
 msgid "Brevo, booking #%d: the scheduled reminder could not be deleted. The plugin tries again every hour."
 msgstr "Brevo, Buchung #%d: Die eingeplante Erinnerung ließ sich nicht löschen. Das Plugin versucht es jede Stunde noch einmal."
 
-#: includes/class-ffb-brevo-mails.php:1122
+#: includes/class-ffb-brevo-mails.php:1139
 msgid "Reminder for a cancelled appointment may have been sent"
 msgstr "Erinnerung zu einem abgesagten Termin ist vielleicht rausgegangen"
 
 #. translators: %s: booking numbers, e.g. "#12, #15"
-#: includes/class-ffb-brevo-mails.php:1125
+#: includes/class-ffb-brevo-mails.php:1142
 #, php-format
 msgid "Brevo could not delete the scheduled reminder for these cancelled or moved bookings: %s. The reminder may have gone out with the old details."
 msgstr "Brevo konnte die eingeplante Erinnerung zu diesen abgesagten oder verschobenen Buchungen nicht löschen: %s. Die Erinnerung ist vielleicht mit den alten Angaben rausgegangen."
 
-#: includes/class-ffb-brevo-mails.php:1127
+#: includes/class-ffb-brevo-mails.php:1144
 msgid "Please contact the customers if needed. In Brevo, Transactional, Logs shows what was sent."
 msgstr "Melde dich bei Bedarf bei den Kund*innen. In Brevo zeigt Transaktional, Logs, was verschickt wurde."
 
-#: includes/class-ffb-brevo-mails.php:1346
+#: includes/class-ffb-brevo-mails.php:1363
 msgid "Brevo template: Save the appointment type first, then you can choose one here. Until then the global setting applies."
 msgstr "Brevo-Vorlage: Speichere erst den Termintyp, dann kannst du hier eine wählen. Bis dahin gilt die globale Einstellung."
 
 #. translators: %s: name of the Brevo template
-#: includes/class-ffb-brevo-mails.php:1384
+#: includes/class-ffb-brevo-mails.php:1401
 #, php-format
 msgid "As in the global setting (Brevo: %s)"
 msgstr "Wie in der globalen Einstellung (Brevo: %s)"
 
-#: includes/class-ffb-brevo-mails.php:1386
+#: includes/class-ffb-brevo-mails.php:1403
 msgid "As in the global setting (plugin email)"
 msgstr "Wie in der globalen Einstellung (Plugin-Mail)"
 
-#: includes/class-ffb-brevo-mails.php:1389
+#: includes/class-ffb-brevo-mails.php:1406
 msgid "Plugin email"
 msgstr "Plugin-Mail"
 
 #. translators: %s: error message
-#: includes/class-ffb-brevo-mails.php:1393
+#: includes/class-ffb-brevo-mails.php:1410
 #, php-format
 msgid "Could not load the templates from Brevo: %s"
 msgstr "Die Vorlagen ließen sich nicht von Brevo laden: %s"
 
 #. translators: 1: name of the Brevo template, 2: template ID
-#: includes/class-ffb-brevo-mails.php:1397
+#: includes/class-ffb-brevo-mails.php:1414
 #, php-format
 msgid "Brevo: %1$s (#%2$d)"
 msgstr "Brevo: %1$s (#%2$d)"
 
 #. translators: %d: template ID
-#: includes/class-ffb-brevo-mails.php:1403
+#: includes/class-ffb-brevo-mails.php:1420
 #, php-format
 msgid "Brevo: #%d (deleted or inactive)"
 msgstr "Brevo: #%d (gelöscht oder inaktiv)"
 
-#: includes/class-ffb-brevo-mails.php:1405
+#: includes/class-ffb-brevo-mails.php:1422
 msgid "The chosen template is deleted or inactive in Brevo. Until you pick another one, the plugin sends its own email."
 msgstr "Die gewählte Vorlage ist in Brevo gelöscht oder inaktiv. Bis du eine andere wählst, verschickt das Plugin seine eigene E-Mail."
 
-#: includes/class-ffb-brevo-mails.php:1416
+#: includes/class-ffb-brevo-mails.php:1433
 msgid "That did not work. Reload the page and try again."
 msgstr "Das hat nicht geklappt. Lade die Seite neu und versuch es noch einmal."
 
-#: includes/class-ffb-brevo-mails.php:1417
+#: includes/class-ffb-brevo-mails.php:1434
 msgid "Send with"
 msgstr "Verschicken mit"
 
-#: includes/class-ffb-brevo-mails.php:1423
+#: includes/class-ffb-brevo-mails.php:1440
 msgid "Reload"
 msgstr "Neu laden"
 
-#: includes/class-ffb-brevo-mails.php:1424
+#: includes/class-ffb-brevo-mails.php:1441
 msgid "Create starter template in Brevo"
 msgstr "Startvorlage in Brevo anlegen"
 
-#: includes/class-ffb-brevo-mails.php:1433
+#: includes/class-ffb-brevo-mails.php:1450
 msgid "If Brevo fails, the plugin email with the texts below goes out instead."
 msgstr "Fällt Brevo aus, geht stattdessen die Plugin-Mail mit den Texten unten raus."
 
-#: includes/class-ffb-brevo-mails.php:1434
+#: includes/class-ffb-brevo-mails.php:1451
 msgid "What to know about Brevo templates"
 msgstr "Gut zu wissen bei Brevo-Vorlagen"
 
-#: includes/class-ffb-brevo-mails.php:1435
+#: includes/class-ffb-brevo-mails.php:1452
 msgid "Use the values as {{ params.VORNAME }}, {{ params.DATUM }} and so on. The confirmation, reminder and rescheduled templates must contain {{ params.ABSAGE_LINK }}, otherwise the plugin does not save them."
 msgstr "Die Werte setzt du als {{ params.VORNAME }}, {{ params.DATUM }} und so weiter ein. Die Vorlagen für Bestätigung, Erinnerung und Verschoben brauchen {{ params.ABSAGE_LINK }}, sonst speichert das Plugin sie nicht."
 
-#: includes/class-ffb-brevo-mails.php:1436
+#: includes/class-ffb-brevo-mails.php:1453
 msgid "Brevo counts opens and clicks, also for booking emails. Only the Enterprise plan can switch that off. The cancellation link stays safe: nothing is cancelled until the customer clicks \"Yes, cancel appointment\"."
 msgstr "Brevo zählt Öffnungen und Klicks, auch bei Buchungsmails. Abschalten geht nur im Enterprise-Tarif. Der Absage-Link bleibt sicher: Abgesagt wird erst mit dem Klick auf „Ja, Termin absagen“."
 
-#: includes/class-ffb-brevo-mails.php:1438
+#: includes/class-ffb-brevo-mails.php:1455
 msgid "With a Brevo template the plugin schedules the reminder at Brevo up to 72 hours ahead. Brevo then sends it on time, even if nobody visits the website."
 msgstr "Mit einer Brevo-Vorlage plant das Plugin die Erinnerung bis zu 72 Stunden vorher bei Brevo ein. Brevo verschickt sie dann pünktlich, auch wenn niemand die Website besucht."
 
 #. translators: %s: error message
-#: includes/class-ffb-brevo-mails.php:1491
+#: includes/class-ffb-brevo-mails.php:1508
 #, php-format
 msgid "Brevo did not create the template: %s"
 msgstr "Brevo hat die Vorlage nicht angelegt: %s"
 
 #. translators: 1: template ID, 2: error message
-#: includes/class-ffb-brevo-mails.php:1498
+#: includes/class-ffb-brevo-mails.php:1515
 #, php-format
 msgid "Template #%1$d created in Brevo, but not selected: %2$s"
 msgstr "Vorlage #%1$d ist in Brevo angelegt, aber nicht ausgewählt: %2$s"
 
 #. translators: %d: template ID
-#: includes/class-ffb-brevo-mails.php:1505
+#: includes/class-ffb-brevo-mails.php:1522
 #, php-format
 msgid "Template #%d created in Brevo and selected. You can change its design in the Brevo editor."
 msgstr "Vorlage #%d ist in Brevo angelegt und ausgewählt. Das Design änderst du im Editor von Brevo."
 
-#: includes/class-ffb-brevo-mails.php:1657
+#: includes/class-ffb-brevo-mails.php:1674
 msgid "These Brevo templates were not saved:"
 msgstr "Diese Brevo-Vorlagen wurden nicht gespeichert:"
 
 #. translators: 1: date and time, 2: error message
-#: includes/class-ffb-brevo-mails.php:1678
+#: includes/class-ffb-brevo-mails.php:1695
 #, php-format
 msgid "Fines Finest Booking: Brevo could not send a booking email on %1$s (%2$s). The plugin email went out instead. This notice disappears as soon as sending through Brevo works again."
 msgstr "Fines Finest Booking: Brevo konnte am %1$s eine Buchungsmail nicht verschicken (%2$s). Stattdessen ging die Plugin-Mail raus. Dieser Hinweis verschwindet, sobald der Versand über Brevo wieder klappt."
@@ -4002,30 +3998,30 @@ msgid "%s time"
 msgstr "Zeit in %s"
 
 #. translators: %s: link with the text "Cancel appointment"
-#: includes/class-ffb-mailer.php:1076
+#: includes/class-ffb-mailer.php:1098
 #, php-format
 msgid "Need to call it off? %s"
 msgstr "Kommt etwas dazwischen? %s"
 
 #. translators: 1: link with the text "Reschedule here", 2: link with the text "Cancel here"
-#: includes/class-ffb-mailer.php:1208
+#: includes/class-ffb-mailer.php:1230
 #, php-format
 msgid "Does it no longer fit? %1$s or %2$s"
 msgstr "Passt es doch nicht? %1$s oder %2$s"
 
-#: includes/class-ffb-mailer.php:1209
+#: includes/class-ffb-mailer.php:1231
 msgid "Reschedule here"
 msgstr "Hier verschieben"
 
 #. translators: 1: link with the text "Reschedule appointment", 2: link with the text "Cancel appointment"
 #: includes/class-ffb-brevo-mails.php:635
-#: includes/class-ffb-mailer.php:1215
+#: includes/class-ffb-mailer.php:1237
 #, php-format
 msgid "If it no longer fits, please change it in time: %1$s or %2$s"
 msgstr "Passt es doch nicht, ändere es bitte rechtzeitig: %1$s oder %2$s"
 
 #: includes/class-ffb-brevo-mails.php:636
-#: includes/class-ffb-mailer.php:1216
+#: includes/class-ffb-mailer.php:1238
 #: includes/class-ffb-shortcode.php:304
 #: includes/class-ffb-shortcode.php:968
 msgid "Reschedule appointment"
@@ -4400,7 +4396,7 @@ msgid "Message from the host"
 msgstr "Deine Nachricht zur Absage"
 
 #: includes/class-ffb-placeholders.php:106
-#: includes/class-ffb-privacy.php:113
+#: includes/class-ffb-privacy.php:114
 msgid "Previous appointment"
 msgstr "Vorheriger Termin"
 
@@ -4431,19 +4427,19 @@ msgstr "l, j. F"
 msgid "on %1$s, at %2$s"
 msgstr "am %1$s um %2$s Uhr"
 
-#: includes/class-ffb-privacy.php:181
+#: includes/class-ffb-privacy.php:182
 msgid "Fines Finest Booking: The bookings are deleted, and so are reminders scheduled at Brevo. The contact in your Brevo account stays. Delete it there if needed."
 msgstr "Fines Finest Booking: Die Buchungen sind gelöscht, bei Brevo eingeplante Erinnerungen auch. Der Kontakt in deinem Brevo-Konto bleibt. Lösch ihn bei Bedarf dort."
 
-#: includes/class-ffb-rest.php:639
+#: includes/class-ffb-rest.php:674
 msgid "You cannot switch to this appointment type."
 msgstr "Zu diesem Termintyp kannst du nicht wechseln."
 
-#: includes/class-ffb-rest.php:720
+#: includes/class-ffb-rest.php:755
 msgid "Your appointment has been moved. You will get an email with the new time shortly."
 msgstr "Dein Termin ist verschoben. Du bekommst gleich eine E-Mail mit der neuen Zeit."
 
-#: includes/class-ffb-rest.php:760
+#: includes/class-ffb-rest.php:795
 msgid "The appointment is cancelled. The email has been sent."
 msgstr "Der Termin ist abgesagt. Die E-Mail ist raus."
 
@@ -4513,7 +4509,7 @@ msgstr "die Person"
 msgid "Without a selected list the contact is created in Brevo, but it is not added to a list."
 msgstr "Ohne gewählte Liste legt das Plugin den Kontakt in Brevo an, er landet aber in keiner Liste."
 
-#: includes/class-ffb-privacy.php:180
+#: includes/class-ffb-privacy.php:181
 msgid "Fines Finest Booking: The bookings are deleted. Brevo did not delete a scheduled reminder yet, the plugin tries again every hour. The contact in your Brevo account stays. Delete it there if needed."
 msgstr "Fines Finest Booking: Die Buchungen sind gelöscht. Eine eingeplante Erinnerung hat Brevo noch nicht gelöscht, das Plugin versucht es jede Stunde erneut. Der Kontakt in deinem Brevo-Konto bleibt. Lösch ihn bei Bedarf dort."
 
@@ -4529,49 +4525,44 @@ msgstr "Ein Formular in Brevo brauchst du nicht. Das Buchungsformular überträg
 msgid "Test connection also checks the contact fields in your Brevo account and creates missing ones: first name, last name, appointment type, appointment date, source, date of the next appointment and status."
 msgstr "„Verbindung testen“ prüft auch die Kontaktfelder in deinem Brevo-Konto und legt fehlende an: Vorname, Nachname, Termintyp, Termindatum, Quelle, Datum des nächsten Termins und Status."
 
-#: includes/class-ffb-brevo-mails.php:922
+#: includes/class-ffb-brevo-mails.php:925
 msgid "Brevo does not accept the API key"
 msgstr "Brevo nimmt den API-Schlüssel nicht an"
 
 #. translators: %s: error message
-#: includes/class-ffb-brevo-mails.php:925
+#: includes/class-ffb-brevo-mails.php:928
 #, php-format
 msgid "The booking plugin could not schedule a reminder at Brevo. Brevo reports: %s"
 msgstr "Das Buchungs-Plugin konnte eine Erinnerung nicht bei Brevo einplanen. Brevo meldet: %s"
 
-#: includes/class-ffb-brevo-mails.php:927
+#: includes/class-ffb-brevo-mails.php:930
 msgid "Until this is fixed, the plugin sends reminders itself at the reminder time. Please check the API key and the setting \"Authorised IPs\" in Brevo. You get this email at most once a day."
 msgstr "Bis das behoben ist, verschickt das Plugin Erinnerungen zum Erinnerungszeitpunkt selbst. Prüf bitte in Brevo den API-Schlüssel und die Einstellung „Autorisierte IP-Adressen“. Diese E-Mail bekommst du höchstens einmal am Tag."
 
 #. translators: %d: booking ID
-#: includes/class-ffb-brevo-mails.php:1009
+#: includes/class-ffb-brevo-mails.php:1012
 #, php-format
 msgid "Brevo, booking #%d: a reminder is still scheduled at Brevo, but no API key is saved, so the plugin cannot delete it."
 msgstr "Brevo, Buchung #%d: Bei Brevo ist noch eine Erinnerung eingeplant. Es ist kein API-Schlüssel gespeichert, das Plugin kann sie deshalb nicht löschen."
 
-#: includes/class-ffb-brevo-mails.php:1014
-#: includes/class-ffb-brevo-mails.php:1063
+#: includes/class-ffb-brevo-mails.php:1080
 msgid "Reminder still scheduled at Brevo"
 msgstr "Bei Brevo ist noch eine Erinnerung eingeplant"
 
 #. translators: %d: booking ID
-#: includes/class-ffb-brevo-mails.php:1017
+#: includes/class-ffb-brevo-mails.php:1026
 #, php-format
 msgid "Booking #%d was cancelled or moved. A reminder for it is still scheduled at Brevo, but no Brevo API key is saved, so the plugin cannot delete it."
 msgstr "Buchung #%d wurde abgesagt oder verschoben. Bei Brevo ist dazu noch eine Erinnerung eingeplant. Es ist kein Brevo-API-Schlüssel gespeichert, das Plugin kann sie deshalb nicht löschen."
 
-#: includes/class-ffb-brevo-mails.php:1019
-msgid "Please delete the scheduled email in Brevo under Transactional, Logs, or save the API key again and cancel once more. Otherwise the reminder goes out with the old details."
-msgstr "Lösch die eingeplante E-Mail bitte in Brevo unter Transaktional, Logs. Oder speichere den API-Schlüssel wieder und sag noch einmal ab. Sonst geht die Erinnerung mit den alten Angaben raus."
-
 #. translators: %s: booking numbers, e.g. "#12, #15"
-#: includes/class-ffb-brevo-mails.php:1066
+#: includes/class-ffb-brevo-mails.php:1083
 #, php-format
 msgid "The Brevo API key was removed or replaced. Brevo did not delete the scheduled reminders for these bookings: %s. Brevo will still send them."
 msgstr "Der Brevo-API-Schlüssel wurde entfernt oder ersetzt. Die eingeplanten Erinnerungen zu diesen Buchungen hat Brevo nicht gelöscht: %s. Brevo verschickt sie noch."
 
 #. translators: %d: template ID
-#: includes/class-ffb-brevo-mails.php:1503
+#: includes/class-ffb-brevo-mails.php:1520
 #, php-format
 msgid "Template #%d already exists in Brevo and is now selected."
 msgstr "Vorlage #%d gibt es in Brevo schon, sie ist jetzt ausgewählt."
@@ -4604,38 +4595,52 @@ msgstr "Die Erinnerungszeit lag unter dem Minimum und steht jetzt auf %d Minuten
 msgid "The reminder time was above the maximum and is now %d days before the appointment."
 msgstr "Die Erinnerungszeit lag über dem Maximum und steht jetzt auf %d Tage vor dem Termin."
 
-#: includes/class-ffb-privacy.php:110
+#: includes/class-ffb-privacy.php:111
 msgid "Rescheduled on"
 msgstr "Verschoben am"
 
-#: includes/class-ffb-privacy.php:117
+#: includes/class-ffb-privacy.php:118
 msgid "Cancelled by"
 msgstr "Abgesagt von"
 
-#: includes/class-ffb-privacy.php:117
+#: includes/class-ffb-privacy.php:118
 msgid "the host"
 msgstr "der Person, bei der gebucht wurde"
 
-#: includes/class-ffb-privacy.php:117
+#: includes/class-ffb-privacy.php:118
 msgid "the person who booked"
 msgstr "der Person, die gebucht hat"
 
-#: includes/class-ffb-privacy.php:120
+#: includes/class-ffb-privacy.php:121
 msgid "Message with the cancellation"
 msgstr "Nachricht zur Absage"
 
-#: includes/class-ffb-privacy.php:217
-msgid "Your name, your email address, your phone number if given, the appointment type, the day of the appointment and its status are also stored as a contact with Brevo (Brevo SAS, Paris, France), the service I use for emails and contacts."
-msgstr "Dein Name, deine E-Mail-Adresse, deine Telefonnummer, falls angegeben, der Termintyp, der Tag des Termins und sein Status werden außerdem als Kontakt bei Brevo gespeichert (Brevo SAS, Paris, Frankreich). Brevo nutze ich für E-Mails und Kontakte."
-
-#: includes/class-ffb-privacy.php:218
+#: includes/class-ffb-privacy.php:219
 msgid "If I send emails about your appointment through Brevo, your name, your email address and the appointment details are transmitted to Brevo for this. Brevo measures whether the email was opened and links were clicked. A reminder can be scheduled at Brevo ahead of time and is deleted there when you cancel or move the appointment."
 msgstr "Verschicke ich E-Mails zu deinem Termin über Brevo, gehen dafür dein Name, deine E-Mail-Adresse und die Termindaten an Brevo. Brevo misst, ob die E-Mail geöffnet und Links geklickt wurden. Eine Erinnerung kann vorab bei Brevo eingeplant sein. Sie wird dort gelöscht, wenn du den Termin absagst oder verschiebst."
 
-#: includes/class-ffb-privacy.php:233
+#: includes/class-ffb-privacy.php:234
 msgid "Booking data is not deleted automatically. I delete it when it is no longer needed. You can request access to or deletion of your data at any time."
 msgstr "Buchungsdaten werden nicht automatisch gelöscht. Ich lösche sie, sobald ich sie nicht mehr brauche. Du kannst jederzeit Auskunft über deine Daten oder ihre Löschung verlangen."
 
-#: includes/class-ffb-rest.php:684
+#: includes/class-ffb-rest.php:719
 msgid "This appointment has been moved several times in the last hour. Please try again later or get in touch directly."
 msgstr "Dieser Termin wurde in der letzten Stunde schon mehrmals verschoben. Versuch es bitte später noch einmal oder melde dich direkt."
+
+#: includes/class-ffb-admin.php:1472
+msgid "Brevo has an API key but no list. Contacts are created, but they are not added to any list."
+msgstr "Brevo hat einen API-Schlüssel, aber keine Liste. Kontakte werden angelegt, landen aber in keiner Liste."
+
+#. translators: %d: booking ID
+#: includes/class-ffb-brevo-mails.php:1021
+#, php-format
+msgid "Reminder still scheduled at Brevo (booking #%d)"
+msgstr "Bei Brevo ist noch eine Erinnerung eingeplant (Buchung #%d)"
+
+#: includes/class-ffb-brevo-mails.php:1028
+msgid "Please delete the scheduled email in Brevo under Transactional, Logs. Otherwise the reminder goes out with the old details."
+msgstr "Lösch die eingeplante E-Mail bitte in Brevo unter Transaktional, Logs. Sonst geht die Erinnerung mit den alten Angaben raus."
+
+#: includes/class-ffb-privacy.php:218
+msgid "Your name, your email address, your phone number if given, the appointment type, the day of the appointment, its status and the page or ad you booked from are also stored as a contact with Brevo (Brevo SAS, Paris, France), the service I use for emails and contacts."
+msgstr "Dein Name, deine E-Mail-Adresse, deine Telefonnummer, falls angegeben, der Termintyp, der Tag des Termins, sein Status und die Seite oder Anzeige, über die du gebucht hast, werden außerdem als Kontakt bei Brevo gespeichert (Brevo SAS, Paris, Frankreich). Brevo nutze ich für E-Mails und Kontakte."

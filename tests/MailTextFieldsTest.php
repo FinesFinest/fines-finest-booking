@@ -31,6 +31,8 @@ class MailTextFieldsTest extends TestCase {
 	 */
 	public function test_und_zeichen_im_feld() {
 		$this->assertSame( 'Tom & Jerry <strong>fett</strong>', FFBooking_Mail_Texts::for_field( 'Tom &amp; Jerry <strong>fett</strong>' ) );
+		$this->assertSame( 'Ich <3 Kaffee, 2 > 1', FFBooking_Mail_Texts::for_field( 'Ich &lt;3 Kaffee, 2 &gt; 1' ), 'Nachpruefung: auch < und >.' );
+		$this->assertSame( 'Schreib &lt; so', FFBooking_Mail_Texts::for_field( 'Schreib &amp;lt; so' ), 'Ein getipptes &lt; bleibt Text.' );
 
 		$GLOBALS['ffbooking_test_options']['ffbooking_mail_texts'] = array( 'confirmation' => array( 'intro' => 'Tom &amp; Jerry freuen sich' ) );
 		$html = $this->card( 'confirmation' );

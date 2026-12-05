@@ -107,7 +107,8 @@ class FFBooking_Privacy {
 				$more[ __( 'Source', 'fines-finest-booking' ) ] = (string) $row['source'];
 			}
 			if ( ! empty( $row['rescheduled_at'] ) ) {
-				$more[ __( 'Rescheduled on', 'fines-finest-booking' ) ] = (string) $row['rescheduled_at'];
+				// Gespeichert in UTC, gezeigt wie die anderen Zeiten in der Zeitzone der Website.
+				$more[ __( 'Rescheduled on', 'fines-finest-booking' ) ] = FFBooking_Mailer::format_datetime( (string) $row['rescheduled_at'] );
 				$previous = FFBooking_Bookings::decode_previous( $row );
 				if ( $previous ) {
 					$more[ __( 'Previous appointment', 'fines-finest-booking' ) ] = FFBooking_Mailer::format_datetime( $previous['start_utc'] );
@@ -214,7 +215,7 @@ class FFBooking_Privacy {
 		$content .= '<p>' . esc_html__( 'The legal basis is Art. 6 (1) (b) GDPR (steps prior to entering into a contract) and your consent under Art. 6 (1) (a) GDPR.', 'fines-finest-booking' ) . '</p>';
 		$content .= '<p>' . esc_html__( 'The appointment is also added to my Google Calendar. Your name, your email address and your answers from the form are transmitted to Google for this. The provider is Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland. If the appointment takes place via Google Meet, a video call link is created as well.', 'fines-finest-booking' ) . '</p>';
 		if ( FFBooking_Brevo::is_configured() ) {
-			$content .= '<p>' . esc_html__( 'Your name, your email address, your phone number if given, the appointment type, the day of the appointment and its status are also stored as a contact with Brevo (Brevo SAS, Paris, France), the service I use for emails and contacts.', 'fines-finest-booking' ) . '</p>';
+			$content .= '<p>' . esc_html__( 'Your name, your email address, your phone number if given, the appointment type, the day of the appointment, its status and the page or ad you booked from are also stored as a contact with Brevo (Brevo SAS, Paris, France), the service I use for emails and contacts.', 'fines-finest-booking' ) . '</p>';
 			$content .= '<p>' . esc_html__( 'If I send emails about your appointment through Brevo, your name, your email address and the appointment details are transmitted to Brevo for this. Brevo measures whether the email was opened and links were clicked. A reminder can be scheduled at Brevo ahead of time and is deleted there when you cancel or move the appointment.', 'fines-finest-booking' ) . '</p>';
 		}
 		if ( FFBooking_Campaign::enabled() ) {

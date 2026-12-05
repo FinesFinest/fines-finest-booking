@@ -48,6 +48,36 @@ class BrevoScheduleErrorsTest extends FFBooking_Brevo_Test_Case {
 	}
 
 	/**
+	 * Nachpruefung: 402 und 404 (etwa geloeschte Vorlage, leeres Guthaben) gelten wie 400 als Ablehnung
+	 * dieser Anfrage. Sonst liefe jeder Cron-Lauf in dieselbe Pause und alle Mails gingen so lange als
+	 * Plugin-Mail raus.
+	 */
+	#[PHPUnit\Framework\Attributes\DataProvider( 'ablehnungen' )]
+	public function test_andere_4xx_sind_eine_ablehnung_ohne_pause( $status ) {
+		$this->choose( array( 'reminder' => 12 ) );
+		$GLOBALS['ffbooking_test_http'] = array( array( $status, array( 'message' => 'nope' ) ) );
+
+		FFBooking_Brevo_Mails::maybe_schedule( $this->booking(), PlaceholdersTest::event() );
+
+		$this->assertSame( 'rejected', end( $this->db->updates )['data']['brevo_reminder_id'] );
+		$this->assertFalse( FFBooking_Brevo_Mails::paused() );
+	}
+
+	public static function ablehnungen() {
+		return array( array( 400 ), array( 402 ), array( 404 ), array( 422 ) );
+	}
+
+	public function test_serverfehler_bleibt_eine_stoerung() {
+		$this->choose( array( 'reminder' => 12 ) );
+		$GLOBALS['ffbooking_test_http'] = array( array( 503, array( 'message' => 'down' ) ) );
+
+		FFBooking_Brevo_Mails::maybe_schedule( $this->booking(), PlaceholdersTest::event() );
+
+		$this->assertSame( '', end( $this->db->updates )['data']['brevo_reminder_id'] );
+		$this->assertTrue( FFBooking_Brevo_Mails::paused() );
+	}
+
+	/**
 	 * Ein Cron-Lauf bricht nach der ersten Stoerung ab, statt jede Buchung zu markieren.
 	 */
 	public function test_cron_bricht_nach_der_ersten_stoerung_ab() {

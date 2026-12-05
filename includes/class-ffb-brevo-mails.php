@@ -901,8 +901,11 @@ class FFBooking_Brevo_Mails {
 
 		// Zurueck auf offen: Der Cron verschickt die Erinnerung zum Zeitpunkt selbst.
 		$error = is_wp_error( $result ) ? $result : self::http_error( $result );
-		if ( ! is_wp_error( $result ) && 400 === (int) $result['status'] ) {
-			// Brevo lehnt genau diese Anfrage ab, etwa weil der Zeitpunkt zu weit in der Zukunft liegt. Nicht noch einmal versuchen.
+		$status = is_wp_error( $result ) ? 0 : (int) $result['status'];
+		if ( $status >= 400 && $status < 500 && ! in_array( $status, array( 401, 403, 429 ), true ) ) {
+			// Brevo lehnt genau diese Anfrage ab, etwa weil der Zeitpunkt zu weit in der Zukunft liegt oder die
+			// Vorlage fehlt. Nicht noch einmal versuchen, der Cron verschickt selbst. Nur ein abgelehnter
+			// Schluessel (401, 403), zu viele Anfragen (429) und Serverfehler gelten als Stoerung mit Pause.
 			FFBooking_Bookings::set_reminder( $id, FFBooking_Cron::STATE_OPEN, self::REJECTED );
 			FFBooking_Google::log(
 				sprintf(
@@ -1010,13 +1013,19 @@ class FFBooking_Brevo_Mails {
 				$nr
 			)
 		);
+		// Die Buchungsnummer steht im Betreff: notify_tech() drosselt je Betreff, ein zweiter Fall am selben
+		// Tag bekaeme sonst keine Mail.
 		FFBooking_Mailer::notify_tech(
-			__( 'Reminder still scheduled at Brevo', 'fines-finest-booking' ),
+			sprintf(
+				/* translators: %d: booking ID */
+				__( 'Reminder still scheduled at Brevo (booking #%d)', 'fines-finest-booking' ),
+				$nr
+			),
 			sprintf(
 				/* translators: %d: booking ID */
 				__( 'Booking #%d was cancelled or moved. A reminder for it is still scheduled at Brevo, but no Brevo API key is saved, so the plugin cannot delete it.', 'fines-finest-booking' ),
 				$nr
-			) . "\n\n" . __( 'Please delete the scheduled email in Brevo under Transactional, Logs, or save the API key again and cancel once more. Otherwise the reminder goes out with the old details.', 'fines-finest-booking' )
+			) . "\n\n" . __( 'Please delete the scheduled email in Brevo under Transactional, Logs. Otherwise the reminder goes out with the old details.', 'fines-finest-booking' )
 		);
 	}
 
@@ -1055,7 +1064,15 @@ class FFBooking_Brevo_Mails {
 				$failed[] = (int) $row['id'];
 			}
 		}
-		// Die Warteliste gehoert zum alten Schluessel.
+		// Die Warteliste gehoert zum alten Schluessel: ein letzter Loeschversuch, solange er noch gilt.
+		// Was dann noch wartet, laesst sich nicht mehr loeschen und wird mit gemeldet.
+		self::retry_deletes( true );
+		foreach ( self::pending() as $item ) {
+			if ( ! empty( $item['booking'] ) ) {
+				$failed[] = (int) $item['booking'];
+			}
+		}
+		$failed = array_values( array_unique( $failed ) );
 		delete_option( self::PENDING_OPTION );
 
 		if ( $failed ) {

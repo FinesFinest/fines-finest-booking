@@ -38,7 +38,8 @@ class PrivacyTextTest extends FFBooking_Brevo_Test_Case {
 		$item = FFBooking_Privacy::export( 'sophie@example.com' )['data'][0];
 
 		$this->assertSame( 'Startseite / meta / anzeige-01', $this->field( $item, 'Source' ) );
-		$this->assertSame( '2026-02-25 08:00:00', $this->field( $item, 'Rescheduled on' ) );
+		$this->assertSame( FFBooking_Mailer::format_datetime( '2026-02-25 08:00:00' ), $this->field( $item, 'Rescheduled on' ), 'Wie die anderen Zeiten in der Zeitzone der Website, nicht roh in UTC.' );
+		$this->assertNotSame( '2026-02-25 08:00:00', $this->field( $item, 'Rescheduled on' ) );
 		$this->assertNotNull( $this->field( $item, 'Previous appointment' ) );
 		$this->assertSame( 'the host', $this->field( $item, 'Cancelled by' ) );
 		$this->assertSame( 'Ich bin leider krank.', $this->field( $item, 'Message with the cancellation' ) );
@@ -64,6 +65,7 @@ class PrivacyTextTest extends FFBooking_Brevo_Test_Case {
 		$GLOBALS['ffbooking_test_settings']['retention_days'] = 730;
 		$text = FFBooking_Privacy::policy_text();
 		$this->assertStringContainsString( 'stored as a contact with Brevo', $text );
+		$this->assertStringContainsString( 'the page or ad you booked from', $text, 'Die Quelle geht als FFB_QUELLE an Brevo.' );
 		$this->assertStringContainsString( 'Brevo measures whether the email was opened', $text );
 		$this->assertStringNotContainsString( 'if this is switched on', $text );
 		$this->assertStringContainsString( 'after 730 days', $text );

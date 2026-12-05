@@ -355,14 +355,16 @@ class FFBooking_Mail_Texts {
 	const EMPTYABLE = array( 'intro', 'outro' );
 
 	/**
-	 * Gespeicherter Text fuer ein Eingabefeld. Gespeichert ist HTML, ein "&" steht dort als "&amp;".
-	 * Im Feld soll wieder "&" stehen, sonst sieht man nach dem Speichern "&amp;".
+	 * Gespeicherter Text fuer ein Eingabefeld. Gespeichert ist HTML, "&", "<" und ">" stehen dort maskiert.
+	 * Im Feld sollen wieder die Zeichen stehen, sonst sieht man nach dem Speichern "&amp;" oder "&lt;3".
 	 *
 	 * @param string $text Gespeicherter Text.
 	 * @return string
 	 */
 	public static function for_field( $text ) {
-		return str_replace( '&amp;', '&', (string) $text );
+		// Auch "<" und ">": Ein "<3" stand sonst nach dem Speichern als "&lt;3" im Feld. "&amp;" zuletzt,
+		// damit ein getipptes "&lt;" (gespeichert als "&amp;lt;") nicht zum Zeichen wird.
+		return str_replace( array( '&lt;', '&gt;', '&amp;' ), array( '<', '>', '&' ), (string) $text );
 	}
 
 	/**

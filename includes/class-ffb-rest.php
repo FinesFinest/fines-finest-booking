@@ -234,7 +234,30 @@ class FFBooking_Rest {
 	 * @return bool
 	 */
 	public static function move_limit_reached( $booking_id ) {
-		return (int) get_transient( 'ffbooking_rl_move_' . (int) $booking_id ) >= self::MOVE_LIMIT;
+		return count( self::recent_moves( $booking_id ) ) >= self::MOVE_LIMIT;
+	}
+
+	/**
+	 * Zeitpunkte, zu denen die Buchung in der letzten Stunde verschoben wurde.
+	 *
+	 * Gemerkt werden die Zeitpunkte, nicht nur eine Zahl: Sonst finge die Stunde mit jedem Verschieben
+	 * neu an und fuenf Mal ueber einen Tag verteilt sperrten auch.
+	 *
+	 * @param int $booking_id Buchungs-ID.
+	 * @return int[] Zeitstempel.
+	 */
+	protected static function recent_moves( $booking_id ) {
+		$moves = get_transient( 'ffbooking_rl_move_' . (int) $booking_id );
+		$since = ffbooking_now_utc()->getTimestamp() - HOUR_IN_SECONDS;
+
+		return array_values(
+			array_filter(
+				is_array( $moves ) ? array_map( 'intval', $moves ) : array(),
+				static function ( $time ) use ( $since ) {
+					return $time > $since;
+				}
+			)
+		);
 	}
 
 	/**
@@ -243,8 +266,9 @@ class FFBooking_Rest {
 	 * @param int $booking_id Buchungs-ID.
 	 */
 	public static function count_move( $booking_id ) {
-		$key = 'ffbooking_rl_move_' . (int) $booking_id;
-		set_transient( $key, (int) get_transient( $key ) + 1, HOUR_IN_SECONDS );
+		$moves   = self::recent_moves( $booking_id );
+		$moves[] = ffbooking_now_utc()->getTimestamp();
+		set_transient( 'ffbooking_rl_move_' . (int) $booking_id, $moves, HOUR_IN_SECONDS );
 	}
 
 	/**
@@ -260,6 +284,7 @@ class FFBooking_Rest {
 	 */
 	public static function in_booking_locale( $token, $callback ) {
 		$switched = false;
+		$before   = null;
 		$token    = (string) $token;
 
 		if ( '' !== $token && function_exists( 'switch_to_locale' ) && function_exists( 'determine_locale' ) ) {
@@ -267,7 +292,14 @@ class FFBooking_Rest {
 			if ( $booking ) {
 				$locale = FFBooking_Mailer::mail_locale( 'rescheduled', FFBooking_Event_Types::get( (int) $booking['event_type_id'] ) );
 				if ( determine_locale() !== $locale ) {
-					$switched = switch_to_locale( $locale );
+					// Die Sprache der Website merken: Mails an die Betreiber*in bleiben in ihr, auch wenn
+					// der Aufruf gleich in der Sprache des Termintyps laeuft.
+					$before                        = FFBooking_Mailer::$site_locale;
+					FFBooking_Mailer::$site_locale = FFBooking_Mailer::site_locale();
+					$switched                      = switch_to_locale( $locale );
+					if ( ! $switched ) {
+						FFBooking_Mailer::$site_locale = $before;
+					}
 				}
 			}
 		}
@@ -275,8 +307,11 @@ class FFBooking_Rest {
 		try {
 			return call_user_func( $callback );
 		} finally {
-			if ( $switched && function_exists( 'restore_previous_locale' ) ) {
-				restore_previous_locale();
+			if ( $switched ) {
+				FFBooking_Mailer::$site_locale = $before;
+				if ( function_exists( 'restore_previous_locale' ) ) {
+					restore_previous_locale();
+				}
 			}
 		}
 	}

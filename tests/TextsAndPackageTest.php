@@ -36,6 +36,7 @@ class TextsAndPackageTest extends TestCase {
 		$this->assertStringNotContainsString( 'the reminder and the cancellation email itself, with or without Brevo.', $code, 'Der alte Satz kannte die Vorlagen nicht.' );
 		$this->assertStringContainsString( 'go out as your own Brevo templates instead. You choose them in the tab Emails.', $code );
 		$this->assertStringContainsString( 'date of the next appointment and status.', $code );
+		$this->assertStringNotContainsString( 'No contacts are created this way', $code, 'Der Einrichtungsstand sagte das Gegenteil des Codes.' );
 	}
 
 	/**
@@ -59,6 +60,9 @@ class TextsAndPackageTest extends TestCase {
 		$this->assertStringNotContainsString( 'Brevo-Vorlage (5d)', $doc );
 		$this->assertStringNotContainsString( 'legt das Plugin keine Kontakte an', $doc );
 		$this->assertStringNotContainsString( 'Schalte es in Brevo ab', $doc );
+		$this->assertStringNotContainsString( 'das Klick- und Öffnungs-Tracking ab', $doc, 'Abschalten geht nur im Enterprise-Tarif.' );
+		$this->assertStringNotContainsString( 'legt fehlende als **Text** an', $doc, 'FFB_TERMIN_DATUM entsteht als Datum.' );
+		$this->assertStringContainsString( '„Neue Buchung“ und „Verschoben“ an dich', $doc );
 		$this->assertStringContainsString( 'Bestätigung, Erinnerung, Verschoben und Absage', $doc, 'Vier Vorlagen, nicht drei.' );
 		$this->assertStringContainsString( '**Verschieben und Absagen.**', $doc );
 		$this->assertStringContainsString( '**Reiter E-Mails (ab 1.9.0).**', $doc );

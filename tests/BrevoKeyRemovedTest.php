@@ -25,6 +25,12 @@ class BrevoKeyRemovedTest extends FFBooking_Brevo_Test_Case {
 		$this->assertSame( 'tech@example.com', $GLOBALS['ffbooking_test_mails'][0]['to'] );
 		$this->assertStringContainsString( 'Reminder still scheduled at Brevo', $this->mail_subjects()[0] );
 		$this->assertStringContainsString( '#42', $GLOBALS['ffbooking_test_mails'][0]['body'] );
+		$this->assertStringContainsString( '(booking #42)', $this->mail_subjects()[0], 'Nummer im Betreff: Ein zweiter Fall am selben Tag wird nicht gedrosselt.' );
+		$this->assertStringNotContainsString( 'cancel once more', $GLOBALS['ffbooking_test_mails'][0]['body'], 'Den Weg gibt es nicht.' );
+
+		// Zweiter Fall am selben Tag: eigene Mail.
+		FFBooking_Brevo_Mails::on_cancelled( $this->booking( array( 'id' => 43, 'status' => 'cancelled', 'reminder_state' => 'scheduled', 'brevo_reminder_id' => 'm-2' ) ), 'client' );
+		$this->assertCount( 2, $GLOBALS['ffbooking_test_mails'] );
 	}
 
 	public function test_verschieben_ohne_schluessel_meldet() {
@@ -53,15 +59,23 @@ class BrevoKeyRemovedTest extends FFBooking_Brevo_Test_Case {
 				array( 'id' => '6', 'status' => 'confirmed', 'reminder_at' => '2026-03-03 09:00:00', 'reminder_state' => 'scheduled', 'brevo_reminder_id' => 'm-6' ),
 			),
 		);
-		$GLOBALS['ffbooking_test_http'] = array( array( 204, null ), array( 500, array( 'message' => 'down' ) ) );
-		update_option( FFBooking_Brevo_Mails::PENDING_OPTION, array( 'alt' => array( 'booking' => 1, 'at' => 0 ) ) );
+		// Zwei Buchungen (eine laesst sich loeschen, eine nicht), dazu zwei Eintraege in der Warteliste.
+		$GLOBALS['ffbooking_test_http'] = array( array( 204, null ), array( 500, array( 'message' => 'down' ) ), array( 204, null ), array( 500, array( 'message' => 'down' ) ) );
+		update_option(
+			FFBooking_Brevo_Mails::PENDING_OPTION,
+			array(
+				'alt-weg'    => array( 'booking' => 1, 'at' => $this->utc( '2026-03-05 09:00:00' ) ),
+				'alt-bleibt' => array( 'booking' => 2, 'at' => $this->utc( '2026-03-05 09:00:00' ) ),
+			)
+		);
 
 		$failed = FFBooking_Brevo_Mails::release_scheduled();
 
-		$this->assertSame( array( 6 ), $failed );
+		$this->assertSame( array( 6, 2 ), $failed, 'Auch was in der Warteliste nicht mehr zu loeschen war.' );
 		$this->assertStringContainsString( "reminder_state = 'scheduled'", $this->db->queries[0] );
 		$this->assertStringContainsString( "reminder_at > '2026-03-01 12:00:00'", $this->db->queries[0], 'Nur, was Brevo noch nicht verschickt hat.' );
-		$this->assertSame( array( 'DELETE', 'DELETE' ), array_column( $this->calls(), 'method' ) );
+		$this->assertSame( array( 'DELETE', 'DELETE', 'DELETE', 'DELETE' ), array_column( $this->calls(), 'method' ), 'Die Warteliste bekommt einen letzten Versuch.' );
+		$this->assertStringEndsWith( '/smtp/email/alt-weg', $this->calls()[2]['url'] );
 		$this->assertStringEndsWith( '/smtp/email/m-5', $this->calls()[0]['url'] );
 
 		$this->assertCount( 1, $this->db->updates, 'Nur die geloeschte wird wieder offen.' );
@@ -70,7 +84,7 @@ class BrevoKeyRemovedTest extends FFBooking_Brevo_Test_Case {
 
 		$this->assertSame( array(), FFBooking_Brevo_Mails::pending(), 'Die Warteliste gehoerte zum alten Schluessel.' );
 		$this->assertCount( 1, $GLOBALS['ffbooking_test_mails'] );
-		$this->assertStringContainsString( '#6', $GLOBALS['ffbooking_test_mails'][0]['body'] );
+		$this->assertStringContainsString( '#6, #2', $GLOBALS['ffbooking_test_mails'][0]['body'] );
 	}
 
 	public function test_ohne_schluessel_gibt_es_nichts_freizugeben() {

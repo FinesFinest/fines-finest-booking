@@ -911,7 +911,7 @@ class FFBooking_Mailer {
 	 * @return string Locale, etwa de_DE.
 	 */
 	public static function mail_locale( $mail_key, $event ) {
-		$site = function_exists( 'get_locale' ) ? (string) get_locale() : 'en_US';
+		$site = self::site_locale();
 		if ( FFBooking_Mail_Texts::is_operator( $mail_key ) || ! is_array( $event ) ) {
 			return $site;
 		}
@@ -919,6 +919,28 @@ class FFBooking_Mailer {
 		$language = isset( $event['mail_language'] ) ? (string) $event['mail_language'] : '';
 
 		return preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', $language ) ? $language : $site;
+	}
+
+	/**
+	 * Sprache der Website, wenn gerade jemand auf die Sprache eines Termintyps umgeschaltet hat.
+	 * FFBooking_Rest::in_booking_locale() merkt sie hier vor dem Umschalten und nimmt sie danach zurueck.
+	 *
+	 * @var string|null
+	 */
+	public static $site_locale = null;
+
+	/**
+	 * Sprache der Website. get_locale() liefert nach switch_to_locale() die umgeschaltete Sprache, die Mails
+	 * an die Betreiber*in kaemen dann in der Sprache des Termintyps. Darum zaehlt zuerst die gemerkte Sprache.
+	 *
+	 * @return string Locale, etwa de_DE.
+	 */
+	public static function site_locale() {
+		if ( is_string( self::$site_locale ) && '' !== self::$site_locale ) {
+			return self::$site_locale;
+		}
+
+		return function_exists( 'get_locale' ) ? (string) get_locale() : 'en_US';
 	}
 
 	/**
