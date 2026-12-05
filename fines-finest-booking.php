@@ -31,10 +31,10 @@ if ( ! defined( 'FFBOOKING_DONATE_URL' ) ) {
 }
 
 // Feedback-Formular auf fines-finest.com (Reiter "About & feedback"). Der Link schickt selbst keine Daten.
-// TODO BP-57: Adresse der Formularseite eintragen, sobald das Formular gebaut ist. Solange hier nur die
-// Startseite steht, blendet der Reiter den Link aus (FFBooking_Admin::feedback_url()).
+// Die Formularseite gibt es seit 05.12.2026 (BP-57). Steht hier nur eine Startseite, blendet der Reiter
+// den Link aus (FFBooking_Admin::feedback_url()).
 if ( ! defined( 'FFBOOKING_FEEDBACK_URL' ) ) {
-	define( 'FFBOOKING_FEEDBACK_URL', 'https://fines-finest.com/' );
+	define( 'FFBOOKING_FEEDBACK_URL', 'https://fines-finest.com/booking-feedback/' );
 }
 
 // Textwerte fuer Brevo-Vorlagen zusaetzlich maskieren? Ab Werk nein: Brevo maskiert {{ params.X }} selbst

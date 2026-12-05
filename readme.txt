@@ -44,7 +44,7 @@ All booking data lives in your own WordPress database. No third-party widget in 
 
 = External services =
 
-The plugin can talk to two external services and can show a link to a third. Nothing is sent until you connect them in the settings. The tab "About & feedback" in the settings contains plain links to wordpress.org, Google, PayPal and fines-finest.com. They send nothing until you click them.
+The plugin can talk to two external services and can show a link to a third. Nothing is sent until you connect them in the settings. The tab "About & feedback" in the settings contains plain links to wordpress.org, Google, PayPal and fines-finest.com. They send nothing until you click them. The link to the feedback form carries the plugin version (for example `?v=1.9.0`) and nothing else.
 
 * **Google Calendar API** (Google LLC): reads busy times from the calendars you select, creates, changes and deletes calendar events for bookings and creates Google Meet links. Sent per booking: date and time, the client's name and email address and the appointment type. The event description contains the email address, the phone number if given, the answers to extra questions, the booking source and the address of your website. When you click "Check with Google" or "Check connection" in the setup assistant, or "Check and save" on the setup page of "Setup by link", the plugin also sends your own client ID and client secret to Google's sign-in service (oauth2.googleapis.com, accounts.google.com) to see whether Google accepts them. Nobody is signed in and no booking data is sent. While Google Calendar is connected, the plugin asks Google once an hour for the list of your calendars, so that it notices an ended connection even when nobody visits the booking page. No booking data is sent with it. [Terms](https://developers.google.com/terms), [Privacy](https://policies.google.com/privacy).
 * **Brevo API** (Brevo SAS, api.brevo.com): used only if you enter an API key. [Terms](https://www.brevo.com/legal/termsofuse/), [Privacy](https://www.brevo.com/legal/privacypolicy/). What the plugin sends and when:
@@ -142,7 +142,7 @@ The plugin re-encrypts the stored values on the next page load. Keep the key: if
 * New: "Add to Outlook calendar" in the confirmation.
 * The cancellation email to the client carries a calendar file that removes the appointment from the calendar again.
 * New setting "Technical notices to": the address for messages about problems, for example when Brevo rejects a template.
-* New tab "About & feedback" with links for ratings and the support forum. No notices on the dashboard and nothing in the frontend.
+* New tab "About & feedback" with links for ratings, the support forum and a feedback form. No notices on the dashboard and nothing in the frontend.
 * The WordPress privacy tools now also delete a reminder that waits at Brevo.
 * The database gets new columns for all this. If the update of the tables fails, a notice in the backend names the missing columns and the plugin tries again on the next page load.
 * Uninstalling with "delete everything" also removes the settings of the Brevo templates.

@@ -24,6 +24,19 @@ class AboutPanelTest extends TestCase {
 	}
 
 	/**
+	 * BP-57: Die Formularseite steht als Adresse im Plugin, der Link traegt nur die Version.
+	 */
+	public function test_adresse_des_formulars_steht_im_plugin() {
+		$main = file_get_contents( ABSPATH . 'fines-finest-booking.php' );
+		$this->assertStringContainsString( "define( 'FFBOOKING_FEEDBACK_URL', 'https://fines-finest.com/booking-feedback/' );", $main );
+		$this->assertSame( 'https://fines-finest.com/booking-feedback/', FFBooking_Admin::feedback_url( 'https://fines-finest.com/booking-feedback/' ) );
+
+		$code = file_get_contents( ABSPATH . 'includes/class-ffb-admin.php' );
+		$this->assertStringContainsString( "add_query_arg( 'v', rawurlencode( FFBOOKING_VERSION ), \$feedback_url )", $code );
+		$this->assertSame( 1, substr_count( $code, 'add_query_arg( \'v\'' ), 'Ausser der Version haengt nichts am Link.' );
+	}
+
+	/**
 	 * Der Reiter fragt die Adresse ueber feedback_url() ab und zeigt Link und Satz nur mit Adresse.
 	 */
 	public function test_reiter_haengt_den_link_an_die_adresse() {

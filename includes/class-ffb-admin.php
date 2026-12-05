@@ -2983,6 +2983,10 @@ class FFBooking_Admin {
 		$review_url   = 'https://wordpress.org/support/plugin/fines-finest-booking/reviews/#new-post';
 		$google_url   = 'https://share.google/FSGKjoGcEkldpiQUQ';
 		$feedback_url = self::feedback_url();
+		if ( '' !== $feedback_url ) {
+			// Die Version reist im Link mit, damit eine Fehlermeldung ohne Rueckfrage einzuordnen ist. Sonst nichts.
+			$feedback_url = add_query_arg( 'v', rawurlencode( FFBOOKING_VERSION ), $feedback_url );
+		}
 		?>
 		<div class="ffb-panel ffb-about" data-ffb-panel="about">
 			<h2 id="ffb-about"><?php esc_html_e( 'About & feedback', 'fines-finest-booking' ); ?></h2>
