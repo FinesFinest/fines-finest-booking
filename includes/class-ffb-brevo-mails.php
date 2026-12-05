@@ -766,8 +766,8 @@ class FFBooking_Brevo_Mails {
 
 		// Zurueck auf offen: Der Cron verschickt die Erinnerung zum Zeitpunkt selbst.
 		$error = is_wp_error( $result ) ? $result : self::http_error( $result );
-		if ( ! is_wp_error( $result ) && $result['status'] >= 400 && $result['status'] < 500 ) {
-			// Brevo lehnt ab, etwa weil der Zeitpunkt zu weit in der Zukunft liegt. Nicht noch einmal versuchen.
+		if ( ! is_wp_error( $result ) && 400 === (int) $result['status'] ) {
+			// Brevo lehnt genau diese Anfrage ab, etwa weil der Zeitpunkt zu weit in der Zukunft liegt. Nicht noch einmal versuchen.
 			FFBooking_Bookings::set_reminder( $id, FFBooking_Cron::STATE_OPEN, self::REJECTED );
 			FFBooking_Google::log(
 				sprintf(
@@ -778,9 +778,20 @@ class FFBooking_Brevo_Mails {
 				)
 			);
 		} else {
-			// Nicht erreichbar: Pause, beim naechsten Lauf nach der Pause noch einmal.
+			// Nicht erreichbar, Schluessel abgelehnt (401, 403) oder zu viele Anfragen (429): Das liegt nicht an
+			// dieser Buchung. Pause, beim naechsten Lauf nach der Pause noch einmal.
 			FFBooking_Bookings::set_reminder( $id, FFBooking_Cron::STATE_OPEN, '' );
 			set_transient( self::PAUSE_TRANSIENT, time(), 15 * MINUTE_IN_SECONDS );
+			if ( ! is_wp_error( $result ) && in_array( (int) $result['status'], array( 401, 403 ), true ) ) {
+				FFBooking_Mailer::notify_tech(
+					__( 'Brevo does not accept the API key', 'fines-finest-booking' ),
+					sprintf(
+						/* translators: %s: error message */
+						__( 'The booking plugin could not schedule a reminder at Brevo. Brevo reports: %s', 'fines-finest-booking' ),
+						$error->get_error_message()
+					) . "\n\n" . __( 'Until this is fixed, the plugin sends reminders itself at the reminder time. Please check the API key and the setting "Authorised IPs" in Brevo. You get this email at most once a day.', 'fines-finest-booking' )
+				);
+			}
 			FFBooking_Google::log(
 				sprintf(
 					/* translators: 1: booking ID, 2: error message */
