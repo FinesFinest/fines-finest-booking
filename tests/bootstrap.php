@@ -103,8 +103,11 @@ function ffbooking_from_email() {
 	return 'termine@example.com';
 }
 
+/**
+ * Titel der Website, pro Fall ueber $GLOBALS['ffbooking_test_blogname'] setzbar. WordPress liefert ihn fuer HTML maskiert.
+ */
 function get_bloginfo( $show = '' ) {
-	return 'Fines Finest';
+	return isset( $GLOBALS['ffbooking_test_blogname'] ) ? (string) $GLOBALS['ffbooking_test_blogname'] : 'Fines Finest';
 }
 
 function sanitize_email( $email ) {

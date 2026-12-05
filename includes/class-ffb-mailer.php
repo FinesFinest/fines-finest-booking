@@ -22,12 +22,27 @@ class FFBooking_Mailer {
 	protected static $own_mail = false;
 
 	/**
+	 * Absendername: die Einstellung, sonst der Titel der Website. WordPress liefert den Titel fuer HTML
+	 * maskiert ("Mueller &amp; Co"). In Absender, Kalenderdatei und Betreff steht er als Text, darum zurueckgewandelt.
+	 *
+	 * @return string
+	 */
+	public static function from_name() {
+		$name = (string) ffbooking_get_setting( 'from_name', '' );
+		if ( '' === trim( $name ) ) {
+			$name = (string) get_bloginfo( 'name' );
+		}
+
+		return trim( wp_specialchars_decode( $name, ENT_QUOTES ) );
+	}
+
+	/**
 	 * Standard-Header.
 	 *
 	 * @return array
 	 */
 	protected static function headers() {
-		$from_name = ffbooking_get_setting( 'from_name', get_bloginfo( 'name' ) );
+		$from_name = self::from_name();
 
 		return array(
 			'Content-Type: text/html; charset=UTF-8',
@@ -596,6 +611,11 @@ class FFBooking_Mailer {
 		$out   = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 24px;">';
 
 		foreach ( $rows as $label => $value ) {
+			// Zeilen als Paar [ Beschriftung, Inhalt ]: So ueberschreibt eine gleich beschriftete Zeile keine andere.
+			if ( is_array( $value ) ) {
+				$label = isset( $value[0] ) ? (string) $value[0] : '';
+				$value = isset( $value[1] ) ? (string) $value[1] : '';
+			}
 			if ( '' === $value ) {
 				continue;
 			}
@@ -716,7 +736,7 @@ class FFBooking_Mailer {
 			$description .= "\n\n" . sprintf( __( 'Video call: %s', 'fines-finest-booking' ), $booking['meet_url'] );
 		}
 
-		$from_name = ffbooking_get_setting( 'from_name', get_bloginfo( 'name' ) );
+		$from_name = self::from_name();
 
 		return array(
 			/* translators: 1: appointment type, 2: name of the host */
@@ -766,7 +786,7 @@ class FFBooking_Mailer {
 	 */
 	public static function ics_content( $booking, $event, $method = 'REQUEST' ) {
 		$details   = self::calendar_details( $booking, $event );
-		$from_name = ffbooking_get_setting( 'from_name', get_bloginfo( 'name' ) );
+		$from_name = self::from_name();
 		$sequence  = isset( $booking['ics_sequence'] ) ? (int) $booking['ics_sequence'] : 0;
 		if ( 'CANCEL' === $method ) {
 			$sequence = max( 1, $sequence );
@@ -786,14 +806,46 @@ class FFBooking_Mailer {
 			'SUMMARY:' . self::ics_escape( $details['summary'] ),
 			'DESCRIPTION:' . self::ics_escape( $details['description'] ),
 			'LOCATION:' . self::ics_escape( $details['location'] ),
-			'ORGANIZER;CN=' . self::ics_escape( $from_name ) . ':mailto:' . ffbooking_from_email(),
+			// CN in Anfuehrungszeichen: Ein Doppelpunkt oder Komma im Namen braeche sonst die Zeile.
+			'ORGANIZER;CN="' . str_replace( array( '"', "\r", "\n" ), array( "'", ' ', ' ' ), (string) $from_name ) . '":mailto:' . ffbooking_from_email(),
 			'STATUS:' . ( 'CANCEL' === $method ? 'CANCELLED' : 'CONFIRMED' ),
 			'SEQUENCE:' . $sequence,
 			'END:VEVENT',
 			'END:VCALENDAR',
 		);
 
-		return implode( "\r\n", $lines );
+		// Zeilen nach 75 Oktetten falten und mit CRLF abschliessen, wie RFC 5545 es verlangt.
+		return implode( "\r\n", array_map( array( __CLASS__, 'ics_fold' ), $lines ) ) . "\r\n";
+	}
+
+	/**
+	 * Faltet eine Zeile der Kalenderdatei: hoechstens 75 Oktette, Fortsetzungen beginnen mit einem Leerzeichen.
+	 * Geteilt wird nie mitten in einem UTF-8-Zeichen.
+	 *
+	 * @param string $line Zeile ohne Umbruch.
+	 * @return string
+	 */
+	public static function ics_fold( $line ) {
+		$line = (string) $line;
+		if ( strlen( $line ) <= 75 ) {
+			return $line;
+		}
+
+		$parts = array();
+		$limit = 75;
+		while ( strlen( $line ) > $limit ) {
+			$cut = $limit;
+			// Nicht mitten in einem Mehrbyte-Zeichen teilen: Folgebytes haben die Form 10xxxxxx.
+			while ( $cut > 1 && 0x80 === ( ord( $line[ $cut ] ) & 0xC0 ) ) {
+				$cut--;
+			}
+			$parts[] = substr( $line, 0, $cut );
+			$line    = substr( $line, $cut );
+			$limit   = 74; // Das Leerzeichen am Zeilenanfang zaehlt mit.
+		}
+		$parts[] = $line;
+
+		return implode( "\r\n ", $parts );
 	}
 
 	/**
@@ -1106,29 +1158,31 @@ class FFBooking_Mailer {
 	protected static function operator_rows( $mail_key, $booking, $values ) {
 		$email = isset( $booking['email'] ) ? (string) $booking['email'] : '';
 
+		// Als Liste von Paaren, nicht mit der Beschriftung als Schluessel: Eine Zusatzfrage "Telefon", "Name"
+		// oder "Quelle" ersetzte sonst die gleichnamige feste Zeile.
 		$rows = array(
-			__( 'Appointment', 'fines-finest-booking' ) => esc_html( $values['termintyp'] ),
-			__( 'When', 'fines-finest-booking' )        => esc_html( $values['datum'] . ', ' . $values['uhrzeit'] ),
+			array( __( 'Appointment', 'fines-finest-booking' ), esc_html( $values['termintyp'] ) ),
+			array( __( 'When', 'fines-finest-booking' ), esc_html( $values['datum'] . ', ' . $values['uhrzeit'] ) ),
 		);
 		if ( 'operator_rescheduled' === $mail_key && '' !== $values['alter_termin'] ) {
-			$rows[ __( 'Previously', 'fines-finest-booking' ) ] = esc_html( $values['alter_termin'] );
+			$rows[] = array( __( 'Previously', 'fines-finest-booking' ), esc_html( $values['alter_termin'] ) );
 		}
-		$rows[ __( 'Name', 'fines-finest-booking' ) ]   = esc_html( $values['name'] );
-		$rows[ __( 'Email', 'fines-finest-booking' ) ]  = '' !== $email ? self::link( 'mailto:' . $email, $email ) : '';
-		$rows[ __( 'Phone', 'fines-finest-booking' ) ]  = esc_html( isset( $booking['phone'] ) ? (string) $booking['phone'] : '' );
-		$rows[ __( 'Source', 'fines-finest-booking' ) ] = esc_html( isset( $booking['source'] ) ? (string) $booking['source'] : '' );
+		$rows[] = array( __( 'Name', 'fines-finest-booking' ), esc_html( $values['name'] ) );
+		$rows[] = array( __( 'Email', 'fines-finest-booking' ), '' !== $email ? self::link( 'mailto:' . $email, $email ) : '' );
+		$rows[] = array( __( 'Phone', 'fines-finest-booking' ), esc_html( isset( $booking['phone'] ) ? (string) $booking['phone'] : '' ) );
+		$rows[] = array( __( 'Source', 'fines-finest-booking' ), esc_html( isset( $booking['source'] ) ? (string) $booking['source'] : '' ) );
 
 		$answers = isset( $booking['answers'] ) ? $booking['answers'] : array();
 		if ( is_string( $answers ) ) {
 			$answers = json_decode( $answers, true );
 		}
 		foreach ( (array) $answers as $label => $value ) {
-			$rows[ (string) $label ] = FFBooking_Placeholders::line_breaks( $value );
+			$rows[] = array( (string) $label, FFBooking_Placeholders::line_breaks( $value ) );
 		}
 
 		if ( ! empty( $booking['meet_url'] ) ) {
 			// Nie die Adresse als Linktext: Leitet ein Versanddienst die Links um, wirkt das auf Spamfilter wie Phishing.
-			$rows['Google Meet'] = self::link( $booking['meet_url'], __( 'Open Google Meet', 'fines-finest-booking' ) );
+			$rows[] = array( 'Google Meet', self::link( $booking['meet_url'], __( 'Open Google Meet', 'fines-finest-booking' ) ) );
 		}
 
 		return $rows;

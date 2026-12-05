@@ -449,7 +449,7 @@ class FFBooking_Brevo_Mails {
 			'subject'      => self::to_params( $texts['subject'] ),
 			'htmlContent'  => self::start_template_html( $key ),
 			'sender'       => array(
-				'name'  => (string) ffbooking_get_setting( 'from_name', get_bloginfo( 'name' ) ),
+				'name'  => FFBooking_Mailer::from_name(),
 				'email' => ffbooking_from_email(),
 			),
 			'isActive'     => true,
