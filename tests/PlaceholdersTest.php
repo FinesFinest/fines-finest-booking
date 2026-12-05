@@ -174,9 +174,10 @@ class PlaceholdersTest extends TestCase {
 	}
 
 	/**
-	 * Fuer Brevo: Grossbuchstaben. Ab Werk maskiert (Pruefbericht Nr. 9), Text mit esc_html(), Links mit esc_url().
+	 * Fuer Brevo mit eingeschaltetem Maskieren: Grossbuchstaben, Text mit esc_html(), Links ueber brevo_link().
 	 */
 	public function test_brevo_params() {
+		$GLOBALS['ffbooking_test_filters'] = array( 'ffbooking_brevo_escape_params' => true );
 		$values = array(
 			'vorname'       => 'Anna & Ben',
 			'name'          => '<b>x</b> <a href="https://evil.example">Klick</a>',
@@ -185,7 +186,11 @@ class PlaceholdersTest extends TestCase {
 			'buchungsseite' => 'https://example.com/termin',
 		);
 
-		$params = FFBooking_Placeholders::brevo_params( $values );
+		try {
+			$params = FFBooking_Placeholders::brevo_params( $values );
+		} finally {
+			unset( $GLOBALS['ffbooking_test_filters'] );
+		}
 
 		$this->assertSame( 'Anna &amp; Ben', $params['VORNAME'] );
 		$this->assertSame( '&lt;b&gt;x&lt;/b&gt; &lt;a href=&quot;https://evil.example&quot;&gt;Klick&lt;/a&gt;', $params['NAME'], 'Kein fremder Link in der Mail.' );
@@ -217,7 +222,7 @@ class PlaceholdersTest extends TestCase {
 
 		$this->assertSame( 'https://outlook.office.com/calendar/0/deeplink/compose?subject=Termin&body=Zeile%201%0AZeile%202', $params['OUTLOOK_LINK'] );
 		$this->assertSame( 'https://example.com/?ffbooking_cancel=abc&x=1', $params['ABSAGE_LINK'] );
-		$this->assertSame( 'Anna &amp; Ben', $params['NAME'], 'Text bleibt maskiert.' );
+		$this->assertSame( 'Anna & Ben', $params['NAME'], 'Text geht ab Werk roh raus, Brevo maskiert selbst.' );
 	}
 
 	/**
@@ -234,10 +239,11 @@ class PlaceholdersTest extends TestCase {
 	}
 
 	/**
-	 * Das Maskieren laesst sich abschalten, falls Brevo selbst maskiert: dann gehen die Werte roh raus.
+	 * Ab Werk aus (BP-59: Brevo maskiert selbst). Text geht roh raus, Links bleiben auf http und https begrenzt.
 	 */
 	public function test_brevo_params_roh_wenn_abgeschaltet() {
-		$this->assertTrue( FFBooking_Placeholders::brevo_escape(), 'Ab Werk an.' );
+		$this->assertFalse( FFBooking_Placeholders::brevo_escape(), 'Ab Werk aus.' );
+		$this->assertSame( array( 'ABSAGE_LINK' => '' ), FFBooking_Placeholders::brevo_params( array( 'absage_link' => 'javascript:alert(1)' ) ), 'Fremde Protokolle fallen auch ohne Maskieren weg.' );
 
 		$GLOBALS['ffbooking_test_filters'] = array( 'ffbooking_brevo_escape_params' => false );
 		try {

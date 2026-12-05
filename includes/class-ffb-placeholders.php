@@ -218,18 +218,19 @@ class FFBooking_Placeholders {
 	}
 
 	/**
-	 * Maskiert das Plugin die Werte, bevor sie als params an Brevo gehen?
+	 * Maskiert das Plugin die Textwerte, bevor sie als params an Brevo gehen?
 	 *
-	 * Ab Werk ja. Ob Brevo {{ params.X }} selbst maskiert, ist nicht belegt (Pruefbericht 1.9.0, Nr. 9).
-	 * Tut Brevo es nicht, kaeme HTML aus dem Namen oder der Nachricht einer Buchung ungefiltert in die Mail.
-	 * Maskiert Brevo selbst, stuende mit beidem "&amp;" im Text. Dann hier abschalten: die Konstante
-	 * FFBOOKING_BREVO_ESCAPE in fines-finest-booking.php auf false setzen (oder zum Testen in wp-config.php
-	 * define( 'FFBOOKING_BREVO_ESCAPE', false ); eintragen).
+	 * Ab Werk nein. Brevo maskiert {{ params.X }} selbst (Test BP-59 am 05.12.2026: "<b>x</b>" kam als
+	 * Text an, ein vorab maskiertes "&amp;" wurde doppelt maskiert und stand sichtbar in der Mail).
+	 * Wer in einer Vorlage den Brevo-Filter "safe" benutzt, schaltet die Maskierung von Brevo dort ab
+	 * und kann sie hier einschalten: Konstante FFBOOKING_BREVO_ESCAPE auf true (fines-finest-booking.php
+	 * oder wp-config.php) oder der Filter ffbooking_brevo_escape_params.
+	 * Links laufen unabhaengig davon immer ueber brevo_link().
 	 *
 	 * @return bool
 	 */
 	public static function brevo_escape() {
-		$on = ! defined( 'FFBOOKING_BREVO_ESCAPE' ) || FFBOOKING_BREVO_ESCAPE;
+		$on = defined( 'FFBOOKING_BREVO_ESCAPE' ) && FFBOOKING_BREVO_ESCAPE;
 
 		/**
 		 * Ob die Werte fuer Brevo-Vorlagen maskiert werden.
@@ -267,8 +268,8 @@ class FFBooking_Placeholders {
 	/**
 	 * Werte fuer eine Brevo-Vorlage: params.VORNAME usw.
 	 *
-	 * Mit brevo_escape() sind Textwerte mit esc_html() maskiert, Links laufen ueber brevo_link().
-	 * Ohne brevo_escape() geht alles roh raus.
+	 * Links laufen immer ueber brevo_link(). Textwerte gehen roh raus, Brevo maskiert sie selbst.
+	 * Nur mit brevo_escape() maskiert das Plugin sie zusaetzlich mit esc_html().
 	 *
 	 * @param array $values Rohe Werte aus values().
 	 * @return array GROSSER_NAME => Wert.
@@ -279,9 +280,10 @@ class FFBooking_Placeholders {
 		foreach ( (array) $values as $key => $value ) {
 			$key   = (string) $key;
 			$value = (string) $value;
-			if ( $escape ) {
-				$is_link = 'buchungsseite' === $key || '_link' === substr( $key, -5 );
-				$value   = $is_link ? self::brevo_link( $value ) : esc_html( $value );
+			if ( 'buchungsseite' === $key || '_link' === substr( $key, -5 ) ) {
+				$value = self::brevo_link( $value );
+			} elseif ( $escape ) {
+				$value = esc_html( $value );
 			}
 			$params[ strtoupper( $key ) ] = $value;
 		}

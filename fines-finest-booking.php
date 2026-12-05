@@ -37,10 +37,11 @@ if ( ! defined( 'FFBOOKING_FEEDBACK_URL' ) ) {
 	define( 'FFBOOKING_FEEDBACK_URL', 'https://fines-finest.com/' );
 }
 
-// Werte fuer Brevo-Vorlagen maskieren (Name, Nachricht, Termintyp, Ort, Links). Zum Abschalten diese eine
-// Zeile auf false stellen. Hintergrund und Test: FFBooking_Placeholders::brevo_escape(), Projektstand, Abschnitt "Brevo-Vorlagen: Werte maskieren".
+// Textwerte fuer Brevo-Vorlagen zusaetzlich maskieren? Ab Werk nein: Brevo maskiert {{ params.X }} selbst
+// (Test BP-59 am 05.12.2026, "<b>x</b>" kam als "&lt;b&gt;x&lt;/b&gt;" an, "&amp;" wurde zu "&amp;amp;").
+// Links laufen immer ueber FFBooking_Placeholders::brevo_link(). Hintergrund: Projektstand, Abschnitt "Brevo-Vorlagen: Werte maskieren".
 if ( ! defined( 'FFBOOKING_BREVO_ESCAPE' ) ) {
-	define( 'FFBOOKING_BREVO_ESCAPE', true );
+	define( 'FFBOOKING_BREVO_ESCAPE', false );
 }
 
 require_once FFBOOKING_DIR . 'includes/class-ffb-install.php';
