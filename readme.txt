@@ -163,6 +163,10 @@ The limit on booking attempts counts per visitor address, so a website behind a 
 * The Google client secret and the Brevo API key no longer appear on the settings page or in its page source. The field stays empty and shows the last four characters of the saved value. Leave it empty to keep the value, type a new one to replace it, or tick "Delete the saved value".
 * The client secret, the Brevo API key and the Google tokens are now stored encrypted. Existing values are encrypted automatically after the update. Nothing to do.
 * Optional: define FFBOOKING_ENCRYPTION_KEY in wp-config.php to keep the key out of the database. FFBOOKING_GOOGLE_CLIENT_SECRET and FFBOOKING_BREVO_API_KEY replace the fields completely.
+* Fixed: the booking form now also loads on websites with plain permalinks.
+* The keys in the links for cancelling and rescheduling are removed from the address bar once the page has loaded. These pages are not cached and send no referrer.
+* Booking form: better support for keyboard and screen readers (focus, announcements, required fields). A page that stayed open for hours books without a reload.
+* A cancellation link no longer works for appointments in the past. Names that contain a web address are rejected.
 * Brevo tab: if your Brevo account has no contact lists yet, the hint now says so instead of asking for the API key.
 * If stored credentials can no longer be decrypted, for example after the key in wp-config.php changed, a notice names them and says what to do.
 
