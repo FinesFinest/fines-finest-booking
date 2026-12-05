@@ -1267,12 +1267,16 @@ class FFBooking_Admin {
 			? sprintf( __( 'in %s', 'fines-finest-booking' ), human_time_diff( time(), $cron['next'] ) )
 			: __( 'at the next visit to the site', 'fines-finest-booking' );
 
+		// Ohne Fachwort WP-Cron. Ist WP-Cron abgeschaltet, startet ein Auftrag beim Hosting die Aufgabe, nicht der Besuch.
+		$cron_gut = $cron['disabled']
+			? __( 'Runs every 15 minutes.', 'fines-finest-booking' )
+			: __( 'Runs every 15 minutes, as soon as someone visits the website.', 'fines-finest-booking' );
 		if ( $cron['last'] ) {
 			/* translators: 1: date and time of the last run, 2: when the next run is due */
-			$cron_gut = sprintf( __( 'Runs every 15 minutes via WP-Cron. Last run %1$s, next run %2$s.', 'fines-finest-booking' ), wp_date( $format, $cron['last'] ), $next );
+			$cron_gut .= ' ' . sprintf( __( 'Last run %1$s, next run %2$s.', 'fines-finest-booking' ), wp_date( $format, $cron['last'] ), $next );
 		} else {
 			/* translators: %s: when the next run is due */
-			$cron_gut = sprintf( __( 'Runs every 15 minutes via WP-Cron. Not run yet, next run %s.', 'fines-finest-booking' ), $next );
+			$cron_gut .= ' ' . sprintf( __( 'Not run yet, next run %s.', 'fines-finest-booking' ), $next );
 		}
 
 		if ( 'missing' === $cron['state'] ) {
@@ -1580,6 +1584,15 @@ class FFBooking_Admin {
 			</div>
 			<?php
 		}
+
+		// Gueltiger, aber kurzer Schluessel: kein Fehler, nur ein ruhiger Hinweis und nur in den Einstellungen.
+		if ( false !== strpos( $id, 'ffbooking-settings' ) && FFBooking_Secrets::key_is_short() ) {
+			?>
+			<div class="notice notice-info">
+				<p><strong>Fines Finest Booking:</strong> <?php esc_html_e( 'The key FFBOOKING_ENCRYPTION_KEY in wp-config.php is shorter than 32 characters. A longer random value protects your credentials better. If you change it, enter the Google client secret and the Brevo key again afterwards.', 'fines-finest-booking' ); ?></p>
+			</div>
+			<?php
+		}
 	}
 
 
@@ -1714,46 +1727,56 @@ class FFBooking_Admin {
 				<?php endforeach; ?>
 			</ul>
 
-			<table class="wp-list-table widefat fixed striped">
+			<?php
+			// Unter 782 px klappt WordPress die Zeilen auf: erste Spalte als column-primary mit Knopf,
+			// die uebrigen Zellen bekommen ihre Ueberschrift aus data-colname. Breiten stehen im CSS, nur fuer breite Bildschirme.
+			$spalten = array(
+				'who'    => __( 'Who', 'fines-finest-booking' ),
+				'type'   => __( 'Appointment type', 'fines-finest-booking' ),
+				'source' => __( 'Source', 'fines-finest-booking' ),
+				'answer' => __( 'Details', 'fines-finest-booking' ),
+				'action' => __( 'Action', 'fines-finest-booking' ),
+			);
+			?>
+			<table class="wp-list-table widefat fixed striped ffb-bookings-table">
 				<thead>
 					<tr>
-						<th style="width:210px;"><?php esc_html_e( 'Appointment', 'fines-finest-booking' ); ?></th>
-						<th><?php esc_html_e( 'Who', 'fines-finest-booking' ); ?></th>
-						<th><?php esc_html_e( 'Appointment type', 'fines-finest-booking' ); ?></th>
-						<th><?php esc_html_e( 'Source', 'fines-finest-booking' ); ?></th>
-						<th><?php esc_html_e( 'Details', 'fines-finest-booking' ); ?></th>
-						<th style="width:170px;"><?php esc_html_e( 'Action', 'fines-finest-booking' ); ?></th>
+						<th scope="col" class="column-primary ffb-col-when"><?php esc_html_e( 'Appointment', 'fines-finest-booking' ); ?></th>
+						<?php foreach ( $spalten as $spalte => $titel ) : ?>
+							<th scope="col" class="ffb-col-<?php echo esc_attr( $spalte ); ?>"><?php echo esc_html( $titel ); ?></th>
+						<?php endforeach; ?>
 					</tr>
 				</thead>
 				<tbody>
 				<?php if ( empty( $data['rows'] ) ) : ?>
-					<tr><td colspan="6"><?php esc_html_e( 'No entries.', 'fines-finest-booking' ); ?></td></tr>
+					<tr class="no-items"><td colspan="6"><?php esc_html_e( 'No entries.', 'fines-finest-booking' ); ?></td></tr>
 				<?php endif; ?>
 				<?php foreach ( $data['rows'] as $row ) : ?>
 					<?php $event = FFBooking_Event_Types::get( $row['event_type_id'] ); ?>
 					<tr>
-						<td>
+						<td class="column-primary">
 							<strong><?php echo esc_html( FFBooking_Mailer::format_datetime( $row['start_utc'] ) ); ?></strong>
 							<?php echo wp_kses( self::booking_history( $row ), array( 'br' => array(), 'span' => array( 'class' => true ) ) ); ?>
+							<?php self::toggle_row_button(); ?>
 						</td>
-						<td>
+						<td data-colname="<?php echo esc_attr( $spalten['who'] ); ?>">
 							<?php echo esc_html( $row['name'] ); ?><br>
 							<a href="mailto:<?php echo esc_attr( $row['email'] ); ?>"><?php echo esc_html( $row['email'] ); ?></a>
 							<?php if ( $row['phone'] ) : ?><br><?php echo esc_html( $row['phone'] ); ?><?php endif; ?>
 						</td>
-						<td>
+						<td data-colname="<?php echo esc_attr( $spalten['type'] ); ?>">
 							<?php echo esc_html( $event ? $event['title'] : '-' ); ?>
 							<?php if ( $row['meet_url'] ) : ?>
 								<br><a href="<?php echo esc_url( $row['meet_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Meet link', 'fines-finest-booking' ); ?></a>
 							<?php endif; ?>
 						</td>
-						<td><?php echo esc_html( isset( $row['source'] ) && '' !== $row['source'] ? $row['source'] : '-' ); ?></td>
-						<td>
+						<td data-colname="<?php echo esc_attr( $spalten['source'] ); ?>"><?php echo esc_html( isset( $row['source'] ) && '' !== $row['source'] ? $row['source'] : '-' ); ?></td>
+						<td data-colname="<?php echo esc_attr( $spalten['answer'] ); ?>">
 							<?php foreach ( (array) json_decode( (string) $row['answers'], true ) as $label => $value ) : ?>
 								<div><strong><?php echo esc_html( $label ); ?>:</strong> <?php echo esc_html( wp_trim_words( $value, 30 ) ); ?></div>
 							<?php endforeach; ?>
 						</td>
-						<td>
+						<td data-colname="<?php echo esc_attr( $spalten['action'] ); ?>">
 							<?php if ( 'confirmed' === $row['status'] ) : ?>
 								<details class="ffb-cancel-box">
 									<summary class="button button-small"><?php echo esc_html_x( 'Cancel', 'cancel an appointment', 'fines-finest-booking' ); ?></summary>
@@ -1808,6 +1831,16 @@ class FFBooking_Admin {
 	}
 
 	/**
+	 * Knopf, mit dem WordPress unter 782 px eine Tabellenzeile aufklappt (wie in den Listen von WordPress).
+	 * Das Aufklappen selbst erledigt common.js von WordPress.
+	 */
+	protected static function toggle_row_button() {
+		?>
+		<button type="button" class="toggle-row"><span class="screen-reader-text"><?php esc_html_e( 'Show more details', 'fines-finest-booking' ); ?></span></button>
+		<?php
+	}
+
+	/**
 	 * Seite: Termintypen.
 	 */
 	public static function page_event_types() {
@@ -1826,21 +1859,40 @@ class FFBooking_Admin {
 			<h1><?php esc_html_e( 'Appointment types', 'fines-finest-booking' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-event-types&new=1' ) ); ?>" class="page-title-action"><?php esc_html_e( 'Add new', 'fines-finest-booking' ); ?></a></h1>
 			<?php self::notices(); ?>
 
-			<table class="wp-list-table widefat fixed striped">
-				<thead><tr><th><?php esc_html_e( 'Title', 'fines-finest-booking' ); ?></th><th><?php esc_html_e( 'Shortcode', 'fines-finest-booking' ); ?></th><th><?php esc_html_e( 'Duration', 'fines-finest-booking' ); ?></th><th><?php esc_html_e( 'Status', 'fines-finest-booking' ); ?></th><th style="width:240px;"><?php esc_html_e( 'Action', 'fines-finest-booking' ); ?></th></tr></thead>
+			<?php
+			// Wie bei den Buchungen: Unter 782 px klappt WordPress die Zeilen auf, Breiten stehen im CSS.
+			$spalten = array(
+				'shortcode' => __( 'Shortcode', 'fines-finest-booking' ),
+				'duration'  => __( 'Duration', 'fines-finest-booking' ),
+				'status'    => __( 'Status', 'fines-finest-booking' ),
+				'action'    => __( 'Action', 'fines-finest-booking' ),
+			);
+			?>
+			<table class="wp-list-table widefat fixed striped ffb-types-table">
+				<thead>
+					<tr>
+						<th scope="col" class="column-primary ffb-col-title"><?php esc_html_e( 'Title', 'fines-finest-booking' ); ?></th>
+						<?php foreach ( $spalten as $spalte => $titel ) : ?>
+							<th scope="col" class="ffb-col-<?php echo esc_attr( $spalte ); ?>"><?php echo esc_html( $titel ); ?></th>
+						<?php endforeach; ?>
+					</tr>
+				</thead>
 				<tbody>
 				<?php foreach ( FFBooking_Event_Types::all() as $event ) : ?>
 					<tr>
-						<td><strong><a href="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . $event['id'] ) ); ?>"><?php echo esc_html( $event['title'] ); ?></a></strong></td>
-						<td><code id="ffb-sc-<?php echo (int) $event['id']; ?>">[ffbooking event="<?php echo esc_html( $event['slug'] ); ?>"]</code> <button type="button" class="button button-small ffb-copy" data-ffb-copy="#ffb-sc-<?php echo (int) $event['id']; ?>"><?php esc_html_e( 'Copy', 'fines-finest-booking' ); ?></button></td>
-						<td>
+						<td class="column-primary">
+							<strong><a href="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . $event['id'] ) ); ?>"><?php echo esc_html( $event['title'] ); ?></a></strong>
+							<?php self::toggle_row_button(); ?>
+						</td>
+						<td data-colname="<?php echo esc_attr( $spalten['shortcode'] ); ?>"><code id="ffb-sc-<?php echo (int) $event['id']; ?>">[ffbooking event="<?php echo esc_html( $event['slug'] ); ?>"]</code> <button type="button" class="button button-small ffb-copy" data-ffb-copy="#ffb-sc-<?php echo (int) $event['id']; ?>"><?php esc_html_e( 'Copy', 'fines-finest-booking' ); ?></button></td>
+						<td data-colname="<?php echo esc_attr( $spalten['duration'] ); ?>">
 						<?php
 						/* translators: %d: duration in minutes, abbreviated */
 						echo esc_html( sprintf( __( '%d min', 'fines-finest-booking' ), (int) $event['duration'] ) );
 						?>
 						</td>
-						<td><?php echo $event['active'] ? esc_html__( 'active', 'fines-finest-booking' ) : esc_html__( 'inactive', 'fines-finest-booking' ); ?></td>
-						<td>
+						<td data-colname="<?php echo esc_attr( $spalten['status'] ); ?>"><?php echo $event['active'] ? esc_html__( 'active', 'fines-finest-booking' ) : esc_html__( 'inactive', 'fines-finest-booking' ); ?></td>
+						<td data-colname="<?php echo esc_attr( $spalten['action'] ); ?>">
 							<a class="button button-small" href="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . $event['id'] ) ); ?>"><?php esc_html_e( 'Edit', 'fines-finest-booking' ); ?></a>
 							<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-event-types&ffbooking_do=duplicate_event_type&id=' . $event['id'] ), 'ffbooking_duplicate_event_type' ) ); ?>"><?php esc_html_e( 'Duplicate', 'fines-finest-booking' ); ?></a>
 							<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-event-types&ffbooking_do=delete_event_type&id=' . $event['id'] ), 'ffbooking_delete_event_type' ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Delete this appointment type? Past bookings are kept. If it still has upcoming appointments, it will not be deleted.', 'fines-finest-booking' ) ); ?>');"><?php esc_html_e( 'Delete', 'fines-finest-booking' ); ?></a>

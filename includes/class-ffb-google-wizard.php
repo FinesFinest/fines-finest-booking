@@ -118,11 +118,16 @@ class FFBooking_Google_Wizard {
 			'problem' => __( 'problem', 'fines-finest-booking' ),
 			'open'    => __( 'open', 'fines-finest-booking' ),
 		);
+		// Sichtbar ohne Farbe: Haken bei erledigt, Ausrufezeichen bei einem Problem, sonst die Nummer.
+		$zeichen = array(
+			'done'    => "\u{2713}",
+			'problem' => '!',
+		);
 		?>
 		<li class="ffb-step <?php echo esc_attr( $klasse ); ?>">
-			<span class="ffb-step__nr" aria-hidden="true"><?php echo esc_html( (string) $nr ); ?></span>
+			<span class="ffb-step__nr" aria-hidden="true"><?php echo esc_html( isset( $zeichen[ $state ] ) ? $zeichen[ $state ] : (string) $nr ); ?></span>
 			<div class="ffb-step__body">
-				<h4><?php echo esc_html( $titel ); ?><?php if ( isset( $worte[ $state ] ) ) : ?> <span class="screen-reader-text">(<?php echo esc_html( $worte[ $state ] ); ?>)</span><?php endif; ?></h4>
+				<h3 class="ffb-step__title"><?php echo esc_html( $titel ); ?><?php if ( isset( $worte[ $state ] ) ) : ?> <span class="screen-reader-text">(<?php echo esc_html( $worte[ $state ] ); ?>)</span><?php endif; ?></h3>
 		<?php
 	}
 
@@ -279,7 +284,7 @@ class FFBooking_Google_Wizard {
 				</div>
 			<?php endif; ?>
 
-			<p><?php esc_html_e( 'The plugin talks to your Google Calendar through your own free Google project. You set it up once, it takes about ten minutes, and nothing runs through the servers of the plugin author. Work through the steps from top to bottom.', 'fines-finest-booking' ); ?></p>
+			<p><?php esc_html_e( 'The plugin talks to your Google Calendar through your own free Google project. You set it up once, it takes about 15 minutes, and nothing runs through the servers of the plugin author. Work through the steps from top to bottom.', 'fines-finest-booking' ); ?></p>
 			<ol class="ffb-steps">
 				<?php self::render_console_steps( false ); ?>
 

@@ -198,6 +198,8 @@ body.ffb-setup-body {
 .ffb-setup .ffb-step.is-problem .ffb-step__nr { background: var(--ffb-error); color: #fff; }
 .ffb-setup .ffb-step.is-open .ffb-step__nr { background: var(--ffb-accent); color: var(--ffb-on-accent); }
 .ffb-setup .ffb-step__body { flex: 1 1 auto; min-width: 0; }
+/* Schritt-Titel sind h3 (unter der h2 der Karte), sehen aber aus wie zuvor als h4. */
+.ffb-setup .ffb-step__body .ffb-step__title { font-size: 1rem; margin: 0.2rem 0 0.5rem; }
 .ffb-setup .ffb-step__body ol,
 .ffb-setup .ffb-step__body ul { margin: 0.5rem 0; padding-left: 1.3rem; }
 .ffb-setup .ffb-step .dashicons-external { font-size: 16px; height: 16px; width: 16px; }

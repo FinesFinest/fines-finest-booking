@@ -100,6 +100,18 @@ class FFBooking_Secrets {
 	}
 
 	/**
+	 * Gilt der Schluessel aus wp-config.php, ist aber kuerzer als 32 Zeichen?
+	 * Die Mindestlaenge bleibt 16, sonst liessen sich gespeicherte Zugaenge nicht mehr entschluesseln.
+	 * Das Backend zeigt bei true nur einen ruhigen Hinweis.
+	 *
+	 * @return bool
+	 */
+	public static function key_is_short() {
+		$config = self::config_key();
+		return '' !== $config && strlen( $config ) < 32;
+	}
+
+	/**
 	 * Schluessel in der Reihenfolge, in der sie probiert werden. Der erste verschluesselt.
 	 *
 	 * @return array Liste aus 32-Byte-Schluesseln.

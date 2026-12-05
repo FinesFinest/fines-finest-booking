@@ -289,16 +289,18 @@ class FFBooking_Mails_Admin {
 				if ( FFBooking_Mail_Texts::is_switchable( $key ) ) {
 					self::render_send_field( $key, $prefix, $own, $is_event, $id_base );
 				}
-				// Wann die Erinnerung rausgeht, steht nicht hier, sondern beim Termintyp.
+				// Wann die Erinnerung rausgeht, steht nicht hier, sondern beim Termintyp. Der Link fuehrt direkt dorthin.
 				if ( 'reminder' === $key && ! $is_event ) {
-					echo '<p class="description">' . esc_html__( 'When the reminder goes out is set per appointment type: Appointment types, edit, section Emails.', 'fines-finest-booking' ) . '</p>';
+					echo '<p class="description">' . esc_html__( 'When the reminder goes out is set for each appointment type, in the section Emails.', 'fines-finest-booking' )
+						. ' <a href="' . esc_url( admin_url( 'admin.php?page=ffbooking-event-types' ) ) . '">' . esc_html__( 'Open appointment types', 'fines-finest-booking' ) . '</a></p>';
 				}
 				?>
 				<div class="ffb-mail-card__grid">
 					<div class="ffb-mail-plugin-fields">
 						<?php // Offen, solange das Plugin verschickt. Bei einer Brevo-Vorlage klappt das Skript von Paket 3 den Block zu. ?>
 						<details class="ffb-mail-fallback" open>
-						<summary><?php esc_html_e( 'Texts of the plugin email. It goes out if Brevo fails.', 'fines-finest-booking' ); ?></summary>
+						<?php // Gilt auch, wenn die gewaehlte Brevo-Vorlage geloescht ist: Dann geht ebenfalls diese Mail raus. ?>
+						<summary><?php esc_html_e( 'Texts of the plugin email. It goes out whenever Brevo does not send this email.', 'fines-finest-booking' ); ?></summary>
 
 						<?php foreach ( array( 'subject', 'heading' ) as $field ) : ?>
 							<p class="ffb-mail-field">
@@ -422,7 +424,7 @@ class FFBooking_Mails_Admin {
 	 */
 	protected static function what_the_plugin_sets() {
 		return '<p>' . esc_html__( 'Logo, colour bar, the block with date, time, duration and location, the video call button, the cancel and reschedule links and the footer. The confirmation, the rescheduled and the cancellation email to the person who books also carry a calendar file. So the confirmation, the reminder and the rescheduled email always contain a cancel link.', 'fines-finest-booking' ) . '</p>'
-			. '<p>' . esc_html__( 'If emails go out through Brevo (also through an SMTP plugin), Brevo counts opens and clicks. Only the Enterprise plan can switch this off. The cancel link stays safe: nothing is cancelled until the person clicks "Yes, cancel".', 'fines-finest-booking' ) . '</p>';
+			. '<p>' . esc_html__( 'If emails go out through Brevo (also through an SMTP plugin), Brevo counts opens and clicks. Only the Enterprise plan can switch this off. The cancel link stays safe: nothing is cancelled until the person clicks "Yes, cancel appointment".', 'fines-finest-booking' ) . '</p>';
 	}
 
 	/**

@@ -43,9 +43,11 @@ class TextsAndPackageTest extends TestCase {
 	 * Nr. 37: Die Karte Erinnerung sagt, wo der Zeitpunkt steht. Beim Termintyp steht er direkt darueber.
 	 */
 	public function test_karte_erinnerung_nennt_den_ort_des_zeitpunkts() {
-		$hint = 'When the reminder goes out is set per appointment type';
+		// Seit den Restpunkten der Pruefrunde (O4) mit direktem Link statt Klickweg.
+		$hint = 'When the reminder goes out is set for each appointment type';
 
 		$this->assertStringContainsString( $hint, $this->card( 'reminder' ) );
+		$this->assertStringContainsString( 'admin.php?page=ffbooking-event-types">Open appointment types</a>', $this->card( 'reminder' ) );
 		$this->assertStringNotContainsString( $hint, $this->card( 'confirmation' ) );
 		$this->assertStringNotContainsString( $hint, $this->card( 'reminder', 3, PlaceholdersTest::event() ) );
 	}

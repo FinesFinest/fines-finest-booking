@@ -70,7 +70,7 @@ class FFBooking_Invites_Admin {
 		$map['invite_created'] = array( 'success', __( 'Link created. Copy it now, it is shown only this once.', 'fines-finest-booking' ) );
 		$map['invite_revoked'] = array( 'success', __( 'Link revoked. Data that was already saved stays.', 'fines-finest-booking' ) );
 		$map['invite_mailerr'] = array( 'error', __( 'The email could not be sent. The link was created anyway. Copy it below and send it yourself.', 'fines-finest-booking' ) );
-		$map['invite_https']   = array( 'error', __( 'Setup links only work when your website can be reached over https.', 'fines-finest-booking' ) );
+		$map['invite_https']   = array( 'error', __( 'Setup by link only works when your website can be reached over https.', 'fines-finest-booking' ) );
 		$map['invite_done']    = array( 'warning', __( 'This task is already done. No link was created.', 'fines-finest-booking' ) );
 		$map['invite_noemail'] = array( 'error', __( 'Enter the email address for the links at the top first and save.', 'fines-finest-booking' ) );
 		$map['invite_note']    = array( 'success', __( 'Addition to the instructions saved.', 'fines-finest-booking' ) );
@@ -320,13 +320,24 @@ class FFBooking_Invites_Admin {
 	 * Zeile "Einrichtung per Link" im Einrichtungsstand: Weg und Stand je Aufgabe.
 	 */
 	public static function render_status_overview() {
+		$data = FFBooking_Invites::data();
+
+		// Nutzt niemand Links, reicht ein Satz mit Sprung zum Reiter statt drei Zeilen "Mach ich selbst".
+		if ( ! in_array( 'link', $data['mode'], true ) ) {
+			?>
+			<p class="ffb-status__invite ffb-status__invite--none">
+				<?php esc_html_e( 'Should someone else connect Google or enter the Brevo key? You can arrange that in the Setup by link tab.', 'fines-finest-booking' ); ?>
+				<a class="button button-small" href="#ffb-tab-invite"><?php esc_html_e( 'Go to setup by link', 'fines-finest-booking' ); ?></a>
+			</p>
+			<?php
+			return;
+		}
 		?>
 		<div class="ffb-status__invite">
 			<p><strong><?php esc_html_e( 'Setup by link', 'fines-finest-booking' ); ?></strong>
 			<a class="button button-small" href="#ffb-tab-invite"><?php esc_html_e( 'Go to setup by link', 'fines-finest-booking' ); ?></a></p>
 			<ul>
 				<?php
-				$data = FFBooking_Invites::data();
 				foreach ( FFBooking_Invites::kinds() as $kind ) :
 					$ziel = 'self' === $data['mode'][ $kind ] ? self::self_target( $kind ) : null;
 					?>
@@ -416,7 +427,7 @@ class FFBooking_Invites_Admin {
 			<p class="description" style="max-width:52em;"><?php esc_html_e( 'Anyone with admin access to this website can technically still read stored keys. The link prevents them from being sent by email or chat.', 'fines-finest-booking' ); ?></p>
 
 			<?php if ( ! $https ) : ?>
-				<div class="notice notice-error inline"><p><?php esc_html_e( 'Setup links only work when your website can be reached over https.', 'fines-finest-booking' ); ?></p></div>
+				<div class="notice notice-error inline"><p><?php esc_html_e( 'Setup by link only works when your website can be reached over https.', 'fines-finest-booking' ); ?></p></div>
 			<?php endif; ?>
 
 			<?php if ( is_array( $frisch ) && ! empty( $frisch['url'] ) ) : ?>

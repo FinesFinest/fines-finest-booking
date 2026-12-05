@@ -544,7 +544,9 @@ class FFBooking_Shortcode {
 				'slotOne'         => _n( '%d slot', '%d slots', 1, 'fines-finest-booking' ),
 				/* translators: %d: number of free slots on a day */
 				'slotMany'        => _n( '%d slot', '%d slots', 2, 'fines-finest-booking' ),
-				'yourAppointment' => __( 'Your appointment', 'fines-finest-booking' ),
+				'earlierDays'     => __( 'Earlier days', 'fines-finest-booking' ),
+				'laterDays'       => __( 'Later days', 'fines-finest-booking' ),
+				'yourAppointment'=> __( 'Your appointment', 'fines-finest-booking' ),
 				/* translators: 1: date like "Tuesday, March 3", 2: time like "15:00" */
 				'summary'         => __( '%1$s, %2$s', 'fines-finest-booking' ),
 				/* translators: 1: start time like "11:00", 2: end time like "11:45" */

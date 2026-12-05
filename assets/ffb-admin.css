@@ -221,7 +221,8 @@
 .ffb-admin .ffb-step.is-open .ffb-step__nr { background: #2271b1; color: #fff; }
 
 .ffb-admin .ffb-step__body { flex: 1 1 auto; min-width: 0; }
-.ffb-admin .ffb-step__body h4 { margin: 0.2em 0 0.5em; }
+/* Schritt-Titel sind h3 (unter der h2 des Reiters), sehen aber aus wie zuvor als h4. */
+.ffb-admin .ffb-step__body .ffb-step__title { font-size: 1em; margin: 0.2em 0 0.5em; }
 .ffb-admin .ffb-step__body p { margin: 0.5em 0; }
 .ffb-admin .ffb-step .dashicons-external { font-size: 16px; height: 16px; line-height: 1.9; width: 16px; }
 
@@ -265,6 +266,24 @@
 @media (max-width: 782px) {
 	.ffb-admin .ffb-tabs .nav-tab {
 		margin-bottom: 4px;
+	}
+}
+
+/* ---------- Listen Buchungen und Termintypen ----------
+   Feste Breiten nur auf breiten Bildschirmen. Darunter klappt WordPress die Zeilen auf
+   (column-primary, toggle-row, data-colname), dann brauchen die Spalten keine Breite. */
+@media (min-width: 783px) {
+	.ffb-admin .ffb-bookings-table .ffb-col-when { width: 210px; }
+	.ffb-admin .ffb-bookings-table .ffb-col-action { width: 170px; }
+	.ffb-admin .ffb-types-table .ffb-col-action { width: 240px; }
+}
+
+@media (max-width: 782px) {
+	/* Die Knoepfe der Aktionen untereinander, damit sie neben der Beschriftung Platz haben. */
+	.ffb-admin .ffb-bookings-table .ffb-cancel-box,
+	.ffb-admin .ffb-bookings-table td .button,
+	.ffb-admin .ffb-types-table td .button {
+		margin: 0 .3em .4em 0;
 	}
 }
 

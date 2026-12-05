@@ -317,7 +317,39 @@
 			} );
 			dayList.appendChild( button );
 		} );
-		picker.appendChild( dayList );
+
+		// Knoepfe links und rechts der Tagesleiste. Am PC hat nicht jede Maus seitliches Scrollen,
+		// ohne Knoepfe saehe man dort nur die ersten Tage. Am Handy blendet das CSS sie aus, dort wird gewischt.
+		var dayNav = el( 'div', 'ffb-days-nav' );
+		var prevDays = this.dayNavButton( 'prev', t( 'earlierDays', 'Earlier days' ), '‹', dayList );
+		var nextDays = this.dayNavButton( 'next', t( 'laterDays', 'Later days' ), '›', dayList );
+		dayNav.appendChild( prevDays );
+		dayNav.appendChild( dayList );
+		dayNav.appendChild( nextDays );
+		picker.appendChild( dayNav );
+
+		var updateDayNav = function () {
+			self.updateDayNav( dayList, prevDays, nextDays );
+		};
+		dayList.addEventListener( 'scroll', updateDayNav, { passive: true } );
+		// Neu pruefen, wenn sich die Breite aendert: Fenster gedreht oder Widget erst spaeter sichtbar.
+		if ( this.dayNavObserver ) {
+			this.dayNavObserver.disconnect();
+			this.dayNavObserver = null;
+		}
+		if ( 'function' === typeof window.ResizeObserver ) {
+			this.dayNavObserver = new window.ResizeObserver( updateDayNav );
+			this.dayNavObserver.observe( dayList );
+		} else {
+			this.onDayNavResize = updateDayNav;
+			if ( ! this.dayNavResizeBound ) {
+				// Nur einmal je Widget. Die Leiste wird bei jedem Klick neu gebaut, die Funktion zeigt immer auf die aktuelle.
+				this.dayNavResizeBound = true;
+				window.addEventListener( 'resize', function () {
+					self.onDayNavResize();
+				} );
+			}
+		}
 
 		var current = data.days.filter( function ( day ) {
 			return day.date === self.selectedDate;
@@ -365,6 +397,7 @@
 
 		// Die Tagesleiste bleibt an ihrer Stelle, statt nach jedem Klick an den Anfang zu springen.
 		dayList.scrollLeft = scrollLeft;
+		updateDayNav();
 
 		// Der Knopf, der den Neuaufbau ausgeloest hat, ist ersetzt. Der Fokus geht auf den neuen.
 		var target = null;
@@ -376,6 +409,60 @@
 		if ( target ) {
 			target.focus( { preventScroll: true } );
 		}
+	};
+
+	/**
+	 * Knopf, der die Tagesleiste um etwa eine sichtbare Breite weiterschiebt.
+	 *
+	 * @param {string}      direction 'prev' oder 'next'.
+	 * @param {string}      label     Name fuer Screenreader.
+	 * @param {string}      symbol    Sichtbares Zeichen.
+	 * @param {HTMLElement} dayList   Die Tagesleiste.
+	 */
+	Widget.prototype.dayNavButton = function ( direction, label, symbol, dayList ) {
+		var button = el( 'button', 'ffb-days-nav__btn ffb-days-nav__btn--' + direction );
+		button.type = 'button';
+		button.setAttribute( 'aria-label', label );
+		var icon = el( 'span', 'ffb-days-nav__icon', symbol );
+		icon.setAttribute( 'aria-hidden', 'true' );
+		button.appendChild( icon );
+		button.addEventListener( 'click', function () {
+			// aria-disabled statt disabled: Ein gesperrter Knopf verliert den Fokus, dieser behaelt ihn.
+			if ( 'true' === button.getAttribute( 'aria-disabled' ) ) {
+				return;
+			}
+			var rtl = window.getComputedStyle && 'rtl' === window.getComputedStyle( dayList ).direction;
+			var step = Math.max( dayList.clientWidth - 90, 90 ) * ( 'prev' === direction ? -1 : 1 ) * ( rtl ? -1 : 1 );
+			var still = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+			if ( 'function' === typeof dayList.scrollBy ) {
+				dayList.scrollBy( { left: step, behavior: still ? 'auto' : 'smooth' } );
+			} else {
+				dayList.scrollLeft += step;
+			}
+		} );
+		return button;
+	};
+
+	/**
+	 * Zeigt die Knoepfe nur, wenn nicht alle Tage hineinpassen, und sperrt den Knopf,
+	 * in dessen Richtung es nichts mehr gibt.
+	 */
+	Widget.prototype.updateDayNav = function ( dayList, prevDays, nextDays ) {
+		var overflow = dayList.scrollWidth - dayList.clientWidth;
+		var nav = dayList.parentNode;
+		if ( overflow <= 1 ) {
+			nav.classList.remove( 'has-overflow' );
+			prevDays.hidden = true;
+			nextDays.hidden = true;
+			return;
+		}
+		nav.classList.add( 'has-overflow' );
+		prevDays.hidden = false;
+		nextDays.hidden = false;
+		// Bei Schrift von rechts nach links zaehlt scrollLeft ins Negative.
+		var position = Math.abs( dayList.scrollLeft );
+		prevDays.setAttribute( 'aria-disabled', position <= 1 ? 'true' : 'false' );
+		nextDays.setAttribute( 'aria-disabled', position >= overflow - 1 ? 'true' : 'false' );
 	};
 
 	Widget.prototype.buildForm = function () {

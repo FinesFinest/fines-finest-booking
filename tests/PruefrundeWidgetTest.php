@@ -297,13 +297,14 @@ class PruefrundeWidgetTest extends TestCase {
 			ob_start();
 			FFBooking_Google_Wizard::step_open( 5, 'Client', $state );
 			$html = ob_get_clean();
-			$this->assertStringContainsString( '<h4>Client <span class="screen-reader-text">' . $word . '</span></h4>', $html, $state );
+			// Seit den Restpunkten der Pruefrunde h3 statt h4 (O5), die Schritte stehen direkt unter einer h2.
+			$this->assertStringContainsString( '<h3 class="ffb-step__title">Client <span class="screen-reader-text">' . $word . '</span></h3>', $html, $state );
 		}
 
 		ob_start();
 		FFBooking_Google_Wizard::step_open( 1, 'Projekt', '' );
 		$html = ob_get_clean();
-		$this->assertStringContainsString( '<h4>Projekt</h4>', $html, 'Ohne Zustand kein Zusatz.' );
+		$this->assertStringContainsString( '<h3 class="ffb-step__title">Projekt</h3>', $html, 'Ohne Zustand kein Zusatz.' );
 
 		$this->assertStringContainsString( '.ffb-setup .screen-reader-text {', $this->code( 'assets/ffb-setup.css' ), 'Die Einrichtungsseite blendet den Text aus.' );
 	}

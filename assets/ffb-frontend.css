@@ -136,6 +136,64 @@
 	border-radius: 4px;
 }
 
+/* Tagesleiste mit Knoepfen links und rechts. Die Knoepfe zeigt das Skript nur, wenn nicht alle Tage hineinpassen. */
+.ffb-days-nav {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.ffb-days-nav .ffb-days {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.ffb-days-nav__btn {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	/* Gleicht den Platz fuer den Scrollbalken unter den Tagen aus, damit der Knopf mittig neben ihnen steht. */
+	margin-bottom: 0.75rem;
+	padding: 0;
+	background: var(--ffb-surface);
+	border: 1px solid var(--ffb-line-strong);
+	border-radius: 50%;
+	color: var(--ffb-text);
+	font-family: var(--ffb-font-body);
+	font-size: 1.5rem;
+	line-height: 1;
+	cursor: pointer;
+	transition: border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.ffb-days-nav__btn[hidden] {
+	display: none;
+}
+
+.ffb-days-nav__btn:hover {
+	border-color: var(--ffb-text);
+}
+
+.ffb-days-nav__btn[aria-disabled="true"] {
+	opacity: 0.35;
+	cursor: default;
+	border-color: var(--ffb-line-strong);
+}
+
+.ffb-days-nav__btn:focus-visible {
+	outline: 2px solid var(--ffb-accent);
+	outline-offset: 2px;
+}
+
+/* Bei Schrift von rechts nach links zeigen die Pfeile in die andere Richtung. */
+[dir="rtl"] .ffb-days-nav__icon {
+	display: inline-block;
+	transform: scaleX(-1);
+}
+
 .ffb-day {
 	flex: 0 0 auto;
 	scroll-snap-align: start;
@@ -547,6 +605,12 @@ textarea.ffb-field__input {
 
 	.ffb-head__title {
 		font-size: 1.6rem;
+	}
+
+	/* Am Handy wird gewischt, die Knoepfe neben der Tagesleiste nehmen nur Platz weg. */
+	.ffb-days-nav__btn,
+	.ffb-days-nav__btn[hidden] {
+		display: none;
 	}
 
 	.ffb-slots__grid {
