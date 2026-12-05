@@ -849,11 +849,35 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Inhalt der .htaccess im Zwischenordner: sperrt den Zugriff in Apache 2.4 (mod_authz_core) und in 2.2.
+	 *
+	 * @return string
+	 */
+	public static function htaccess_content() {
+		return "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n";
+	}
+
+	/**
+	 * Legt die .htaccess im Zwischenordner an und erneuert eine alte, die nur die Schreibweise von Apache 2.2 kennt.
+	 *
+	 * @param string $dir Ordner.
+	 */
+	public static function protect_dir( $dir ) {
+		$file = $dir . '/.htaccess';
+		$have = is_file( $file ) ? (string) @file_get_contents( $file ) : ''; // phpcs:ignore
+
+		// Eine Datei, die Apache 2.4 schon bedient, bleibt, auch wenn jemand sie von Hand ergaenzt hat.
+		if ( false === strpos( $have, 'Require all denied' ) ) {
+			@file_put_contents( $file, self::htaccess_content() ); // phpcs:ignore
+		}
+	}
+
+	/**
 	 * Schreibt eine Kalenderdatei in den geschuetzten Ordner und gibt den Pfad zurueck.
 	 *
 	 * @param array  $booking Buchung.
 	 * @param string $content Inhalt aus ics_content().
-	 * @param string $method  REQUEST oder CANCEL, nur fuer den Dateinamen.
+	 * @param string $method  REQUEST oder CANCEL. Seit dem zufaelligen Dateinamen ohne Wirkung, bleibt fuer bestehende Aufrufe.
 	 * @return string Pfad oder leerer String.
 	 */
 	protected static function write_ics( $booking, $content, $method = 'REQUEST' ) {
@@ -867,10 +891,11 @@ class FFBooking_Mailer {
 			wp_mkdir_p( $dir );
 			// Verzeichnis vor direktem Zugriff schuetzen.
 			@file_put_contents( $dir . '/index.html', '' ); // phpcs:ignore
-			@file_put_contents( $dir . '/.htaccess', "Order allow,deny\nDeny from all\n" ); // phpcs:ignore
 		}
+		self::protect_dir( $dir );
 
-		$file = $dir . '/termin-' . (int) $booking['id'] . '-' . substr( md5( $booking['token'] . $method . wp_rand() ), 0, 8 ) . '.ics';
+		// 32 Zeichen Zufall: Wo die .htaccess nicht greift (nginx), laesst sich der Dateiname nicht erraten.
+		$file = $dir . '/termin-' . (int) $booking['id'] . '-' . bin2hex( random_bytes( 16 ) ) . '.ics';
 
 		if ( false === file_put_contents( $file, $content ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
 			return '';

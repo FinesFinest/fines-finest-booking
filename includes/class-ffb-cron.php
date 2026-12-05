@@ -55,6 +55,12 @@ class FFBooking_Cron {
 	const BATCH = 50;
 
 	/**
+	 * So oft versucht der Cron den Versand einer Erinnerung, bevor er aufgibt und den Fehler meldet.
+	 * Gezaehlt wird je Buchung in einem Transient (ffbooking_reminder_tries_<ID>).
+	 */
+	const MAX_TRIES = 3;
+
+	/**
 	 * Zustand der Erinnerungsaufgabe fuer den Einrichtungsstand.
 	 *
 	 * @return array next (Zeitstempel des naechsten Laufs, 0 wenn nicht eingeplant),
@@ -291,13 +297,31 @@ class FFBooking_Cron {
 				continue;
 			}
 
-			// Erst beanspruchen, dann senden. Hat ein anderer Lauf die Buchung schon, nichts tun.
-			if ( ! self::set_state( (int) $booking['id'], self::STATE_SENT, self::STATE_OPEN ) ) {
+			// Erst beanspruchen, dann senden. Hat ein anderer Lauf die Buchung schon, nichts tun. Wurde sie seit
+			// der Abfrage oben verschoben, passen Termin und Erinnerungszeit nicht mehr: Dann bleibt sie offen
+			// und kommt mit den neuen Zeiten wieder dran, statt mit der alten Zeit rauszugehen.
+			$read = array(
+				'reminder_at' => isset( $booking['reminder_at'] ) ? (string) $booking['reminder_at'] : '',
+				'start_utc'   => isset( $booking['start_utc'] ) ? (string) $booking['start_utc'] : '',
+			);
+			if ( ! self::set_state( (int) $booking['id'], self::STATE_SENT, self::STATE_OPEN, $read ) ) {
 				continue;
 			}
 
-			$sent = FFBooking_Mailer::send_reminder( $booking, $event );
-			if ( ! $sent ) {
+			$sent  = FFBooking_Mailer::send_reminder( $booking, $event );
+			$tries = 'ffbooking_reminder_tries_' . (int) $booking['id'];
+			if ( $sent ) {
+				delete_transient( $tries );
+			} else {
+				// Der Versand kann kurz haken (Mailserver nicht erreichbar). Die Buchung wird wieder offen, der
+				// naechste Lauf versucht es noch einmal. Nach dem dritten Fehlschlag bleibt sie auf "verschickt".
+				$count = (int) get_transient( $tries ) + 1;
+				if ( $count < self::MAX_TRIES && self::set_state( (int) $booking['id'], self::STATE_OPEN, self::STATE_SENT ) ) {
+					set_transient( $tries, $count, DAY_IN_SECONDS );
+					continue;
+				}
+				delete_transient( $tries );
+
 				FFBooking_Google::log(
 					sprintf(
 						/* translators: %d: booking ID */
@@ -340,9 +364,10 @@ class FFBooking_Cron {
 	 * @param int         $booking_id Buchungs-ID.
 	 * @param string      $state      Neuer Zustand, eine der STATE_-Konstanten.
 	 * @param string|null $only_if    Nur aendern, wenn der Zustand bisher so lautet.
+	 * @param array       $read       Nur aendern, wenn diese Spalten noch so stehen wie gelesen: reminder_at, start_utc.
 	 * @return bool Ob genau diese Buchung geaendert wurde.
 	 */
-	public static function set_state( $booking_id, $state, $only_if = null ) {
+	public static function set_state( $booking_id, $state, $only_if = null, $read = array() ) {
 		global $wpdb;
 
 		// reminder_sent ist das Feld von 1.8: 0 heisst dort "Erinnerung noch schicken". Es folgt dem Zustand,
@@ -363,6 +388,12 @@ class FFBooking_Cron {
 			if ( in_array( $state, array( self::STATE_SENT, self::STATE_SCHEDULED ), true ) && self::STATE_OPEN === $only_if ) {
 				$where['status'] = 'confirmed';
 				$where_format[]  = '%s';
+			}
+		}
+		foreach ( array( 'reminder_at', 'start_utc' ) as $column ) {
+			if ( isset( $read[ $column ] ) && '' !== (string) $read[ $column ] ) {
+				$where[ $column ] = (string) $read[ $column ];
+				$where_format[]   = '%s';
 			}
 		}
 

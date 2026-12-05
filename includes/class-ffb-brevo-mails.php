@@ -894,8 +894,22 @@ class FFBooking_Brevo_Mails {
 			} elseif ( ! empty( $result['body']['messageIds'][0] ) ) {
 				$ref = (string) $result['body']['messageIds'][0];
 			}
-			FFBooking_Bookings::set_reminder( $id, FFBooking_Cron::STATE_SCHEDULED, $ref );
 			self::mark_ok();
+
+			// Die Kennung nur speichern, wenn die Buchung noch so dasteht wie beim Beanspruchen. Kam waehrend der
+			// Anfrage an Brevo eine Absage oder wurde verschoben, gehoert die Einplanung zu einem alten Stand:
+			// gleich wieder loeschen, sonst verschickt Brevo eine Erinnerung fuer einen Termin, den es so nicht mehr gibt.
+			if ( '' !== $ref && ! FFBooking_Bookings::confirm_scheduled( $id, gmdate( 'Y-m-d H:i:s', $at ), $ref ) ) {
+				self::forget_reminder(
+					array(
+						'id'                => $id,
+						'brevo_reminder_id' => $ref,
+						'reminder_at'       => $booking['reminder_at'],
+					)
+				);
+				return false;
+			}
+
 			return true;
 		}
 
@@ -1600,6 +1614,18 @@ class FFBooking_Brevo_Mails {
 		body.append('key', box.getAttribute('data-ffb-brevo-key'));
 		body.append('event', box.getAttribute('data-ffb-brevo-event'));
 		Object.keys(data).forEach(function (k) { body.append(k, data[k]); });
+		// Wo stand der Tastaturfokus? Der Kasten wird gleich gesperrt und danach ersetzt, der Fokus ginge verloren.
+		var held = box.contains(document.activeElement) ? document.activeElement : null;
+		var back = '';
+		if (held && held.hasAttribute('data-ffb-brevo-select')) { back = '[data-ffb-brevo-select]'; }
+		if (held && held.getAttribute('data-ffb-brevo-do')) { back = '[data-ffb-brevo-do="' + held.getAttribute('data-ffb-brevo-do') + '"]'; }
+		function refocus(target) {
+			// Nur zurueckholen, wenn der Fokus inzwischen nirgends anders hingewandert ist.
+			var now = document.activeElement;
+			var free = !now || now === document.body || box.contains(now);
+			var el = back && free ? target.querySelector(back) : null;
+			if (el) { el.focus(); }
+		}
 		box.setAttribute('aria-busy', 'true');
 		box.querySelectorAll('select,button').forEach(function (el) { el.disabled = true; });
 		fetch(window.ajaxurl, { method: 'POST', credentials: 'same-origin', body: body })
@@ -1610,9 +1636,12 @@ class FFBooking_Brevo_Mails {
 					wrap.innerHTML = r.data.html;
 					var fresh = wrap.firstElementChild;
 					if (fresh) {
+						var free = !document.activeElement || document.activeElement === document.body || box.contains(document.activeElement);
 						box.replaceWith(fresh);
 						var s = fresh.querySelector('[data-ffb-brevo-select]');
 						if (s) { mark(s); }
+						var el = back && free ? fresh.querySelector(back) : null;
+						if (el) { el.focus(); }
 						return;
 					}
 				}
@@ -1623,9 +1652,18 @@ class FFBooking_Brevo_Mails {
 				box.querySelectorAll('select,button').forEach(function (el) { el.disabled = false; });
 				var p = document.createElement('p');
 				p.style.color = '#b32d2e';
+				p.setAttribute('role', 'alert');
 				p.textContent = box.getAttribute('data-ffb-brevo-failed') || 'Error';
 				box.appendChild(p);
+				refocus(box);
 			});
+	}
+	function save(sel) {
+		sel.removeAttribute('data-ffb-brevo-pending');
+		send(sel.closest('.ffb-brevo-choice'), { do: 'save', value: sel.value });
+	}
+	function pick(e) {
+		return e.target && e.target.closest ? e.target.closest('[data-ffb-brevo-select]') : null;
 	}
 	function mark(sel) {
 		var card = sel.closest('.ffb-mail-card');
@@ -1643,13 +1681,53 @@ class FFBooking_Brevo_Mails {
 	}
 	function markAll() { document.querySelectorAll('[data-ffb-brevo-select]').forEach(mark); }
 	if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', markAll); } else { markAll(); }
+	// Mit der Maus gewaehlt: sofort speichern. Mit der Tastatur aendert jede Pfeiltaste den Wert, darum erst
+	// speichern, wenn die Auswahl den Fokus verliert oder Enter kommt. Sonst liefe je Tastendruck eine Anfrage.
+	document.addEventListener('keydown', function (e) {
+		var sel = pick(e);
+		if (!sel) { return; }
+		sel.setAttribute('data-ffb-brevo-keys', '1');
+		if (e.key === 'Enter' && sel.hasAttribute('data-ffb-brevo-pending')) { e.preventDefault(); save(sel); }
+	});
+	document.addEventListener('keyup', function (e) {
+		// Enter in der aufgeklappten Liste: Der Wert aendert sich erst nach dem Tastendruck.
+		var sel = pick(e);
+		if (sel && e.key === 'Enter' && sel.hasAttribute('data-ffb-brevo-pending')) { save(sel); }
+	});
+	['mousedown', 'touchstart'].forEach(function (name) {
+		document.addEventListener(name, function (e) {
+			var sel = pick(e);
+			if (sel) { sel.removeAttribute('data-ffb-brevo-keys'); }
+		}, { passive: true });
+	});
 	document.addEventListener('change', function (e) {
-		var sel = e.target.closest ? e.target.closest('[data-ffb-brevo-select]') : null;
-		if (sel) { mark(sel); send(sel.closest('.ffb-brevo-choice'), { do: 'save', value: sel.value }); }
+		var sel = pick(e);
+		if (!sel) { return; }
+		mark(sel);
+		if (sel.hasAttribute('data-ffb-brevo-keys') && document.activeElement === sel) {
+			sel.setAttribute('data-ffb-brevo-pending', '1');
+			return;
+		}
+		save(sel);
+	});
+	document.addEventListener('focusout', function (e) {
+		var sel = pick(e);
+		if (!sel || !sel.hasAttribute('data-ffb-brevo-pending')) { return; }
+		// Geht der Fokus auf einen Button desselben Kastens, uebernimmt dessen Klick das Speichern.
+		var next = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[data-ffb-brevo-do]') : null;
+		if (next && next.closest('.ffb-brevo-choice') === sel.closest('.ffb-brevo-choice')) { return; }
+		save(sel);
 	});
 	document.addEventListener('click', function (e) {
 		var btn = e.target.closest ? e.target.closest('[data-ffb-brevo-do]') : null;
-		if (btn) { e.preventDefault(); send(btn.closest('.ffb-brevo-choice'), { do: btn.getAttribute('data-ffb-brevo-do') }); }
+		if (!btn) { return; }
+		e.preventDefault();
+		var box = btn.closest('.ffb-brevo-choice');
+		var todo = btn.getAttribute('data-ffb-brevo-do');
+		var open = box.querySelector('[data-ffb-brevo-select][data-ffb-brevo-pending]');
+		// Eine noch nicht gespeicherte Auswahl geht bei "Neu laden" nicht verloren.
+		if (open && todo === 'reload') { save(open); return; }
+		send(box, { do: todo });
 	});
 })();
 JS;

@@ -158,6 +158,10 @@ class FFBooking_Setup_Page {
 	 * Kopfzeilen: nicht speichern, nicht indexieren, nicht einbetten, keinen Referrer weitergeben.
 	 */
 	protected static function send_headers() {
+		// Cache-Plugins halten sich an diese Konstante, auch wenn sie die Kopfzeilen uebergehen.
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
 		nocache_headers();
 		if ( headers_sent() ) {
 			return;
@@ -282,7 +286,7 @@ class FFBooking_Setup_Page {
 		$action = self::posted_action( $found );
 
 		if ( '' === $action ) {
-			FFBooking_Invites::flash( $kind, 'error', __( 'The page was open for too long. Please enter it again.', 'fines-finest-booking' ) );
+			FFBooking_Invites::flash( $kind, 'error', self::expired_text( $kind ) );
 			self::back();
 		}
 
@@ -298,6 +302,64 @@ class FFBooking_Setup_Page {
 		}
 
 		self::back();
+	}
+
+	/**
+	 * Meldung, wenn das Formular-Token abgelaufen ist: sagt, dass nichts gespeichert wurde und was jetzt zu tun ist.
+	 * Der Name des Buttons kommt aus derselben Uebersetzung wie der Button selbst.
+	 *
+	 * @param string $kind Art des Links: google, brevo oder allday.
+	 * @return string
+	 */
+	public static function expired_text( $kind ) {
+		if ( 'allday' === $kind ) {
+			return __( 'The page was open for too long, so nothing was saved. Please make your choice again and save once more.', 'fines-finest-booking' );
+		}
+
+		return sprintf(
+			/* translators: %s: label of the button, e.g. "Check and save" */
+			__( 'The page was open for too long, so nothing was saved. Please enter the values again and click "%s" once more.', 'fines-finest-booking' ),
+			__( 'Check and save', 'fines-finest-booking' )
+		);
+	}
+
+	/**
+	 * Schlusssatz der Fertig-Ansicht, je nach Aufgabe des Links.
+	 *
+	 * Nur der Link fuer die ganztaegigen Eintraege ist der letzte Schritt der Einrichtung. Nach Google und
+	 * Brevo ist erst dieser Teil erledigt, "Dein Buchungskalender ist eingerichtet" stimmt dort noch nicht.
+	 *
+	 * @param string $kind Art des Links: google, brevo oder allday.
+	 * @return string
+	 */
+	public static function done_text( $kind ) {
+		if ( 'google' === $kind ) {
+			return __( 'That was the Google part. You can close this window.', 'fines-finest-booking' );
+		}
+		if ( 'brevo' === $kind ) {
+			return __( 'Done. You can close this window.', 'fines-finest-booking' );
+		}
+
+		return __( 'Your booking calendar is set up. You can close this window.', 'fines-finest-booking' );
+	}
+
+	/**
+	 * Skriptdaten fuer die Seite ohne Anmeldung: ohne Adresse und Nonces des Backends.
+	 *
+	 * Die Seite laedt ffb-admin.js nur fuer Kopier-Buttons und die Liste der ganztaegigen Eintraege. Die
+	 * Vorschau und die Mail-Karten, zu denen die Nonces gehoeren, gibt es hier nicht.
+	 *
+	 * @param array $texts Ergebnis von FFBooking_Admin::script_texts().
+	 * @return array
+	 */
+	public static function public_script_texts( $texts ) {
+		$texts = (array) $texts;
+		unset( $texts['ajaxUrl'], $texts['previewNonce'] );
+		if ( isset( $texts['mail'] ) && is_array( $texts['mail'] ) ) {
+			unset( $texts['mail']['nonce'] );
+		}
+
+		return $texts;
 	}
 
 	/**
@@ -624,8 +686,8 @@ class FFBooking_Setup_Page {
 		wp_register_style( 'ffbooking-setup', FFBOOKING_URL . 'assets/ffb-setup.css', array( 'dashicons' ), FFBOOKING_VERSION );
 		wp_add_inline_style( 'ffbooking-setup', FFBooking_Shortcode::inline_vars() );
 		wp_register_script( 'ffbooking-setup', FFBOOKING_URL . 'assets/ffb-admin.js', array(), FFBOOKING_VERSION, true );
-		// Ohne Adresse und Nonce der Backend-Vorschau, die braucht die Seite nicht.
-		wp_localize_script( 'ffbooking-setup', 'FFBOOKING_ADMIN', array_diff_key( FFBooking_Admin::script_texts(), array_flip( array( 'ajaxUrl', 'previewNonce' ) ) ) );
+		// Ohne Adresse und Nonces des Backends (Vorschau, Mail-Karten), die braucht die Seite nicht.
+		wp_localize_script( 'ffbooking-setup', 'FFBOOKING_ADMIN', self::public_script_texts( FFBooking_Admin::script_texts() ) );
 
 		$logo = ffbooking_logo_url( 'medium' );
 		$site = (string) get_bloginfo( 'name' );
@@ -954,7 +1016,7 @@ class FFBooking_Setup_Page {
 					<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Decide now', 'fines-finest-booking' ); ?></button></p>
 				</form>
 			<?php endif; ?>
-			<p><?php esc_html_e( 'Your booking calendar is set up. You can close this window.', 'fines-finest-booking' ); ?></p>
+			<p><?php echo esc_html( self::done_text( $kind ) ); ?></p>
 		</section>
 		<?php
 		self::page_end();

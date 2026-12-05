@@ -20,7 +20,8 @@ if ( ! function_exists( 'wp_remote_request' ) ) {
 			'method' => isset( $args['method'] ) ? $args['method'] : 'GET',
 			'url'    => $url,
 			'args'   => $args,
-			'body'   => isset( $args['body'] ) ? json_decode( $args['body'], true ) : null,
+			// Brevo bekommt JSON-Text. Der Widerruf bei Google schickt ein Feld, das bleibt, wie es ist.
+			'body'   => isset( $args['body'] ) ? ( is_string( $args['body'] ) ? json_decode( $args['body'], true ) : $args['body'] ) : null,
 		);
 
 		$next = $GLOBALS['ffbooking_test_http'] ? array_shift( $GLOBALS['ffbooking_test_http'] ) : array( 500, array( 'message' => 'no answer prepared' ) );

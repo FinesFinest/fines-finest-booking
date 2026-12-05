@@ -111,13 +111,97 @@ class FFBooking_Rest {
 	public static function session() {
 		$issued = time();
 
-		return new WP_REST_Response(
-			array(
-				'token'  => self::make_token( $issued ),
-				'issued' => $issued,
-			),
-			200
+		return self::no_store(
+			new WP_REST_Response(
+				array(
+					'token'  => self::make_token( $issued ),
+					'issued' => $issued,
+				),
+				200
+			)
 		);
+	}
+
+	/**
+	 * Verbietet Zwischenspeichern der Antwort.
+	 *
+	 * WordPress schickt diese Kopfzeilen bei REST nur fuer Angemeldete. Ein Cache, der REST-GETs vorhaelt,
+	 * gaebe sonst allen Besucher*innen dasselbe Formular-Token und veraltete freie Zeiten. Fehler werden
+	 * dafuer in eine Antwort gewandelt, so wie es der REST-Server danach selbst taete.
+	 *
+	 * @param WP_REST_Response|WP_Error $response Antwort.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function no_store( $response ) {
+		if ( is_wp_error( $response ) && function_exists( 'rest_convert_error_to_response' ) ) {
+			$response = rest_convert_error_to_response( $response );
+		}
+		if ( ! is_object( $response ) || ! method_exists( $response, 'header' ) ) {
+			return $response;
+		}
+
+		$headers = function_exists( 'wp_get_nocache_headers' ) ? (array) wp_get_nocache_headers() : array();
+		foreach ( $headers as $name => $value ) {
+			// Last-Modified steht dort als false: Die Zeile soll fehlen, nicht leer mitgehen.
+			if ( is_string( $value ) && '' !== $value ) {
+				$response->header( $name, $value );
+			}
+		}
+		$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0, private' );
+
+		return $response;
+	}
+
+	/**
+	 * Parameter als Text. Felder (name[]=a) und andere Nicht-Texte zaehlen als leer, statt zu "Array" zu werden.
+	 *
+	 * @param WP_REST_Request $request Anfrage.
+	 * @param string          $key     Name des Parameters.
+	 * @return string
+	 */
+	protected static function text_param( $request, $key ) {
+		$value = $request->get_param( $key );
+
+		return is_scalar( $value ) ? (string) $value : '';
+	}
+
+	/**
+	 * Schluessel zum Verschieben bei der Abfrage der freien Zeiten.
+	 *
+	 * Das Formular schickt ihn in der Kopfzeile X-FFB-Reschedule, damit er nicht in Server-Logs und im
+	 * Verlauf landet. Der Parameter reschedule gilt weiter, etwa fuer eine noch offene Seite mit altem Skript.
+	 *
+	 * @param WP_REST_Request $request Anfrage.
+	 * @return string
+	 */
+	public static function reschedule_key( $request ) {
+		$header = method_exists( $request, 'get_header' ) ? $request->get_header( 'X-FFB-Reschedule' ) : '';
+		if ( is_string( $header ) && '' !== trim( $header ) ) {
+			return trim( $header );
+		}
+
+		return self::text_param( $request, 'reschedule' );
+	}
+
+	/**
+	 * Adresse der Besucher*in fuer das Rate-Limit.
+	 *
+	 * Hinter einem Proxy oder CDN steht in REMOTE_ADDR dessen Adresse, alle Besucher*innen teilen sich dann
+	 * ein Limit. Solche Websites reichen die echte Adresse ueber den Filter ffbooking_client_ip durch.
+	 *
+	 * @return string
+	 */
+	public static function client_ip() {
+		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+
+		/**
+		 * Adresse der Besucher*in fuer das Rate-Limit der Buchung.
+		 *
+		 * @param string $ip Adresse aus REMOTE_ADDR.
+		 */
+		$ip = apply_filters( 'ffbooking_client_ip', $ip );
+
+		return is_scalar( $ip ) ? sanitize_text_field( (string) $ip ) : '';
 	}
 
 	/**
@@ -208,12 +292,19 @@ class FFBooking_Rest {
 			return true;
 		}
 
-		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$key = 'ffbooking_rl_' . hash_hmac( 'sha256', $ip, self::secret() );
+		$key = 'ffbooking_rl_' . hash_hmac( 'sha256', self::client_ip(), self::secret() );
 
 		$count = (int) get_transient( $key );
 		if ( $count >= $limit ) {
-			return new WP_Error( 'ffbooking_rate', __( 'Too many booking attempts. Please try again in an hour or send me an email.', 'fines-finest-booking' ), array( 'status' => 429 ) );
+			return new WP_Error(
+				'ffbooking_rate',
+				sprintf(
+					/* translators: %s: email address */
+					__( 'Too many booking attempts. Please try again in an hour or send me an email: %s', 'fines-finest-booking' ),
+					FFBooking_Shortcode::contact_email()
+				),
+				array( 'status' => 429 )
+			);
 		}
 
 		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
@@ -332,8 +423,18 @@ class FFBooking_Rest {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function slots( $request ) {
+		return self::no_store( self::slots_in_locale( $request ) );
+	}
+
+	/**
+	 * Freie Zeiten in der Sprache der Buchung, wenn der Aufruf vom Verschieben kommt.
+	 *
+	 * @param WP_REST_Request $request Anfrage.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	protected static function slots_in_locale( $request ) {
 		return self::in_booking_locale(
-			(string) $request->get_param( 'reschedule' ),
+			self::reschedule_key( $request ),
 			static function () use ( $request ) {
 				return self::do_slots( $request );
 			}
@@ -369,7 +470,7 @@ class FFBooking_Rest {
 
 		// Beim Verschieben zaehlt die eigene Buchung nicht als belegt.
 		$ignore = null;
-		$token  = (string) $request->get_param( 'reschedule' );
+		$token  = self::reschedule_key( $request );
 		if ( '' !== $token ) {
 			$ignore = self::reschedulable( $token );
 			if ( is_wp_error( $ignore ) ) {
@@ -404,6 +505,102 @@ class FFBooking_Rest {
 	}
 
 	/**
+	 * Hoechstlaengen der Kontaktfelder. Die Spalten fassen mehr (name und email 200, phone 60), ein Name
+	 * ueber 120 Zeichen ist aber keiner. Ohne Pruefung scheitert das Speichern im strikten MySQL-Modus
+	 * erst in der Datenbank, mit einer Meldung, die niemandem hilft.
+	 */
+	const MAX_NAME  = 120;
+	const MAX_EMAIL = 200;
+	const MAX_PHONE = 60;
+
+	/**
+	 * Liest und prueft Name, Mailadresse und Telefonnummer einer Buchung.
+	 *
+	 * @param WP_REST_Request $request Anfrage.
+	 * @return array|WP_Error name, email, phone.
+	 */
+	public static function contact_fields( $request ) {
+		$name  = sanitize_text_field( self::text_param( $request, 'name' ) );
+		$email = sanitize_email( self::text_param( $request, 'email' ) );
+		$phone = sanitize_text_field( self::text_param( $request, 'phone' ) );
+
+		if ( mb_strlen( $name ) < 2 ) {
+			return new WP_Error( 'ffbooking_name', __( 'Please enter your name.', 'fines-finest-booking' ), array( 'status' => 400 ) );
+		}
+		if ( mb_strlen( $name ) > self::MAX_NAME ) {
+			return new WP_Error(
+				'ffbooking_name',
+				sprintf(
+					/* translators: %d: maximum number of characters */
+					__( 'This name is too long. Please use at most %d characters.', 'fines-finest-booking' ),
+					self::MAX_NAME
+				),
+				array( 'status' => 400 )
+			);
+		}
+		// Der Name steht in der Anrede der Bestaetigung. Mit einer Webadresse darin ginge ein fremder Link
+		// im Namen dieser Website an eine beliebige Mailadresse.
+		if ( false !== strpos( $name, '://' ) || false !== stripos( $name, 'www.' ) ) {
+			return new WP_Error( 'ffbooking_name', __( 'Please enter your name without a web address.', 'fines-finest-booking' ), array( 'status' => 400 ) );
+		}
+		if ( ! is_email( $email ) ) {
+			return new WP_Error( 'ffbooking_email', __( 'This email address does not look right.', 'fines-finest-booking' ), array( 'status' => 400 ) );
+		}
+		if ( strlen( $email ) > self::MAX_EMAIL ) {
+			return new WP_Error( 'ffbooking_email', __( 'This email address is too long.', 'fines-finest-booking' ), array( 'status' => 400 ) );
+		}
+		if ( mb_strlen( $phone ) > self::MAX_PHONE ) {
+			return new WP_Error(
+				'ffbooking_phone',
+				sprintf(
+					/* translators: %d: maximum number of characters */
+					__( 'This phone number is too long. Please use at most %d characters.', 'fines-finest-booking' ),
+					self::MAX_PHONE
+				),
+				array( 'status' => 400 )
+			);
+		}
+
+		return array(
+			'name'  => $name,
+			'email' => $email,
+			'phone' => $phone,
+		);
+	}
+
+	/**
+	 * Verschickt Bestaetigung und Benachrichtigung zu einer neuen Buchung.
+	 *
+	 * Nimmt der Mailversand eine der beiden nicht an, steht das im Log-Fenster, so wie bei der Erinnerung.
+	 * Die Buchung bleibt gueltig. Eine abgeschaltete Mail ist kein Fehler.
+	 *
+	 * @param array $payload Buchungsdaten.
+	 * @param array $event   Termintyp.
+	 */
+	public static function send_booking_mails( $payload, $event ) {
+		$id = isset( $payload['id'] ) ? (int) $payload['id'] : 0;
+
+		if ( ! FFBooking_Mailer::send_confirmation( $payload, $event ) && FFBooking_Mail_Texts::enabled( 'confirmation', $event ) ) {
+			FFBooking_Google::log(
+				sprintf(
+					/* translators: %d: booking ID */
+					__( 'Confirmation email for booking #%d could not be sent. Check email sending in the settings.', 'fines-finest-booking' ),
+					$id
+				)
+			);
+		}
+		if ( ! FFBooking_Mailer::send_notification( $payload, $event ) && FFBooking_Mail_Texts::enabled( 'operator_new', $event ) ) {
+			FFBooking_Google::log(
+				sprintf(
+					/* translators: %d: booking ID */
+					__( 'Notification email about booking #%d could not be sent. Check email sending in the settings.', 'fines-finest-booking' ),
+					$id
+				)
+			);
+		}
+	}
+
+	/**
 	 * Nimmt eine Buchung entgegen.
 	 *
 	 * @param WP_REST_Request $request Anfrage.
@@ -420,26 +617,24 @@ class FFBooking_Rest {
 			return $limit;
 		}
 
-		$event = FFBooking_Event_Types::get_by_slug( (string) $request->get_param( 'event' ) );
+		$event = FFBooking_Event_Types::get_by_slug( self::text_param( $request, 'event' ) );
 		if ( ! $event || ! $event['active'] ) {
 			return new WP_Error( 'ffbooking_unknown_event', __( 'This appointment type does not exist.', 'fines-finest-booking' ), array( 'status' => 404 ) );
 		}
 
-		$name   = sanitize_text_field( (string) $request->get_param( 'name' ) );
-		$email  = sanitize_email( (string) $request->get_param( 'email' ) );
-		$phone  = sanitize_text_field( (string) $request->get_param( 'phone' ) );
-		$source = mb_substr( sanitize_text_field( (string) $request->get_param( 'source' ) ), 0, 150 );
+		$contact = self::contact_fields( $request );
+		if ( is_wp_error( $contact ) ) {
+			return $contact;
+		}
+		$name   = $contact['name'];
+		$email  = $contact['email'];
+		$phone  = $contact['phone'];
+		$source = mb_substr( sanitize_text_field( self::text_param( $request, 'source' ) ), 0, 150 );
 		if ( FFBooking_Campaign::enabled() ) {
 			// Kennung aus dem Anzeigenlink, bereinigt auf einen Kurztext. Nur mit Haken in den Einstellungen.
 			$source = FFBooking_Campaign::compose( $source, $request->get_param( 'utm_source' ), $request->get_param( 'utm_content' ) );
 		}
 
-		if ( mb_strlen( $name ) < 2 ) {
-			return new WP_Error( 'ffbooking_name', __( 'Please enter your name.', 'fines-finest-booking' ), array( 'status' => 400 ) );
-		}
-		if ( ! is_email( $email ) ) {
-			return new WP_Error( 'ffbooking_email', __( 'This email address does not look right.', 'fines-finest-booking' ), array( 'status' => 400 ) );
-		}
 		if ( ! $request->get_param( 'consent' ) ) {
 			return new WP_Error( 'ffbooking_consent', __( 'Without your consent to data processing I cannot set up the appointment.', 'fines-finest-booking' ), array( 'status' => 400 ) );
 		}
@@ -448,7 +643,7 @@ class FFBooking_Rest {
 		$raw     = (array) $request->get_param( 'answers' );
 
 		foreach ( $event['questions'] as $question ) {
-			$value = isset( $raw[ $question['key'] ] ) ? (string) $raw[ $question['key'] ] : '';
+			$value = isset( $raw[ $question['key'] ] ) && is_scalar( $raw[ $question['key'] ] ) ? (string) $raw[ $question['key'] ] : '';
 			$value = 'textarea' === $question['type'] ? sanitize_textarea_field( $value ) : sanitize_text_field( $value );
 
 			if ( $question['required'] && '' === trim( $value ) ) {
@@ -467,7 +662,7 @@ class FFBooking_Rest {
 			}
 		}
 
-		$start_raw = (string) $request->get_param( 'start' );
+		$start_raw = self::text_param( $request, 'start' );
 		try {
 			$start = new DateTimeImmutable( $start_raw, new DateTimeZone( 'UTC' ) );
 			$start = $start->setTimezone( new DateTimeZone( 'UTC' ) );
@@ -545,8 +740,7 @@ class FFBooking_Rest {
 			}
 		}
 
-		FFBooking_Mailer::send_confirmation( $payload, $event );
-		FFBooking_Mailer::send_notification( $payload, $event );
+		self::send_booking_mails( $payload, $event );
 
 		if ( FFBooking_Brevo::is_configured() ) {
 			FFBooking_Brevo::upsert_contact( $payload, $event );
@@ -626,6 +820,10 @@ class FFBooking_Rest {
 				),
 				200
 			);
+		}
+		// Wie bei der Absage durch die Betreiber*in: Ein Termin, der schon begonnen hat, wird nicht mehr abgesagt.
+		if ( strtotime( $booking['start_utc'] . ' UTC' ) < ffbooking_now_utc()->getTimestamp() ) {
+			return new WP_Error( 'ffbooking_past', __( 'This appointment is in the past.', 'fines-finest-booking' ), array( 'status' => 409 ) );
 		}
 
 		FFBooking_Bookings::cancel( (int) $booking['id'], true );
@@ -716,7 +914,15 @@ class FFBooking_Rest {
 		}
 
 		if ( self::move_limit_reached( (int) $booking['id'] ) ) {
-			return new WP_Error( 'ffbooking_rate', __( 'This appointment has been moved several times in the last hour. Please try again later or get in touch directly.', 'fines-finest-booking' ), array( 'status' => 429 ) );
+			return new WP_Error(
+				'ffbooking_rate',
+				sprintf(
+					/* translators: %s: email address */
+					__( 'This appointment has been moved several times in the last hour. Please try again later or get in touch directly: %s', 'fines-finest-booking' ),
+					FFBooking_Shortcode::contact_email()
+				),
+				array( 'status' => 429 )
+			);
 		}
 
 		try {

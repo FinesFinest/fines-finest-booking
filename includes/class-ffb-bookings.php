@@ -112,6 +112,13 @@ class FFBooking_Bookings {
 			return new WP_Error( 'ffbooking_taken', __( 'This slot has just been taken. Please pick another one.', 'fines-finest-booking' ) );
 		}
 
+		// Das Tageslimit noch einmal unter der Sperre: Zwei gleichzeitige Buchungen auf verschiedene Zeiten
+		// desselben Tages bestehen sonst beide die Pruefung davor.
+		if ( self::daily_limit_reached( $event, $start ) ) {
+			self::release_lock();
+			return new WP_Error( 'ffbooking_slot_gone', __( 'This slot is no longer available. Please pick another one.', 'fines-finest-booking' ) );
+		}
+
 		$token          = bin2hex( random_bytes( 24 ) );
 		$operator_token = bin2hex( random_bytes( 24 ) );
 
@@ -150,6 +157,42 @@ class FFBooking_Bookings {
 		}
 
 		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * Ist das Tageslimit des Termintyps am Tag dieses Starts schon erreicht?
+	 *
+	 * Zaehlt wie FFBooking_Availability::count_per_day(): bestaetigte Buchungen dieses Termintyps, nach dem
+	 * Kalendertag ihres Starts in der Zeitzone der Website. Gedacht fuer den Aufruf unter der Buchungssperre.
+	 *
+	 * @param array             $event     Termintyp mit id und daily_limit.
+	 * @param DateTimeImmutable $start     Start (UTC).
+	 * @param int               $ignore_id Buchung, die nicht zaehlt (Verschieben), 0 fuer keine.
+	 * @return bool
+	 */
+	public static function daily_limit_reached( $event, $start, $ignore_id = 0 ) {
+		$limit = isset( $event['daily_limit'] ) ? (int) $event['daily_limit'] : 0;
+		if ( $limit <= 0 ) {
+			return false;
+		}
+
+		$utc   = new DateTimeZone( 'UTC' );
+		$day   = $start->setTimezone( ffbooking_timezone() )->setTime( 0, 0, 0 );
+		$next  = $day->modify( '+1 day' );
+		$count = 0;
+
+		foreach ( self::in_range( $day->setTimezone( $utc ), $next->setTimezone( $utc ), (int) $event['id'] ) as $row ) {
+			if ( $ignore_id > 0 && (int) $row['id'] === (int) $ignore_id ) {
+				continue;
+			}
+			// in_range() liefert auch Buchungen, die am Vortag begonnen haben und in den Tag hineinreichen.
+			$begin = strtotime( $row['start_utc'] . ' UTC' );
+			if ( $begin >= $day->getTimestamp() && $begin < $next->getTimestamp() ) {
+				++$count;
+			}
+		}
+
+		return $count >= $limit;
 	}
 
 	/**
@@ -221,6 +264,41 @@ class FFBooking_Bookings {
 		}
 
 		return false !== $wpdb->update( FFBooking_Install::table_bookings(), $fields, array( 'id' => (int) $id ), $formats, array( '%d' ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
+	 * Schreibt die Kennung einer eben bei Brevo eingeplanten Erinnerung an die Buchung, aber nur, wenn sich
+	 * seit dem Beanspruchen nichts geaendert hat: Buchung bestaetigt, Zustand "eingeplant", Zeitpunkt wie geplant.
+	 *
+	 * Die Anfrage an Brevo dauert. Sagt die Endkund*in in dieser Zeit ab oder verschiebt, darf die Kennung
+	 * den neuen Stand nicht ueberschreiben. Wer hier false bekommt, loescht die Einplanung bei Brevo wieder.
+	 *
+	 * @param int    $id                Buchungs-ID.
+	 * @param string $reminder_at       Geplanter Zeitpunkt (UTC, Y-m-d H:i:s).
+	 * @param string $brevo_reminder_id messageId oder batchId von Brevo.
+	 * @return bool Ob die Kennung gespeichert wurde.
+	 */
+	public static function confirm_scheduled( $id, $reminder_at, $brevo_reminder_id ) {
+		global $wpdb;
+
+		$changed = $wpdb->update( // phpcs:ignore WordPress.DB
+			FFBooking_Install::table_bookings(),
+			array(
+				'reminder_state'    => FFBooking_Cron::STATE_SCHEDULED,
+				'reminder_sent'     => 1,
+				'brevo_reminder_id' => (string) $brevo_reminder_id,
+			),
+			array(
+				'id'             => (int) $id,
+				'status'         => 'confirmed',
+				'reminder_state' => FFBooking_Cron::STATE_SCHEDULED,
+				'reminder_at'    => (string) $reminder_at,
+			),
+			array( '%s', '%d', '%s' ),
+			array( '%d', '%s', '%s', '%s' )
+		);
+
+		return 1 === (int) $changed;
 	}
 
 	/**
@@ -644,6 +722,12 @@ class FFBooking_Bookings {
 			return new WP_Error( 'ffbooking_taken', __( 'This slot has just been taken. Please pick another one.', 'fines-finest-booking' ) );
 		}
 
+		// Tageslimit unter der Sperre, wie in create(). Die eigene Buchung zaehlt nicht mit.
+		if ( self::daily_limit_reached( $event, $start, (int) $old['id'] ) ) {
+			self::release_lock();
+			return new WP_Error( 'ffbooking_slot_gone', __( 'This slot is no longer available. Please pick another one.', 'fines-finest-booking' ) );
+		}
+
 		$reminder = FFBooking_Cron::initial_fields( $event, $start );
 
 		$updated = $wpdb->update( // phpcs:ignore WordPress.DB
@@ -682,15 +766,13 @@ class FFBooking_Bookings {
 		if ( FFBooking_Google::is_connected() ) {
 			$google = FFBooking_Google::move_event( $payload, $event, $old, $old_event );
 			if ( is_wp_error( $google ) ) {
-				// Der alte Eintrag stand dann womoeglich noch zur alten Zeit im Kalender: weg damit, sonst blockiert er.
-				foreach ( self::google_event_ids( $old ) as $google_id ) {
-					FFBooking_Google::delete_event( $google_id );
-				}
-				self::set_google( (int) $old['id'], '', '' );
+				// Es steht kein neuer Eintrag. Der alte ist samt Meet-Link noch im Kalender, darum bleiben seine IDs
+				// und der Link an der Buchung. So stimmt der Link in der Mail weiter. Eine spaetere Absage oder ein
+				// weiteres Verschieben findet den Eintrag. Er zeigt aber noch die alte Zeit, das steht im Log.
 				FFBooking_Google::log(
 					sprintf(
 						/* translators: 1: booking ID, 2: error message from Google */
-						__( 'Booking #%1$d was moved, but the calendar entry could not be moved: %2$s', 'fines-finest-booking' ),
+						__( 'Booking #%1$d was moved, but the calendar entry could not be moved: %2$s. The entry still shows the old time. Please correct it in Google Calendar by hand.', 'fines-finest-booking' ),
 						(int) $old['id'],
 						$google->get_error_message()
 					)

@@ -430,6 +430,12 @@ class FFBooking_Brevo {
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
 
 		if ( $code < 200 || $code >= 300 ) {
+			// Abgelehnter Schluessel oder gesperrte IP: der verstaendliche Text statt Brevos Rohtext ("Key not found").
+			$problem = self::key_problem( $code, (string) wp_remote_retrieve_body( $response ) );
+			if ( $problem ) {
+				return $problem;
+			}
+
 			/* translators: %d: HTTP status code */
 			$message = isset( $body['message'] ) ? $body['message'] : sprintf( __( 'Brevo responded with status %d.', 'fines-finest-booking' ), $code );
 			return new WP_Error( 'ffbooking_brevo_http_' . $code, $message );
@@ -458,7 +464,8 @@ class FFBooking_Brevo {
 		}
 
 		$result = self::check_key( (string) ffbooking_get_setting( 'brevo_api_key' ) );
-		if ( is_wp_error( $result ) && 'ffbooking_brevo_ip' !== $result->get_error_code() && 'ffbooking_brevo_unreachable' !== $result->get_error_code() ) {
+		// Abgelehnter Schluessel, gesperrte IP und "nicht erreichbar" haben schon einen klaren Text und gehen so durch.
+		if ( is_wp_error( $result ) && ! in_array( $result->get_error_code(), array( 'ffbooking_brevo_ip', 'ffbooking_brevo_rejected', 'ffbooking_brevo_unreachable' ), true ) ) {
 			$data = $result->get_error_data();
 			$code = is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 0;
 			/* translators: %d: HTTP status code */
@@ -500,12 +507,31 @@ class FFBooking_Brevo {
 
 		$status = (int) wp_remote_retrieve_response_code( $response );
 		$body   = (string) wp_remote_retrieve_body( $response );
-		$art    = self::interpret_key_response( $status, $body );
 		$daten  = array( 'status' => $status );
 
-		if ( 'ok' === $art ) {
+		if ( 'ok' === self::interpret_key_response( $status, $body ) ) {
 			return true;
 		}
+		$problem = self::key_problem( $status, $body );
+		if ( $problem ) {
+			return $problem;
+		}
+
+		/* translators: %d: HTTP status code */
+		return new WP_Error( 'ffbooking_brevo_http', sprintf( __( 'Brevo responded with status %d.', 'fines-finest-booking' ), $status ), $daten );
+	}
+
+	/**
+	 * Fehler mit verstaendlichem Text, wenn Brevo den Schluessel ablehnt oder die IP der Website sperrt.
+	 *
+	 * @param int    $status HTTP-Status.
+	 * @param string $body   Antworttext.
+	 * @return WP_Error|null Null bei jeder anderen Antwort.
+	 */
+	public static function key_problem( $status, $body ) {
+		$art   = self::interpret_key_response( $status, $body );
+		$daten = array( 'status' => (int) $status );
+
 		if ( 'ip' === $art ) {
 			return new WP_Error( 'ffbooking_brevo_ip', __( 'Brevo knows the key but blocks requests from this website, because the website\'s IP address is not on the list of authorised IP addresses in Brevo. In Brevo, open Security, Authorised IPs, and either add the IP address from the Brevo email or switch the IP blocking off. Then try again.', 'fines-finest-booking' ), $daten );
 		}
@@ -513,8 +539,7 @@ class FFBooking_Brevo {
 			return new WP_Error( 'ffbooking_brevo_rejected', __( 'Brevo rejected the key. Check that you copied all of it and try again.', 'fines-finest-booking' ), $daten );
 		}
 
-		/* translators: %d: HTTP status code */
-		return new WP_Error( 'ffbooking_brevo_http', sprintf( __( 'Brevo responded with status %d.', 'fines-finest-booking' ), $status ), $daten );
+		return null;
 	}
 
 	/**

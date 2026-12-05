@@ -115,6 +115,10 @@ The settings page never shows them, not even in the page source. They are stored
 
 The plugin re-encrypts the stored values on the next page load. Keep the key: if it changes or disappears, the values can no longer be read and you enter them again. You can also put the credentials themselves into wp-config.php with `FFBOOKING_GOOGLE_CLIENT_SECRET` and `FFBOOKING_BREVO_API_KEY`. Then they are not stored in the database at all. Administrators of your site can always reach them, no plugin can prevent that.
 
+= My website runs behind a proxy or CDN. Is there anything to do? =
+
+The limit on booking attempts counts per visitor address, so a website behind a proxy or CDN should pass on the real visitor address, in the server configuration or with the filter `ffbooking_client_ip`.
+
 == Screenshots ==
 
 1. Day picker: visitors see the next bookable days with the number of free slots.
@@ -145,7 +149,7 @@ The plugin re-encrypts the stored values on the next page load. Keep the key: if
 * New tab "About & feedback" with links for ratings, the support forum and a feedback form. No notices on the dashboard and nothing in the frontend.
 * The WordPress privacy tools now also delete a reminder that waits at Brevo.
 * The database gets new columns for all this. If the update of the tables fails, a notice in the backend names the missing columns and the plugin tries again on the next page load.
-* Uninstalling with "delete everything" also removes the settings of the Brevo templates.
+* Uninstalling with "delete everything" also removes the settings of the Brevo templates, deletes reminders that still wait at Brevo and revokes the Google access. In a multisite network every site is cleaned up according to its own setting.
 * The data export of the WordPress privacy tools contains the booking source, rescheduling and cancellation details.
 * For developers: the new action ffbooking_booking_ready passes the booking as stored in the database. ffbooking_booking_created keeps passing the booking data as before.
 * New: Setup by link. A web designer can send the customer up to three links instead of asking for credentials: link 1 connects Google Calendar, link 2 enters the Brevo API key, link 3 lets the customer decide which all-day entries prevent bookings. For each task you choose "I do it myself" or "Send by link". Mixing is fine. The setup status at the top of the settings shows the chosen way and the state of each link.

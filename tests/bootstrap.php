@@ -494,7 +494,15 @@ function do_action( $hook, ...$args ) {
 	$GLOBALS['ffbooking_test_actions'][] = array( $hook, $args );
 }
 
-function add_query_arg( $key, $value, $url ) {
+function add_query_arg( $key, $value = null, $url = null ) {
+	// Wie in WordPress auch mit einem Feld: add_query_arg( array( Name => Wert ), Adresse ).
+	if ( is_array( $key ) ) {
+		$url = (string) $value;
+		foreach ( $key as $name => $single ) {
+			$url .= ( false === strpos( $url, '?' ) ? '?' : '&' ) . $name . '=' . $single;
+		}
+		return $url;
+	}
 	return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . $key . '=' . $value;
 }
 
