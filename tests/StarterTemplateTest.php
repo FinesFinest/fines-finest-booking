@@ -71,6 +71,35 @@ class StarterTemplateTest extends FFBooking_Brevo_Test_Case {
 	}
 
 	/**
+	 * Was nicht immer da ist, steht in einer Bedingung. Brevo versteht {% if params.X %}, ein leerer Wert
+	 * gilt als falsch (in der Vorschau einer Testvorlage geprueft). Vorher stand der Button zum Videocall
+	 * auch bei Telefon oder vor Ort da, mit leerem Link, und der Verschieben-Link fehlte ganz.
+	 */
+	public function test_bedingungen_in_der_startvorlage() {
+		$meet = '{% if params.MEET_LINK %}';
+		foreach ( array( 'confirmation', 'reminder', 'rescheduled' ) as $key ) {
+			$html  = FFBooking_Brevo_Mails::start_template_html( $key );
+			$start = strpos( $html, $meet );
+			$this->assertNotFalse( $start, $key );
+			$end = strpos( $html, '{% endif %}', $start );
+			$this->assertStringContainsString( 'href="{{ params.MEET_LINK }}"', substr( $html, $start, $end - $start ), 'Der Button steht in der Bedingung.' );
+
+			$this->assertStringContainsString( '{% if params.VERSCHIEBEN_LINK %}', $html, $key );
+			$this->assertStringContainsString( 'href="{{ params.VERSCHIEBEN_LINK }}"', $html );
+			$this->assertStringContainsString( '{% else %}If it no longer fits, please cancel in time:', $html, 'Ohne Verschieben nur der Absage-Link.' );
+			$this->assertSame( 2, substr_count( $html, 'href="{{ params.ABSAGE_LINK }}"' ), 'In beiden Zweigen.' );
+			$this->assertTrue( FFBooking_Brevo_Mails::has_cancel_link( $html ) );
+			$this->assertSame( substr_count( $html, '{% if ' ), substr_count( $html, '{% endif %}' ), 'Jede Bedingung ist geschlossen.' );
+		}
+
+		$html = FFBooking_Brevo_Mails::start_template_html( 'cancellation' );
+		$this->assertStringContainsString( '{% if params.NACHRICHT %}<p', $html, 'Ohne Nachricht kein leerer Absatz.' );
+		$this->assertStringContainsString( '{% if params.BUCHUNGSSEITE %}', $html );
+		$this->assertStringNotContainsString( 'MEET_LINK', $html );
+		$this->assertSame( substr_count( $html, '{% if ' ), substr_count( $html, '{% endif %}' ) );
+	}
+
+	/**
 	 * Ist Brevo nicht erreichbar, fragt nicht jede Karte neu: Der Fehler gilt eine Minute.
 	 */
 	public function test_fehler_beim_laden_wird_kurz_gemerkt() {

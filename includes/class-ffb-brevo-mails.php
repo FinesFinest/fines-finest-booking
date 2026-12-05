@@ -552,8 +552,10 @@ class FFBooking_Brevo_Mails {
 	/**
 	 * HTML der Startvorlage. Wie die Plugin-Mail gebaut, die Werte kommen als params von Brevo.
 	 *
-	 * Der Verschieben-Link fehlt absichtlich: Ob Brevo Bedingungen wie {% if %} versteht, ist nicht
-	 * belegt, und ohne Bedingung stuende bei Termintypen ohne Verschieben ein toter Link drin.
+	 * Was nicht immer da ist, steht in einer Bedingung: der Button zum Videocall (nur mit Meet-Link),
+	 * der Verschieben-Link (nur wenn die Buchung sich verschieben laesst), die Nachricht zur Absage und
+	 * der Button zur Buchungsseite. Brevo versteht {% if params.X %} … {% else %} … {% endif %}, ein leerer
+	 * Wert gilt als falsch (geprueft am 05.12.2026 ueber die Vorschau einer Testvorlage in Brevo).
 	 *
 	 * @param string $key Mail-Schluessel.
 	 * @return string
@@ -609,9 +611,11 @@ class FFBooking_Brevo_Mails {
 		};
 
 		if ( 'cancellation' === $key ) {
-			$out .= '<p style="' . $p . '">{{ params.NACHRICHT }}</p>';
+			// Ohne Nachricht kein leerer Absatz.
+			$out .= '{% if params.NACHRICHT %}<p style="' . $p . '">{{ params.NACHRICHT }}</p>{% endif %}';
 		} else {
-			$out .= $button( '{{ params.MEET_LINK }}', __( 'Join video call', 'fines-finest-booking' ) );
+			// Nur bei einem Videocall. Bei Telefon oder vor Ort ist der Link leer, der Button fuehrte ins Leere.
+			$out .= '{% if params.MEET_LINK %}' . $button( '{{ params.MEET_LINK }}', __( 'Join video call', 'fines-finest-booking' ) ) . '{% endif %}';
 		}
 
 		if ( in_array( $key, array( 'confirmation', 'rescheduled' ), true ) ) {
@@ -623,17 +627,25 @@ class FFBooking_Brevo_Mails {
 			$out .= '</p>';
 		}
 		if ( in_array( $key, self::NEEDS_CANCEL_LINK, true ) ) {
-			$out .= '<p style="' . $p . '">' . sprintf(
+			$cancel = $a( '{{ params.ABSAGE_LINK }}', __( 'Cancel appointment', 'fines-finest-booking' ) );
+			// Wie in der Plugin-Mail: mit Verschieben-Link, wenn die Buchung sich verschieben laesst. Das Plugin
+			// schickt VERSCHIEBEN_LINK sonst leer.
+			$out .= '<p style="' . $p . '">{% if params.VERSCHIEBEN_LINK %}' . sprintf(
+				/* translators: 1: link with the text "Reschedule appointment", 2: link with the text "Cancel appointment" */
+				esc_html__( 'If it no longer fits, please change it in time: %1$s or %2$s', 'fines-finest-booking' ),
+				$a( '{{ params.VERSCHIEBEN_LINK }}', __( 'Reschedule appointment', 'fines-finest-booking' ) ),
+				$cancel
+			) . '{% else %}' . sprintf(
 				/* translators: %s: link with the text "Cancel appointment" */
 				esc_html__( 'If it no longer fits, please cancel in time: %s', 'fines-finest-booking' ),
-				$a( '{{ params.ABSAGE_LINK }}', __( 'Cancel appointment', 'fines-finest-booking' ) )
-			) . '</p>';
+				$cancel
+			) . '{% endif %}</p>';
 		}
 
 		$out .= FFBooking_Mail_Texts::paragraphs( esc_html( self::to_params( $texts['outro'] ) ), $p );
 
 		if ( 'cancellation' === $key ) {
-			$out .= $button( '{{ params.BUCHUNGSSEITE }}', __( 'Book a new appointment', 'fines-finest-booking' ) );
+			$out .= '{% if params.BUCHUNGSSEITE %}' . $button( '{{ params.BUCHUNGSSEITE }}', __( 'Book a new appointment', 'fines-finest-booking' ) ) . '{% endif %}';
 		}
 
 		// Fusszeile wie in der Plugin-Mail: eigener Text aus den Einstellungen, sonst der Name der Website als Link.
