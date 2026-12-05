@@ -30,6 +30,22 @@ class RestpunkteHauptchatTest extends TestCase {
 	}
 
 	/**
+	 * Letzte Gegenlesung: ungueltiges UTF-8 im Namen wirft keine Warnung, eine von Brevo ohne Kennung
+	 * angenommene Erinnerung bleibt eingeplant, und das Trennen von Google nennt wartende Loeschungen.
+	 */
+	public function test_letzte_gegenlesung() {
+		$this->assertSame( "Anna\xC3\x28 Schmidt", FFBooking_Placeholders::first_name( "Anna\xC3\x28 Schmidt" ) );
+
+		$brevo = file_get_contents( ABSPATH . 'includes/class-ffb-brevo-mails.php' );
+		$this->assertStringContainsString( '$ref = self::NO_REF;', $brevo );
+		$this->assertNotSame( '', FFBooking_Brevo_Mails::NO_REF );
+		$this->assertNotSame( FFBooking_Brevo_Mails::REJECTED, FFBooking_Brevo_Mails::NO_REF );
+
+		$google = file_get_contents( ABSPATH . 'includes/class-ffb-google.php' );
+		$this->assertTrue( strpos( $google, 'Google was disconnected while calendar entries were still waiting' ) < strpos( $google, "delete_option( self::PENDING_OPTION );\n		delete_transient( self::RETRY_TRANSIENT );" ) );
+	}
+
+	/**
 	 * Eine geloeschte Brevo-Vorlage zaehlt nicht als "Brevo verschickt", und lehnt Brevo die eigene
 	 * Kennung ab, plant das Plugin einmal ohne sie ein.
 	 */

@@ -198,7 +198,23 @@ class FFBooking_Google {
 		}
 
 		delete_option( self::OPTION );
-		// Ohne Zugriff auf den Kalender gibt es nichts mehr zu loeschen oder zu uebernehmen.
+		// Ohne Zugriff auf den Kalender gibt es nichts mehr zu loeschen oder zu uebernehmen. Was noch wartete,
+		// steht aber weiter im Kalender und sperrt dort Zeiten: einmal ins Protokoll, damit es jemand sieht.
+		$waiting = array();
+		foreach ( (array) get_option( self::PENDING_OPTION, array() ) as $item ) {
+			if ( is_array( $item ) && ! empty( $item['booking'] ) ) {
+				$waiting[] = '#' . (int) $item['booking'];
+			}
+		}
+		if ( $waiting ) {
+			self::log(
+				sprintf(
+					/* translators: %s: list of booking numbers, e.g. "#12, #15" */
+					__( 'Google was disconnected while calendar entries were still waiting to be deleted (bookings %s). Please check Google Calendar and delete these entries by hand.', 'fines-finest-booking' ),
+					implode( ', ', array_unique( $waiting ) )
+				)
+			);
+		}
 		delete_option( self::PENDING_OPTION );
 		delete_transient( self::RETRY_TRANSIENT );
 		FFBooking_Secrets::clear_problem( 'google_tokens' );

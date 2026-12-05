@@ -74,6 +74,12 @@ class FFBooking_Brevo_Mails {
 	const REJECTED = 'rejected';
 
 	/**
+	 * Kennung fuer eine Erinnerung, die Brevo angenommen hat, ohne eine Kennung zu nennen. Loeschen bei Brevo
+	 * geht damit nicht (404 gilt als erledigt), die Buchung bleibt aber sauber auf "eingeplant".
+	 */
+	const NO_REF = 'accepted-without-id';
+
+	/**
 	 * Mails, fuer die es eine Brevo-Vorlage geben kann. Die Mails an die Betreiber*in bleiben Plugin-Mails.
 	 */
 	const KEYS = array( 'confirmation', 'reminder', 'rescheduled', 'cancellation' );
@@ -969,6 +975,12 @@ class FFBooking_Brevo_Mails {
 			// auf "eingeplant" stehen, und eine Absage koennte die Erinnerung bei Brevo nicht mehr loeschen.
 			if ( '' === $ref ) {
 				$ref = $batch;
+			}
+			// Auch die eigene Kennung fehlt (Brevo hat sie abgelehnt und ohne sie angenommen): Platzhalter statt
+			// leer. Sonst setzte der Cron die Buchung zum Zeitpunkt zurueck auf offen und das Plugin verschickte
+			// die Erinnerung ein zweites Mal neben Brevo.
+			if ( '' === $ref ) {
+				$ref = self::NO_REF;
 			}
 			self::mark_ok();
 

@@ -383,6 +383,10 @@ class FFBooking_Placeholders {
 		}
 
 		$parts = preg_split( '/\s+/u', trim( $rest ), -1, PREG_SPLIT_NO_EMPTY );
+		// Bei ungueltigem UTF-8 liefert preg_split false: dann den Namen lassen, wie er ist.
+		if ( ! is_array( $parts ) ) {
+			return $full;
+		}
 		foreach ( (array) $parts as $part ) {
 			// Titel, Zusaetze in Klammern wie "(FH)" und Woerter ohne Buchstaben ueberspringen.
 			if ( self::is_title( $part ) || '(' === $part[0] || 1 !== preg_match( '/\p{L}/u', $part ) ) {
@@ -406,7 +410,7 @@ class FFBooking_Placeholders {
 	 */
 	protected static function name_words( $text ) {
 		$words = array();
-		foreach ( (array) preg_split( '/[\s,]+/u', (string) $text, -1, PREG_SPLIT_NO_EMPTY ) as $word ) {
+		foreach ( ( preg_split( '/[\s,]+/u', (string) $text, -1, PREG_SPLIT_NO_EMPTY ) ?: array() ) as $word ) {
 			if ( self::is_title( $word ) || '(' === $word[0] || 1 !== preg_match( '/\p{L}/u', $word ) ) {
 				continue;
 			}
@@ -427,7 +431,7 @@ class FFBooking_Placeholders {
 	 * @return bool
 	 */
 	protected static function has_title( $text ) {
-		foreach ( (array) preg_split( '/[\s,]+/u', (string) $text, -1, PREG_SPLIT_NO_EMPTY ) as $word ) {
+		foreach ( ( preg_split( '/[\s,]+/u', (string) $text, -1, PREG_SPLIT_NO_EMPTY ) ?: array() ) as $word ) {
 			if ( self::is_title( $word ) ) {
 				return true;
 			}
