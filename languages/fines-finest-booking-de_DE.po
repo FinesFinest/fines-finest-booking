@@ -1073,10 +1073,6 @@ msgstr "%1$s (ID %2$d)"
 msgid "Test connection"
 msgstr "Verbindung testen"
 
-#: includes/class-ffb-admin.php:2724
-msgid "Without a selected list the plugin does not create contacts in Brevo."
-msgstr "Ohne gewählte Liste legt das Plugin keine Kontakte in Brevo an."
-
 #. translators: %s: error message
 #: includes/class-ffb-admin.php:2733
 #, php-format
@@ -1680,7 +1676,7 @@ msgstr "Gebucht über %s"
 #: includes/class-ffb-mailer.php:708
 #: includes/class-ffb-mailer.php:1109
 #: includes/class-ffb-placeholders.php:84
-#: includes/class-ffb-placeholders.php:368
+#: includes/class-ffb-placeholders.php:370
 #: includes/class-ffb-privacy.php:91
 #: includes/class-ffb-shortcode.php:499
 msgid "Phone"
@@ -1930,7 +1926,7 @@ msgid "When"
 msgstr "Wann"
 
 #. translators: %d: duration in minutes
-#: includes/class-ffb-placeholders.php:353
+#: includes/class-ffb-placeholders.php:355
 #: includes/class-ffb-shortcode.php:497
 #: includes/class-ffb-shortcode.php:763
 #: includes/class-ffb-shortcode.php:995
@@ -2040,7 +2036,7 @@ msgstr "Neue Buchung"
 
 #: includes/class-ffb-mail-texts.php:129
 msgid "Your appointment is coming up"
-msgstr "Bald ist es soweit"
+msgstr "Bald ist es so weit"
 
 #. translators: %s: link with the text "Cancel here"
 #: includes/class-ffb-mailer.php:1160
@@ -2081,28 +2077,28 @@ msgstr "Zeitpunkt"
 msgid "Consent given on"
 msgstr "Einwilligung erteilt am"
 
-#: includes/class-ffb-privacy.php:174
+#: includes/class-ffb-privacy.php:177
 msgid "Appointment booking"
 msgstr "Terminbuchung"
 
-#: includes/class-ffb-privacy.php:175
+#: includes/class-ffb-privacy.php:178
 msgid "When you book an appointment through this website, I store your name, your email address, optionally your phone number, your answers to the questions in the booking form, and the date and time of the appointment. This data is kept in the database of this website."
 msgstr "Wenn du über diese Website einen Termin buchst, speichere ich deinen Namen, deine E-Mail-Adresse, optional deine Telefonnummer, deine Antworten auf die Fragen im Buchungsformular sowie Datum und Uhrzeit des Termins. Diese Daten liegen in der Datenbank dieser Website."
 
-#: includes/class-ffb-privacy.php:176
+#: includes/class-ffb-privacy.php:179
 msgid "The legal basis is Art. 6 (1) (b) GDPR (steps prior to entering into a contract) and your consent under Art. 6 (1) (a) GDPR."
 msgstr "Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Durchführung vorvertraglicher Maßnahmen) sowie deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO."
 
-#: includes/class-ffb-privacy.php:177
+#: includes/class-ffb-privacy.php:180
 msgid "The appointment is also added to my Google Calendar. Your name, your email address and your answers from the form are transmitted to Google for this. The provider is Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland. If the appointment takes place via Google Meet, a video call link is created as well."
 msgstr "Der Termin wird zusätzlich in meinen Google-Kalender eingetragen. Dabei werden dein Name, deine E-Mail-Adresse und deine Angaben aus dem Formular an Google übermittelt. Anbieter ist Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland. Findet der Termin per Google Meet statt, wird außerdem ein Videokonferenz-Link erzeugt."
 
-#: includes/class-ffb-privacy.php:182
+#: includes/class-ffb-privacy.php:185
 msgid "If you reach the booking page through a link from an ad or a social media profile, I store the identifier contained in the link (for example the name of the platform and of the ad) together with your booking. This shows me which ad or link led to the appointment. Your browser keeps the identifier only in the open tab until you close it. No cookie is set."
 msgstr "Kommst du über einen Link aus einer Anzeige oder einem Social-Media-Profil auf die Buchungsseite, speichere ich die Kennung aus dem Link zusammen mit deiner Buchung (zum Beispiel den Namen der Plattform und der Anzeige). So sehe ich, welche Anzeige oder welcher Link zum Termin geführt hat. Dein Browser hält die Kennung nur im offenen Tab, bis du ihn schließt. Ein Cookie wird nicht gesetzt."
 
 #. translators: %d: number of days
-#: includes/class-ffb-privacy.php:187
+#: includes/class-ffb-privacy.php:190
 #, php-format
 msgid "Booking data is deleted automatically after %d day. You can request access to or deletion of your data at any time."
 msgid_plural "Booking data is deleted automatically after %d days. You can request access to or deletion of your data at any time."
@@ -4306,10 +4302,6 @@ msgstr "Kursiv"
 msgid "Link"
 msgstr "Link"
 
-#: includes/class-ffb-mails-admin.php:420
-msgid "Logo, colour bar, the block with date, time, duration and location, the video call button, the cancel and reschedule links, the calendar file and the footer. So no email goes out without a cancel link."
-msgstr "Logo, Farbbalken, den Block mit Datum, Uhrzeit, Dauer und Ort, den Button zum Videocall, die Links zum Absagen und Verschieben, die Kalenderdatei und die Fußzeile. So geht keine E-Mail ohne Absage-Link raus."
-
 #: includes/class-ffb-mails-admin.php:421
 msgid "If emails go out through Brevo (also through an SMTP plugin), Brevo counts opens and clicks. Only the Enterprise plan can switch this off. The cancel link stays safe: nothing is cancelled until the person clicks \"Yes, cancel\"."
 msgstr "Gehen E-Mails über Brevo raus (auch über ein SMTP-Plugin), zählt Brevo Öffnungen und Klicks. Abschalten geht nur im Enterprise-Tarif. Der Absage-Link bleibt sicher: Abgesagt wird erst mit dem Klick auf „Ja, absagen“."
@@ -4438,33 +4430,33 @@ msgid "Answers"
 msgstr "Antworten"
 
 #. translators: %s: time of day
-#: includes/class-ffb-placeholders.php:321
+#: includes/class-ffb-placeholders.php:323
 #, php-format
 msgid "today at %s"
 msgstr "heute um %s Uhr"
 
 #. translators: %s: time of day
-#: includes/class-ffb-placeholders.php:325
+#: includes/class-ffb-placeholders.php:327
 #, php-format
 msgid "tomorrow at %s"
 msgstr "morgen um %s Uhr"
 
 #. translators: PHP date format for weekday, month and day without year, e.g. "Tuesday, March 3". See https://www.php.net/manual/datetime.format.php
-#: includes/class-ffb-placeholders.php:329
+#: includes/class-ffb-placeholders.php:331
 msgid "l, F j"
 msgstr "l, j. F"
 
 #. translators: 1: weekday, month and day, 2: time of day
-#: includes/class-ffb-placeholders.php:332
+#: includes/class-ffb-placeholders.php:334
 #, php-format
 msgid "on %1$s, at %2$s"
 msgstr "am %1$s um %2$s Uhr"
 
-#: includes/class-ffb-privacy.php:153
+#: includes/class-ffb-privacy.php:156
 msgid "Fines Finest Booking: The bookings are deleted, and so are reminders scheduled at Brevo. The contact in your Brevo account stays. Delete it there if needed."
 msgstr "Fines Finest Booking: Die Buchungen sind gelöscht, bei Brevo eingeplante Erinnerungen auch. Der Kontakt in deinem Brevo-Konto bleibt. Lösch ihn bei Bedarf dort."
 
-#: includes/class-ffb-privacy.php:179
+#: includes/class-ffb-privacy.php:182
 msgid "If I send emails about your appointment through Brevo, your name, your email address and the appointment details are transmitted to Brevo (Brevo SAS, Paris, France) for this. Brevo may measure whether the email was opened and links were clicked, if this is switched on in my Brevo account. A reminder can be scheduled at Brevo ahead of time and is deleted there when you cancel or move the appointment."
 msgstr "Verschicke ich E-Mails zu deinem Termin über Brevo, gehen dafür dein Name, deine E-Mail-Adresse und die Termindaten an Brevo (Brevo SAS, Paris, Frankreich). Brevo kann messen, ob die E-Mail geöffnet und Links geklickt wurden, wenn das in meinem Brevo-Konto eingeschaltet ist. Eine Erinnerung kann vorab bei Brevo eingeplant sein. Sie wird dort gelöscht, wenn du den Termin absagst oder verschiebst."
 
@@ -4541,3 +4533,15 @@ msgstr "Die Person bekommt eine E-Mail mit deiner Nachricht und einem Link, um e
 #: includes/class-ffb-shortcode.php:1051
 msgid "the person"
 msgstr "die Person"
+
+#: includes/class-ffb-admin.php:2724
+msgid "Without a selected list the contact is created in Brevo, but it is not added to a list."
+msgstr "Ohne gewählte Liste legt das Plugin den Kontakt in Brevo an, er landet aber in keiner Liste."
+
+#: includes/class-ffb-mails-admin.php:420
+msgid "Logo, colour bar, the block with date, time, duration and location, the video call button, the cancel and reschedule links, the calendar file and the footer. So the confirmation, the reminder and the rescheduled email always contain a cancel link."
+msgstr "Logo, Farbbalken, den Block mit Datum, Uhrzeit, Dauer und Ort, den Button zum Videocall, die Links zum Absagen und Verschieben, die Kalenderdatei und die Fußzeile. So haben Bestätigung, Erinnerung und Verschoben immer einen Absage-Link."
+
+#: includes/class-ffb-privacy.php:155
+msgid "Fines Finest Booking: The bookings are deleted. Brevo did not delete a scheduled reminder yet, the plugin tries again every hour. The contact in your Brevo account stays. Delete it there if needed."
+msgstr "Fines Finest Booking: Die Buchungen sind gelöscht. Eine eingeplante Erinnerung hat Brevo noch nicht gelöscht, das Plugin versucht es jede Stunde erneut. Der Kontakt in deinem Brevo-Konto bleibt. Lösch ihn bei Bedarf dort."

@@ -2721,7 +2721,7 @@ class FFBooking_Admin {
 								</select>
 								<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_do=test_brevo' ), 'ffbooking_test_brevo' ) ); ?>"><?php esc_html_e( 'Test connection', 'fines-finest-booking' ); ?></a>
 								<?php if ( ! $ffbooking_gewaehlt ) : ?>
-									<p class="description" style="color:#b32d2e;"><?php esc_html_e( 'Without a selected list the plugin does not create contacts in Brevo.', 'fines-finest-booking' ); ?></p>
+									<p class="description" style="color:#b32d2e;"><?php esc_html_e( 'Without a selected list the contact is created in Brevo, but it is not added to a list.', 'fines-finest-booking' ); ?></p>
 								<?php endif; ?>
 							<?php elseif ( is_wp_error( $ffbooking_listen ) ) : ?>
 								<input id="ffb-brevo-list" name="ffb[brevo_list_id]" type="number" class="small-text" value="<?php echo esc_attr( $ffbooking_gewaehlt ); ?>">
