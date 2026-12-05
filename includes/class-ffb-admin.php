@@ -709,6 +709,11 @@ class FFBooking_Admin {
 
 		if ( isset( $input['mail_section'] ) ) {
 			FFBooking_Mails_Admin::after_event_saved( (int) $result );
+			// Angepasste Erinnerungszeit nicht still schlucken: Der Satz steht hinter "Gespeichert."
+			$note = FFBooking_Mails_Admin::reminder_note( (array) $input );
+			if ( '' !== $note ) {
+				set_transient( 'ffbooking_admin_error', $note, 60 );
+			}
 		}
 
 		wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . (int) $result . '&ffbooking_notice=saved' ) );

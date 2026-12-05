@@ -224,6 +224,11 @@ class FFBooking_Mail_Texts {
 			} else {
 				$out[ $field ] = $defaults[ $field ];
 			}
+			// Ein einzelner Bindestrich heisst "leer lassen". Nur fuer die Texte ueber und unter den Termindaten,
+			// Betreff und Ueberschrift braucht jede Mail.
+			if ( in_array( $field, self::EMPTYABLE, true ) && self::LEAVE_EMPTY === trim( (string) $out[ $field ] ) ) {
+				$out[ $field ] = '';
+			}
 		}
 
 		return $out;
@@ -336,6 +341,28 @@ class FFBooking_Mail_Texts {
 		$text = preg_replace( '/[\r\n\t]+/', ' ', $text );
 
 		return trim( (string) preg_replace( '/ {2,}/', ' ', $text ) );
+	}
+
+	/**
+	 * Wer in ein Textfeld nur dieses Zeichen schreibt, laesst den Text leer. Ein leeres Feld heisst
+	 * "Standardtext", darum braucht es ein eigenes Zeichen fuer "kein Text".
+	 */
+	const LEAVE_EMPTY = '-';
+
+	/**
+	 * Felder, die leer bleiben duerfen.
+	 */
+	const EMPTYABLE = array( 'intro', 'outro' );
+
+	/**
+	 * Gespeicherter Text fuer ein Eingabefeld. Gespeichert ist HTML, ein "&" steht dort als "&amp;".
+	 * Im Feld soll wieder "&" stehen, sonst sieht man nach dem Speichern "&amp;".
+	 *
+	 * @param string $text Gespeicherter Text.
+	 * @return string
+	 */
+	public static function for_field( $text ) {
+		return str_replace( '&amp;', '&', (string) $text );
 	}
 
 	/**

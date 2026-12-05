@@ -118,7 +118,7 @@ class FFBooking_Mails_Admin {
 				</th>
 				<td>
 					<?php self::toolbar( false ); ?>
-					<textarea id="ffb-mailfooter" name="ffb[mail_footer]" rows="3" class="large-text ffb-mail-text" placeholder="<?php echo esc_attr( wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ) ); ?>"><?php echo esc_textarea( $footer ); ?></textarea>
+					<textarea id="ffb-mailfooter" name="ffb[mail_footer]" rows="3" class="large-text ffb-mail-text" placeholder="<?php echo esc_attr( wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ) ); ?>"><?php echo esc_textarea( FFBooking_Mail_Texts::for_field( $footer ) ); ?></textarea>
 					<p class="description"><?php esc_html_e( 'Signature, imprint or contact. Empty shows the name of the website.', 'fines-finest-booking' ); ?></p>
 				</td>
 			</tr>
@@ -317,10 +317,10 @@ class FFBooking_Mails_Admin {
 							<div class="ffb-mail-field">
 								<label for="<?php echo esc_attr( $id_base . '-' . $field ); ?>"><?php echo esc_html( $labels[ $field ] ); ?></label>
 								<?php self::toolbar( true ); ?>
-								<textarea id="<?php echo esc_attr( $id_base . '-' . $field ); ?>" rows="4" class="large-text ffb-mail-text" name="<?php echo esc_attr( $prefix . '[' . $field . ']' ); ?>" placeholder="<?php echo esc_attr( $inherit[ $field ] ); ?>" data-ffb-mail-field="<?php echo esc_attr( $field ); ?>"><?php echo esc_textarea( isset( $own[ $field ] ) ? $own[ $field ] : '' ); ?></textarea>
+								<textarea id="<?php echo esc_attr( $id_base . '-' . $field ); ?>" rows="4" class="large-text ffb-mail-text" name="<?php echo esc_attr( $prefix . '[' . $field . ']' ); ?>" placeholder="<?php echo esc_attr( $inherit[ $field ] ); ?>" data-ffb-mail-field="<?php echo esc_attr( $field ); ?>"><?php echo esc_textarea( FFBooking_Mail_Texts::for_field( isset( $own[ $field ] ) ? $own[ $field ] : '' ) ); ?></textarea>
 							</div>
 						<?php endforeach; ?>
-						<p class="description"><?php esc_html_e( 'An empty line starts a new paragraph.', 'fines-finest-booking' ); ?></p>
+						<p class="description"><?php esc_html_e( 'An empty line starts a new paragraph. An empty field uses the standard text. To leave a text out, type a single hyphen (-).', 'fines-finest-booking' ); ?></p>
 						<p class="ffb-mail-unknown ffb-warn" data-ffb-mail-unknown hidden></p>
 
 						<p class="ffb-mail-actions">
@@ -572,6 +572,39 @@ class FFBooking_Mails_Admin {
 			'allow_reschedule' => ! empty( $input['allow_reschedule'] ),
 			'allow_switch_to'  => ! empty( $input['allow_switch_to'] ),
 		);
+	}
+
+	/**
+	 * Hinweis, wenn die eingegebene Erinnerungszeit ausserhalb der Grenzen lag und angepasst wurde.
+	 * Wer mit 0 abschalten wollte, erinnerte sonst still fuenf Minuten vorher.
+	 *
+	 * @param array $input Rohes Formular-Array ffb, ohne Schraegstriche.
+	 * @return string Leer, wenn nichts angepasst wurde.
+	 */
+	public static function reminder_note( $input ) {
+		if ( ! isset( $input['reminder_hours'] ) && ! isset( $input['reminder_mins'] ) ) {
+			return '';
+		}
+		$hours   = isset( $input['reminder_hours'] ) ? max( 0, (int) $input['reminder_hours'] ) : 0;
+		$minutes = isset( $input['reminder_mins'] ) ? max( 0, (int) $input['reminder_mins'] ) : 0;
+		$total   = $hours * 60 + $minutes;
+
+		if ( $total < FFBooking_Cron::MIN_REMINDER_MINUTES ) {
+			return sprintf(
+				/* translators: %d: number of minutes */
+				__( 'The reminder time was below the minimum and is now %d minutes before the appointment. To switch the reminder off, use "Send this email" in the card Reminder.', 'fines-finest-booking' ),
+				FFBooking_Cron::MIN_REMINDER_MINUTES
+			);
+		}
+		if ( $total > FFBooking_Cron::MAX_REMINDER_MINUTES ) {
+			return sprintf(
+				/* translators: %d: number of days */
+				__( 'The reminder time was above the maximum and is now %d days before the appointment.', 'fines-finest-booking' ),
+				(int) ( FFBooking_Cron::MAX_REMINDER_MINUTES / 1440 )
+			);
+		}
+
+		return '';
 	}
 
 	/**
