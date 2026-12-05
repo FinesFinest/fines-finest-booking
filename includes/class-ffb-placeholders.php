@@ -33,6 +33,30 @@ class FFBooking_Placeholders {
 	protected static $operator_only = array( 'email', 'telefon', 'quelle', 'antworten' );
 
 	/**
+	 * Links der Endkund*in. In Mails an die Betreiber*in gibt es sie nicht: Ein Klick dort sagte den
+	 * Termin im Namen der Kund*in ab oder verschoebe ihn.
+	 *
+	 * @var string[]
+	 */
+	protected static $customer_only = array( 'absage_link', 'verschieben_link' );
+
+	/**
+	 * Platzhalter im Text. Gross- und Kleinschreibung, Bindestrich statt Unterstrich und Leerzeichen
+	 * in der Klammer zaehlen nicht: {Vorname}, {meet-link} und { vorname } gelten wie {vorname}, {meet_link}.
+	 */
+	const PATTERN = '/\{\s*([A-Za-z][A-Za-z_\-]*)\s*\}/';
+
+	/**
+	 * Name eines Platzhalters in der gespeicherten Schreibweise.
+	 *
+	 * @param string $name Name aus dem Text.
+	 * @return string
+	 */
+	public static function normalize( $name ) {
+		return strtolower( str_replace( '-', '_', trim( (string) $name ) ) );
+	}
+
+	/**
 	 * Platzhalter, die eine Mail kennt, in der Reihenfolge fuer die Leiste im Editor.
 	 *
 	 * @param string $mail_key Mail-Schluessel.
@@ -51,7 +75,7 @@ class FFBooking_Placeholders {
 			$names[] = 'alter_termin';
 		}
 		if ( FFBooking_Mail_Texts::is_operator( $mail_key ) ) {
-			$names = array_merge( $names, self::$operator_only );
+			$names = array_merge( array_values( array_diff( $names, self::$customer_only ) ), self::$operator_only );
 		}
 
 		return $names;
@@ -139,7 +163,16 @@ class FFBooking_Placeholders {
 			$values['alter_termin'] = $previous ? self::old_appointment( $previous, null, $event ) : (string) $booking['rescheduled_from'];
 		}
 
+		// Ohne Verschieben (Termintyp erlaubt es nicht, zu kurzfristig) kein Link, der ins Leere fuehrt.
+		if ( '' !== $values['verschieben_link'] && ! FFBooking_Mailer::reschedule_available( $booking, $event ) ) {
+			$values['verschieben_link'] = '';
+		}
+
 		if ( FFBooking_Mail_Texts::is_operator( $mail_key ) ) {
+			// Die Links der Endkund*in gibt es hier nicht, sie bleiben als Text stehen und fallen in der Vorschau auf.
+			foreach ( self::$customer_only as $name ) {
+				unset( $values[ $name ] );
+			}
 			$values['email']     = isset( $booking['email'] ) ? (string) $booking['email'] : '';
 			$values['telefon']   = isset( $booking['phone'] ) ? (string) $booking['phone'] : '';
 			$values['quelle']    = isset( $booking['source'] ) ? (string) $booking['source'] : '';
@@ -178,16 +211,17 @@ class FFBooking_Placeholders {
 	 */
 	public static function replace( $text, $values ) {
 		return (string) preg_replace_callback(
-			'/\{([a-z_]+)\}/',
+			self::PATTERN,
 			static function ( $m ) use ( $values ) {
-				if ( ! array_key_exists( $m[1], $values ) ) {
+				$name = self::normalize( $m[1] );
+				if ( ! array_key_exists( $name, $values ) ) {
 					return $m[0];
 				}
-				$value = (string) $values[ $m[1] ];
-				if ( in_array( $m[1], self::$url_keys, true ) ) {
+				$value = (string) $values[ $name ];
+				if ( in_array( $name, self::$url_keys, true ) ) {
 					return esc_url( $value );
 				}
-				if ( 'antworten' === $m[1] || 'nachricht' === $m[1] ) {
+				if ( 'antworten' === $name || 'nachricht' === $name ) {
 					return self::line_breaks( $value );
 				}
 				return esc_html( $value );
@@ -205,9 +239,10 @@ class FFBooking_Placeholders {
 	 */
 	public static function replace_plain( $text, $values ) {
 		$text = (string) preg_replace_callback(
-			'/\{([a-z_]+)\}/',
+			self::PATTERN,
 			static function ( $m ) use ( $values ) {
-				return array_key_exists( $m[1], $values ) ? (string) $values[ $m[1] ] : $m[0];
+				$name = self::normalize( $m[1] );
+				return array_key_exists( $name, $values ) ? (string) $values[ $name ] : $m[0];
 			},
 			(string) $text
 		);
@@ -299,11 +334,11 @@ class FFBooking_Placeholders {
 	 * @return string[] Namen ohne Klammern, ohne Doppelte.
 	 */
 	public static function unknown( $text, $mail_key ) {
-		if ( ! preg_match_all( '/\{([a-z_]+)\}/', (string) $text, $m ) ) {
+		if ( ! preg_match_all( self::PATTERN, (string) $text, $m ) ) {
 			return array();
 		}
 
-		return array_values( array_unique( array_diff( $m[1], self::names( $mail_key ) ) ) );
+		return array_values( array_unique( array_diff( array_map( array( __CLASS__, 'normalize' ), $m[1] ), self::names( $mail_key ) ) ) );
 	}
 
 	/**

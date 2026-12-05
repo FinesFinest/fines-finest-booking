@@ -83,7 +83,7 @@ class PlaceholdersTest extends TestCase {
 		$this->assertSame( 'Google Meet', $v['ort'] );
 		$this->assertSame( 'https://meet.google.com/abc-defg-hij', $v['meet_link'] );
 		$this->assertSame( 'https://example.com/?ffbooking_cancel=' . str_repeat( 'a', 48 ), $v['absage_link'] );
-		$this->assertSame( 'https://example.com/?ffbooking_reschedule=' . str_repeat( 'a', 48 ), $v['verschieben_link'] );
+		$this->assertSame( '', $v['verschieben_link'], 'Leer, solange Verschieben nicht verfuegbar ist (siehe PlaceholderToleranceTest).' );
 		$this->assertSame( 'https://example.com/', $v['buchungsseite'] );
 		$this->assertSame( 'Fines Finest', $v['website'] );
 		$this->assertStringStartsWith( 'https://outlook.live.com/calendar/0/deeplink/compose?', $v['outlook_link'] );
