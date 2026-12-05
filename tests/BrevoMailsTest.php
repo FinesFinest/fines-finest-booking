@@ -489,7 +489,20 @@ class BrevoMailsTest extends TestCase {
 		$this->assertStringEndsWith( '/smtp/email/m-1', $this->calls()[0]['url'] );
 		$this->assertSame( 1, $result['items_removed'] );
 		$this->assertCount( 1, $result['messages'], 'Hinweis: Der Kontakt bei Brevo bleibt.' );
-		$this->assertStringContainsString( 'Brevo', $result['messages'][0] );
+		$this->assertStringContainsString( 'so are reminders scheduled at Brevo', $result['messages'][0] );
+
+		// Lehnt Brevo das Loeschen ab, sagt die Meldung das und die Kennung wartet auf die Wiederholung.
+		$this->db->results              = array(
+			array(
+				array( 'id' => '44', 'google_event_id' => '', 'google_before_id' => '', 'google_after_id' => '', 'reminder_at' => '2026-03-02 09:00:00', 'brevo_reminder_id' => 'm-2' ),
+			),
+		);
+		$GLOBALS['ffbooking_test_http'] = array( array( 500, array( 'message' => 'down' ) ) );
+
+		$result = FFBooking_Privacy::erase( 'sophie@example.com' );
+
+		$this->assertStringContainsString( 'did not delete a scheduled reminder yet', $result['messages'][0] );
+		$this->assertArrayHasKey( 'm-2', FFBooking_Brevo_Mails::pending() );
 	}
 
 	public function test_erinnerung_ausserhalb_des_fensters_oder_ohne_vorlage() {

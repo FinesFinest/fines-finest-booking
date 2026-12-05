@@ -134,7 +134,8 @@ class FFBooking_Privacy {
 
 		$table = FFBooking_Install::table_bookings();
 		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, google_event_id, google_before_id, google_after_id, reminder_at, brevo_reminder_id FROM {$wpdb->prefix}ffbooking_bookings WHERE email = %s", $email ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
-		$brevo = class_exists( 'FFBooking_Brevo_Mails' ) && FFBooking_Brevo::is_configured();
+		$brevo   = class_exists( 'FFBooking_Brevo_Mails' ) && FFBooking_Brevo::is_configured();
+		$waiting = false;
 
 		foreach ( (array) $rows as $row ) {
 			foreach ( FFBooking_Bookings::google_event_ids( $row ) as $event_id ) {
@@ -142,15 +143,17 @@ class FFBooking_Privacy {
 			}
 			// Eine bei Brevo eingeplante Erinnerung ginge sonst noch an die geloeschte Person.
 			// Scheitert das Loeschen, wiederholt der Cron es stuendlich (Liste ohne Personendaten).
-			if ( $brevo && ! empty( $row['brevo_reminder_id'] ) ) {
-				FFBooking_Brevo_Mails::forget_reminder( $row );
+			if ( $brevo && ! empty( $row['brevo_reminder_id'] ) && ! FFBooking_Brevo_Mails::forget_reminder( $row ) ) {
+				$waiting = true;
 			}
 		}
 
 		$removed  = (int) $wpdb->delete( $table, array( 'email' => $email ), array( '%s' ) ); // phpcs:ignore WordPress.DB
 		$messages = array();
 		if ( $brevo && $rows ) {
-			$messages[] = __( 'Fines Finest Booking: The bookings are deleted, and so are reminders scheduled at Brevo. The contact in your Brevo account stays. Delete it there if needed.', 'fines-finest-booking' );
+			$messages[] = $waiting
+				? __( 'Fines Finest Booking: The bookings are deleted. Brevo did not delete a scheduled reminder yet, the plugin tries again every hour. The contact in your Brevo account stays. Delete it there if needed.', 'fines-finest-booking' )
+				: __( 'Fines Finest Booking: The bookings are deleted, and so are reminders scheduled at Brevo. The contact in your Brevo account stays. Delete it there if needed.', 'fines-finest-booking' );
 		}
 
 		return array(
