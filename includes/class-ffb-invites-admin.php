@@ -185,6 +185,7 @@ class FFBooking_Invites_Admin {
 
 	/**
 	 * Haelt den frischen Link fuer genau eine Anzeige fest, nur fuer die Person, die ihn erstellt hat.
+	 * Verschluesselt, denn bis zur Anzeige liegt er in der Datenbank (oder im Objekt-Cache).
 	 *
 	 * @param string $kind Art.
 	 * @param string $url  Link.
@@ -194,9 +195,33 @@ class FFBooking_Invites_Admin {
 			'ffbooking_invite_link_' . get_current_user_id(),
 			array(
 				'kind' => $kind,
-				'url'  => $url,
+				'url'  => FFBooking_Secrets::encrypt( $url ),
 			),
 			10 * MINUTE_IN_SECONDS
+		);
+	}
+
+	/**
+	 * Holt den frischen Link einmal ab und loescht ihn. Laesst er sich nicht entschluesseln, gibt es keinen.
+	 *
+	 * @return array|null kind und url im Klartext.
+	 */
+	public static function take_link() {
+		$name   = 'ffbooking_invite_link_' . get_current_user_id();
+		$frisch = get_transient( $name );
+		if ( ! is_array( $frisch ) ) {
+			return null;
+		}
+		delete_transient( $name );
+
+		$url = isset( $frisch['url'] ) ? FFBooking_Secrets::decrypt( $frisch['url'] ) : false;
+		if ( ! is_string( $url ) || '' === $url || empty( $frisch['kind'] ) ) {
+			return null;
+		}
+
+		return array(
+			'kind' => (string) $frisch['kind'],
+			'url'  => $url,
 		);
 	}
 
@@ -383,10 +408,7 @@ class FFBooking_Invites_Admin {
 	public static function render_panel() {
 		$data   = FFBooking_Invites::data();
 		$https  = FFBooking_Invites::https_ok();
-		$frisch = get_transient( 'ffbooking_invite_link_' . get_current_user_id() );
-		if ( is_array( $frisch ) ) {
-			delete_transient( 'ffbooking_invite_link_' . get_current_user_id() );
-		}
+		$frisch = self::take_link();
 		?>
 		<div class="ffb-panel ffb-invite" data-ffb-panel="invite">
 			<h2 id="ffb-invite"><?php esc_html_e( 'Setup by link', 'fines-finest-booking' ); ?></h2>
@@ -502,7 +524,8 @@ class FFBooking_Invites_Admin {
 				<p class="ffb-invite-actions">
 					<?php self::days_select( $kind ); ?>
 					<button type="submit" class="button button-primary" name="ffb_invite_send" value="mail" <?php disabled( ! is_email( $data['client']['email'] ) ); ?>><?php esc_html_e( 'Send link', 'fines-finest-booking' ); ?></button>
-					<button type="submit" class="button" name="ffb_invite_send" value="copy"><?php esc_html_e( 'Copy link', 'fines-finest-booking' ); ?></button>
+					<?php // Kopiert nichts: legt einen neuen Link an und zeigt ihn nach dem Neuladen einmal zum Kopieren. ?>
+					<button type="submit" class="button" name="ffb_invite_send" value="copy"><?php esc_html_e( 'Create and show link', 'fines-finest-booking' ); ?></button>
 					<button type="submit" class="button" name="ffb_invite_send" value="save"><?php esc_html_e( 'Save addition only', 'fines-finest-booking' ); ?></button>
 				</p>
 				<?php if ( FFBooking_Invites::usable( $status ) ) : ?>
@@ -515,7 +538,7 @@ class FFBooking_Invites_Admin {
 		<?php endif; ?>
 
 		<?php if ( FFBooking_Invites::usable( $status ) ) : ?>
-			<p><a class="button button-link-delete" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_do=invite_revoke&kind=' . $kind ), 'ffbooking_invite_revoke' ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'The link stops working. Data that was already saved stays.', 'fines-finest-booking' ) ); ?>');"><?php esc_html_e( 'Revoke link', 'fines-finest-booking' ); ?></a></p>
+			<p><a class="button button-link-delete" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_do=invite_revoke&kind=' . $kind ), 'ffbooking_invite_revoke' ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Revoke the link? It will stop working. Data already saved stays.', 'fines-finest-booking' ) ); ?>');"><?php esc_html_e( 'Revoke link', 'fines-finest-booking' ); ?></a></p>
 		<?php endif; ?>
 
 		<?php
@@ -544,7 +567,7 @@ class FFBooking_Invites_Admin {
 		$stand = FFBooking_Google_Check::setup_redirect_state();
 		if ( 'missing' === $stand ) :
 			?>
-			<div class="notice notice-warning inline"><p><?php esc_html_e( 'This second redirect URI must be in the Google client. Without it, connecting fails.', 'fines-finest-booking' ); ?></p></div>
+			<div class="notice notice-warning inline"><p><?php esc_html_e( 'Google did not find this address at the last check. The person with the link has to enter it exactly like this in their Google client in step 4. Without it, connecting will not work.', 'fines-finest-booking' ); ?></p></div>
 		<?php else : ?>
 			<p class="description" style="max-width:52em;"><?php esc_html_e( 'The Google client is created in the Google account that owns the calendar. The setup page shows this redirect URI with a copy button. It must be entered in that Google client exactly as shown:', 'fines-finest-booking' ); ?></p>
 		<?php endif; ?>

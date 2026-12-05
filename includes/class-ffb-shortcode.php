@@ -33,6 +33,8 @@ class FFBooking_Shortcode {
 		// Prioritaet 1: vor den Weiterleitungen von WordPress, die einen alten Link sonst umbiegen oder verlieren.
 		add_action( 'template_redirect', array( __CLASS__, 'maybe_standalone_cancel' ), 1 );
 		add_action( 'template_redirect', array( __CLASS__, 'maybe_standalone_preview' ), 1 );
+		// Prioritaet 0: Die Kopfzeilen muessen raus, bevor das Theme etwas ausgibt. Der Shortcode kommt dafuer zu spaet.
+		add_action( 'template_redirect', array( __CLASS__, 'maybe_private_headers' ), 0 );
 		// Ab jetzt gibt es die Verschieben-Seite: Die Mails zeigen den Link, wenn der Termintyp es erlaubt.
 		add_filter( 'ffbooking_reschedule_available', array( __CLASS__, 'reschedule_available' ), 10, 3 );
 	}
@@ -65,6 +67,46 @@ class FFBooking_Shortcode {
 	}
 
 	/**
+	 * Steht ein Schluessel aus einem Mail-Link in der Adresse?
+	 *
+	 * @return bool
+	 */
+	public static function has_link_key() {
+		return '' !== self::cancel_token() || '' !== self::reschedule_token() || '' !== self::operator_token();
+	}
+
+	/**
+	 * Kopfzeilen fuer Seiten mit einem Schluessel in der Adresse.
+	 *
+	 * Kein Referrer: Ein Klick auf einen Link der Seite (Datenschutz, Video-Call) traegt die Adresse samt
+	 * Schluessel nicht weiter. Kein Cache: Die Seite gehoert genau einer Buchung und landet nie in einem
+	 * Seiten-Cache, aus dem sie andere bekaemen. DONOTCACHEPAGE beachten die gaengigen Cache-Plugins.
+	 */
+	public static function private_headers() {
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		if ( headers_sent() ) {
+			return;
+		}
+		if ( function_exists( 'nocache_headers' ) ) {
+			nocache_headers();
+		}
+		header( 'Referrer-Policy: no-referrer' );
+	}
+
+	/**
+	 * Aktion template_redirect: Kopfzeilen setzen, wenn ein Link aus einer Mail aufgerufen wird.
+	 * Gilt auch auf der Buchungsseite im Design der Website, wo der Shortcode erst spaet rendert.
+	 */
+	public static function maybe_private_headers() {
+		if ( is_admin() || ! self::has_link_key() ) {
+			return;
+		}
+		self::private_headers();
+	}
+
+	/**
 	 * Vorschau-Adresse ausserhalb der Buchungsseite: eigene, schlanke Seite.
 	 * Auf der Buchungsseite zeigt der Shortcode die Vorschau im Design der Website.
 	 */
@@ -77,7 +119,7 @@ class FFBooking_Shortcode {
 			return;
 		}
 
-		nocache_headers();
+		self::private_headers();
 		status_header( 200 );
 		header( 'Content-Type: text/html; charset=utf-8' );
 		?>
@@ -303,7 +345,7 @@ class FFBooking_Shortcode {
 		$moving   = '' !== self::reschedule_token() && '' === self::operator_token();
 		$title    = $moving ? __( 'Reschedule appointment', 'fines-finest-booking' ) : __( 'Cancel appointment', 'fines-finest-booking' );
 
-		nocache_headers();
+		self::private_headers();
 		status_header( 200 );
 
 		header( 'Content-Type: text/html; charset=utf-8' );
@@ -497,7 +539,7 @@ class FFBooking_Shortcode {
 				'minutes'         => _n( '%d minute', '%d minutes', 2, 'fines-finest-booking' ),
 				'meet'            => __( 'Google Meet', 'fines-finest-booking' ),
 				'phone'           => __( 'Phone', 'fines-finest-booking' ),
-				'noSlots'         => __( 'No appointments are available right now. Send me an email and we will find one.', 'fines-finest-booking' ),
+				'noSlots'         => self::no_slots_text(),
 				/* translators: %d: number of free slots on a day */
 				'slotOne'         => _n( '%d slot', '%d slots', 1, 'fines-finest-booking' ),
 				/* translators: %d: number of free slots on a day */
@@ -541,6 +583,21 @@ class FFBooking_Shortcode {
 		}
 
 		return $config;
+	}
+
+	/**
+	 * Text, wenn es gerade keine freien Termine gibt. Mit der Kontaktadresse, damit die Besucher*in weiss, wohin.
+	 *
+	 * @return string
+	 */
+	public static function no_slots_text() {
+		$email = self::contact_email();
+		if ( '' === $email ) {
+			return __( 'No appointments are available right now. Send me an email and we will find one.', 'fines-finest-booking' );
+		}
+
+		/* translators: %s: email address */
+		return sprintf( __( 'No appointments are available right now. Send me an email at %s and we will find one.', 'fines-finest-booking' ), $email );
 	}
 
 	/**
@@ -625,6 +682,9 @@ class FFBooking_Shortcode {
 			restore_previous_locale();
 		}
 		if ( '' !== $view ) {
+			// Meist schon auf template_redirect gesetzt. Hier fuer Builder, die anders laden: DONOTCACHEPAGE
+			// wirkt auch jetzt noch, die Kopfzeilen nur, solange keine Ausgabe raus ist.
+			self::private_headers();
 			return $view;
 		}
 
@@ -836,14 +896,21 @@ class FFBooking_Shortcode {
 			'div'    => array(
 				'class'  => true,
 				'hidden' => true,
+				'role'   => true,
 				'data-*' => true,
 			),
 			'h2'       => array( 'class' => true ),
-			'p'        => array( 'class' => true ),
+			'p'        => array(
+				'class'  => true,
+				'data-*' => true,
+			),
 			'strong'   => array(),
 			'br'       => array(),
 			'span'     => array( 'class' => true ),
-			'a'        => array( 'href' => true ),
+			'a'        => array(
+				'href'  => true,
+				'class' => true,
+			),
 			'img'      => array(
 				'src' => true,
 				'alt' => true,
@@ -1056,7 +1123,7 @@ class FFBooking_Shortcode {
 						<textarea class="ffb-field__input" id="<?php echo esc_attr( $field ); ?>" name="message" rows="4" maxlength="1000" data-ffb-operator-message></textarea>
 					</div>
 					<button type="button" class="ffb-btn ffb-btn--primary" data-ffb-operator-confirm><?php esc_html_e( 'Cancel and send email', 'fines-finest-booking' ); ?></button>
-					<div class="ffb-message" data-ffb-cancel-message hidden></div>
+					<div class="ffb-message" role="status" data-ffb-cancel-message hidden></div>
 				<?php endif; ?>
 			</div>
 		</div>
@@ -1081,6 +1148,8 @@ class FFBooking_Shortcode {
 		$title = $event ? $event['title'] : __( 'Appointment', 'fines-finest-booking' );
 		$when  = FFBooking_Mailer::format_datetime( $booking['start_utc'] );
 		$past  = strtotime( $booking['start_utc'] . ' UTC' ) < time();
+		// Dieselbe Pruefung wie auf der Verschieben-Seite: erlaubt, bestaetigt, nicht zu kurzfristig.
+		$move  = 'ok' === FFBooking_Bookings::reschedule_state( $booking, $event ) ? FFBooking_Mailer::reschedule_url( $booking ) : '';
 
 		ob_start();
 		?>
@@ -1095,8 +1164,12 @@ class FFBooking_Shortcode {
 					<p class="ffb-note"><?php esc_html_e( 'This appointment is in the past.', 'fines-finest-booking' ); ?></p>
 				<?php else : ?>
 					<p data-ffb-ask><?php esc_html_e( 'Do you want to cancel the appointment? The slot becomes available again.', 'fines-finest-booking' ); ?></p>
+					<?php if ( '' !== $move ) : ?>
+						<?php // Auch dieser Hinweis verschwindet nach der Absage. ?>
+						<p class="ffb-cancel__move" data-ffb-ask><?php esc_html_e( 'Prefer another time?', 'fines-finest-booking' ); ?> <a href="<?php echo esc_url( $move ); ?>"><?php esc_html_e( 'Reschedule the appointment', 'fines-finest-booking' ); ?></a></p>
+					<?php endif; ?>
 					<button type="button" class="ffb-btn ffb-btn--primary" data-ffb-cancel-confirm><?php esc_html_e( 'Yes, cancel appointment', 'fines-finest-booking' ); ?></button>
-					<div class="ffb-message" data-ffb-cancel-message hidden></div>
+					<div class="ffb-message" role="status" data-ffb-cancel-message hidden></div>
 				<?php endif; ?>
 			</div>
 		</div>

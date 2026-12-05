@@ -388,7 +388,7 @@ class FFBooking_Admin {
 					update_option( 'ffbooking_mail_tested', time(), false );
 					wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_notice=mail_ok' ) );
 				} else {
-					set_transient( 'ffbooking_admin_error', __( 'wp_mail() returned false. Check your SMTP setup.', 'fines-finest-booking' ), 60 );
+					set_transient( 'ffbooking_admin_error', FFBooking_Mails_Admin::test_mail_failed_text(), 60 );
 					wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_notice=mail_error' ) );
 				}
 				exit;
@@ -1280,7 +1280,7 @@ class FFBooking_Admin {
 		} else {
 			$cron_schlecht = sprintf(
 				/* translators: 1: human readable duration, e.g. "3 hours", 2: URL of wp-cron.php in code formatting */
-				__( 'The reminder task was due %1$s ago but has not run. WP-Cron only runs when the site gets visitors. On a quiet site, set up a real cron job at your host that calls %2$s every 15 minutes.', 'fines-finest-booking' ),
+				__( 'The reminder task was due %1$s ago but has not run. WordPress only runs it when someone visits the website. On a quiet website, ask your host to call the address %2$s automatically every 15 minutes (a so-called cron job). Then reminders go out on time.', 'fines-finest-booking' ),
 				human_time_diff( $cron['next'], time() ),
 				$cron_url
 			);
@@ -1288,7 +1288,7 @@ class FFBooking_Admin {
 
 		if ( $cron['disabled'] ) {
 			/* translators: %s: URL of wp-cron.php in code formatting */
-			$cron_hinweis   = sprintf( __( 'WP-Cron is switched off in wp-config.php (DISABLE_WP_CRON). A real cron job at your host must call %s regularly, for example every 15 minutes.', 'fines-finest-booking' ), $cron_url );
+			$cron_hinweis   = sprintf( __( 'The automatic tasks of WordPress are switched off on this website (DISABLE_WP_CRON in wp-config.php). Ask your host to call the address %s automatically every 15 minutes (a so-called cron job). Then reminders go out on time.', 'fines-finest-booking' ), $cron_url );
 			$cron_gut      .= ' ' . $cron_hinweis;
 			$cron_schlecht .= ' ' . $cron_hinweis;
 		}

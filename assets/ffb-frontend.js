@@ -42,16 +42,64 @@
 		return slot.label;
 	}
 
+	// Schluessel aus den Mail-Links. Die Seite hat sie schon in data-Attributen, in der Adresse
+	// koennten Analyse-Skripte des Themes sie mitlesen.
+	var LINK_KEYS = [ 'ffbooking_cancel', 'ffb_cancel', 'ffbooking_reschedule', 'ffbooking_operator_cancel' ];
+
+	/**
+	 * Nimmt die Schluessel aus der Adresszeile, ohne die Seite neu zu laden. Andere Parameter bleiben.
+	 */
+	function hideLinkKeys() {
+		if ( ! window.history || ! window.history.replaceState || 'function' !== typeof window.URL ) {
+			return;
+		}
+		try {
+			var url = new URL( window.location.href );
+			var changed = false;
+			LINK_KEYS.forEach( function ( key ) {
+				if ( url.searchParams.has( key ) ) {
+					url.searchParams.delete( key );
+					changed = true;
+				}
+			} );
+			if ( changed ) {
+				window.history.replaceState( window.history.state, '', url.pathname + url.search + url.hash );
+			}
+		} catch ( e ) {
+			// Ohne URL-Unterstuetzung bleibt die Adresse, wie sie ist.
+		}
+	}
+
+	hideLinkKeys();
+
+	/**
+	 * Adresse eines Endpunkts. Bei einfachen Permalinks steht die Route schon als ?rest_route=… in
+	 * config.root. Ein zweites ? wuerde WordPress als Teil der Route lesen, darum dann &.
+	 */
+	function apiUrl( path ) {
+		var root = String( config.root || '' );
+		if ( -1 !== root.indexOf( '?' ) ) {
+			path = path.replace( '?', '&' );
+		}
+		return root + path;
+	}
+
 	function api( path, options ) {
-		return fetch( config.root + path, options ).then( function ( response ) {
-			return response.json().then( function ( body ) {
-				if ( ! response.ok ) {
+		return fetch( apiUrl( path ), options ).then( function ( response ) {
+			return response.json().catch( function () {
+				// Keine JSON-Antwort, etwa eine Fehlerseite des Hostings oder einer Firewall.
+				return null;
+			} ).then( function ( body ) {
+				if ( ! response.ok || ! body ) {
 					var error = new Error( ( body && body.message ) || t( 'genericError', 'Something went wrong.' ) );
 					error.code = body && body.code;
 					throw error;
 				}
 				return body;
 			} );
+		}, function () {
+			// Netzfehler: keine technische Meldung des Browsers zeigen.
+			throw new Error( t( 'genericError', 'Something went wrong.' ) );
 		} );
 	}
 
@@ -63,9 +111,37 @@
 			sessionPromise = api( '/session', { credentials: 'same-origin' } ).then( function ( data ) {
 				session = data;
 				return session;
+			}, function ( error ) {
+				// Nach einem Fehler holt die naechste Aktion eine neue Sitzung, statt am alten Fehler haengen zu bleiben.
+				sessionPromise = null;
+				throw error;
 			} );
 		}
 		return sessionPromise;
+	}
+
+	/**
+	 * Schickt eine Anfrage mit dem Formular-Token. Ist das Token abgelaufen (die Seite stand lange offen),
+	 * holt die Funktion still ein neues und wiederholt die Anfrage genau einmal. Die Eingaben bleiben stehen.
+	 *
+	 * @param {Function} send Bekommt die Sitzung und liefert das Promise der Anfrage.
+	 * @param {number}   wait Millisekunden bis zur Wiederholung. Der Server nimmt ein ganz frisches Token beim Buchen nicht an.
+	 */
+	function withSession( send, wait ) {
+		return getSession().then( send ).catch( function ( error ) {
+			if ( 'ffbooking_expired' !== error.code && 'ffbooking_token' !== error.code ) {
+				throw error;
+			}
+			session = null;
+			sessionPromise = null;
+			return getSession().then( function ( data ) {
+				return new Promise( function ( resolve ) {
+					window.setTimeout( function () {
+						resolve( data );
+					}, wait || 0 );
+				} );
+			} ).then( send );
+		} );
 	}
 
 	function el( tag, className, text ) {
@@ -142,15 +218,19 @@
 		this.root.appendChild( el( 'div', 'ffb-loading', t( 'loading', 'Loading appointments …' ) ) );
 
 		var path = '/slots?event=' + encodeURIComponent( this.slug ) + '&days=' + this.days;
-		var options;
+		var options = { headers: {} };
 
 		if ( this.reschedule ) {
-			path += '&reschedule=' + encodeURIComponent( this.reschedule );
+			// Der Schluessel geht als Header mit, nicht in der Adresse. Dort landet er sonst in Server-Logs.
+			// move=1 haelt die Antwort in einem Zwischenspeicher getrennt von der normalen Terminliste.
+			path += '&move=1';
+			options.headers[ 'X-FFB-Reschedule' ] = this.reschedule;
 		}
 
 		if ( this.preview ) {
 			path += '&preview=1';
-			options = { credentials: 'same-origin', headers: { 'X-WP-Nonce': config.nonce || '' } };
+			options.credentials = 'same-origin';
+			options.headers[ 'X-WP-Nonce' ] = config.nonce || '';
 		} else {
 			getSession().catch( function () {} );
 		}
@@ -164,13 +244,23 @@
 			} )
 			.catch( function ( error ) {
 				self.root.innerHTML = '';
-				self.root.appendChild( el( 'div', 'ffb-message ffb-message--error', error.message ) );
+				var box = el( 'div', 'ffb-message ffb-message--error', error.message );
+				box.setAttribute( 'role', 'alert' );
+				self.root.appendChild( box );
 			} );
 	};
 
-	Widget.prototype.render = function () {
+	/**
+	 * Baut das Widget neu auf.
+	 *
+	 * @param {string} focus 'day' oder 'slot', wenn eine Wahl im Widget den Neuaufbau ausgeloest hat.
+	 *                       Dann steht der Fokus danach wieder auf dem gewaehlten Knopf. Leer beim ersten Laden.
+	 */
+	Widget.prototype.render = function ( focus ) {
 		var self = this;
 		var data = this.data;
+		var oldDays = this.root.querySelector( '.ffb-days' );
+		var scrollLeft = oldDays ? oldDays.scrollLeft : 0;
 
 		this.root.innerHTML = '';
 
@@ -184,7 +274,8 @@
 		} else if ( 'phone' === data.event.location ) {
 			meta.appendChild( el( 'span', 'ffb-chip', t( 'phone', 'Phone' ) ) );
 		}
-		meta.appendChild( el( 'span', 'ffb-chip', data.timezone.replace( '_', ' ' ) ) );
+		// Alle Unterstriche, etwa America/Argentina/Buenos_Aires oder America/Port_of_Spain.
+		meta.appendChild( el( 'span', 'ffb-chip', data.timezone.replace( /_/g, ' ' ) ) );
 		head.appendChild( meta );
 
 		if ( data.event.description ) {
@@ -196,7 +287,9 @@
 		this.root.appendChild( head );
 
 		if ( ! data.days.length ) {
-			this.root.appendChild( el( 'div', 'ffb-message', t( 'noSlots', 'No appointments are available right now. Send me an email and we will find one.' ) ) );
+			var none = el( 'div', 'ffb-message', t( 'noSlots', 'No appointments are available right now. Send me an email and we will find one.' ) );
+			none.setAttribute( 'role', 'status' );
+			this.root.appendChild( none );
 			return;
 		}
 
@@ -220,7 +313,7 @@
 			button.addEventListener( 'click', function () {
 				self.selectedDate = day.date;
 				self.selectedSlot = null;
-				self.render();
+				self.render( 'day' );
 			} );
 			dayList.appendChild( button );
 		} );
@@ -237,17 +330,21 @@
 			var grid = el( 'div', config.showEnd ? 'ffb-slots__grid ffb-slots__grid--range' : 'ffb-slots__grid' );
 			current.slots.forEach( function ( slot ) {
 				var button = el( 'button', 'ffb-slot', slotText( slot ) );
+				var chosen = !! ( self.selectedSlot && self.selectedSlot.start === slot.start );
 				button.type = 'button';
-				if ( self.selectedSlot && self.selectedSlot.start === slot.start ) {
+				button.setAttribute( 'data-start', slot.start );
+				button.setAttribute( 'aria-pressed', chosen ? 'true' : 'false' );
+				if ( chosen ) {
 					button.classList.add( 'is-active' );
 				}
 				button.addEventListener( 'click', function () {
 					self.selectedSlot = slot;
-					self.render();
+					self.render( 'slot' );
 					var form = self.root.querySelector( '.ffb-form' );
 					if ( form ) {
 						form.scrollIntoView( { behavior: 'smooth', block: 'nearest' } );
-						var first = form.querySelector( 'input, textarea' );
+						// Weiter im ersten Feld. Gibt es keins (Verschieben ohne offene Fragen), bleibt der Fokus auf der Uhrzeit.
+						var first = form.querySelector( '.ffb-field__input' );
 						if ( first ) {
 							first.focus( { preventScroll: true } );
 						}
@@ -264,6 +361,20 @@
 
 		if ( this.selectedSlot ) {
 			this.root.appendChild( this.buildForm() );
+		}
+
+		// Die Tagesleiste bleibt an ihrer Stelle, statt nach jedem Klick an den Anfang zu springen.
+		dayList.scrollLeft = scrollLeft;
+
+		// Der Knopf, der den Neuaufbau ausgeloest hat, ist ersetzt. Der Fokus geht auf den neuen.
+		var target = null;
+		if ( 'day' === focus ) {
+			target = dayList.querySelector( '.ffb-day.is-active' );
+		} else if ( 'slot' === focus ) {
+			target = picker.querySelector( '.ffb-slot.is-active' );
+		}
+		if ( target ) {
+			target.focus( { preventScroll: true } );
 		}
 	};
 
@@ -301,14 +412,19 @@
 			} );
 		}
 
-		// Honeypot.
+		// Honeypot. Der Name bleibt, der Server prueft ihn. Die data-Attribute halten Passwortmanager
+		// (LastPass, 1Password, Bitwarden) davon ab, das Feld auszufuellen und so die Buchung zu sperren.
 		var trap = el( 'div', 'ffb-trap' );
 		trap.setAttribute( 'aria-hidden', 'true' );
 		var trapInput = el( 'input' );
 		trapInput.type = 'text';
 		trapInput.name = 'website_url';
 		trapInput.tabIndex = -1;
-		trapInput.autocomplete = 'off';
+		trapInput.setAttribute( 'autocomplete', 'off' );
+		trapInput.setAttribute( 'aria-hidden', 'true' );
+		trapInput.setAttribute( 'data-lpignore', 'true' );
+		trapInput.setAttribute( 'data-1p-ignore', '' );
+		trapInput.setAttribute( 'data-bwignore', '' );
 		trap.appendChild( trapInput );
 		form.appendChild( trap );
 
@@ -320,6 +436,7 @@
 		var consentBox = el( 'input' );
 		consentBox.type = 'checkbox';
 		consentBox.name = 'consent';
+		consentBox.setAttribute( 'aria-required', 'true' );
 		consentRow.appendChild( consentBox );
 
 		var consentText = el( 'span' );
@@ -343,8 +460,7 @@
 		}
 		form.appendChild( submit );
 
-		var message = el( 'div', 'ffb-message' );
-		message.hidden = true;
+		var message = messageBox();
 		form.appendChild( message );
 
 		form.addEventListener( 'submit', function ( event ) {
@@ -364,8 +480,7 @@
 		submit.type = 'submit';
 		form.appendChild( submit );
 
-		var message = el( 'div', 'ffb-message' );
-		message.hidden = true;
+		var message = messageBox();
 		form.appendChild( message );
 
 		form.addEventListener( 'submit', function ( event ) {
@@ -383,12 +498,11 @@
 
 		Array.prototype.forEach.call( form.querySelectorAll( '.ffb-field__input' ), function ( input ) {
 			var value = input.value.trim();
-			input.classList.remove( 'has-error' );
-			if ( input.getAttribute( 'data-required' ) && ! value && ! missing ) {
+			var empty = !! input.getAttribute( 'data-required' ) && ! value;
+			input.classList.toggle( 'has-error', empty );
+			markInvalid( input, message, empty );
+			if ( empty && ! missing ) {
 				missing = input;
-			}
-			if ( input.getAttribute( 'data-required' ) && ! value ) {
-				input.classList.add( 'has-error' );
 			}
 			var match = input.name.match( /^answers\[(.+)\]$/ );
 			if ( match ) {
@@ -406,23 +520,22 @@
 		submit.textContent = t( 'moving', 'Moving …' );
 		message.hidden = true;
 
-		getSession()
-			.then( function ( data ) {
-				return api( '/reschedule', {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify( {
-						reschedule_token: self.reschedule,
-						event: self.slug,
-						start: self.selectedSlot.start,
-						answers: answers,
-						website_url: form.querySelector( 'input[name="website_url"]' ).value,
-						token: data.token,
-						issued: data.issued
-					} )
-				} );
-			} )
+		withSession( function ( data ) {
+			return api( '/reschedule', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify( {
+					reschedule_token: self.reschedule,
+					event: self.slug,
+					start: self.selectedSlot.start,
+					answers: answers,
+					website_url: form.querySelector( 'input[name="website_url"]' ).value,
+					token: data.token,
+					issued: data.issued
+				} )
+			} );
+		} )
 			.then( function ( result ) {
 				self.renderMoved( result );
 			} )
@@ -451,6 +564,7 @@
 		this.root.innerHTML = '';
 		var box = el( 'div', 'ffb-success' );
 		box.setAttribute( 'role', 'status' );
+		box.tabIndex = -1;
 		box.appendChild( el( 'h3', 'ffb-success__title', t( 'moveTitle', 'Your appointment has been moved.' ) ) );
 		box.appendChild( el( 'p', 'ffb-success__when', result.title + ', ' + result.when ) );
 		// Die Meldung des Servers beginnt mit demselben Satz wie die Ueberschrift, darum hier nur der zweite Teil.
@@ -463,6 +577,8 @@
 			box.appendChild( link );
 		}
 		this.root.appendChild( box );
+		// Der Knopf, der eben den Fokus hatte, ist weg. Der Fokus geht auf die Meldung.
+		box.focus( { preventScroll: true } );
 		this.root.scrollIntoView( { behavior: 'smooth', block: 'center' } );
 	};
 
@@ -486,11 +602,37 @@
 		input.id = id;
 		input.name = name;
 		if ( required ) {
+			// Kein natives required: Die Pruefung beim Absenden bleibt die eigene, mit eigener Meldung.
 			input.setAttribute( 'data-required', '1' );
+			input.setAttribute( 'aria-required', 'true' );
 		}
 		row.appendChild( input );
 
 		return row;
+	}
+
+	/**
+	 * Markiert ein Feld fuer Screenreader als fehlerhaft und verknuepft es mit der Meldung, oder nimmt beides weg.
+	 */
+	function markInvalid( input, message, invalid ) {
+		if ( invalid ) {
+			input.setAttribute( 'aria-invalid', 'true' );
+			input.setAttribute( 'aria-describedby', message.id );
+		} else {
+			input.removeAttribute( 'aria-invalid' );
+			input.removeAttribute( 'aria-describedby' );
+		}
+	}
+
+	/**
+	 * Leerer Meldungskasten unter einem Formular. Die id braucht aria-describedby der Fehlerfelder.
+	 */
+	function messageBox() {
+		var message = el( 'div', 'ffb-message' );
+		message.id = 'ffb-message-' + Math.random().toString( 36 ).substring( 2, 9 );
+		message.setAttribute( 'role', 'status' );
+		message.hidden = true;
+		return message;
 	}
 
 	Widget.prototype.submit = function ( form, submit, message ) {
@@ -514,13 +656,12 @@
 		var missing = null;
 		Array.prototype.forEach.call( form.querySelectorAll( '.ffb-field__input' ), function ( input ) {
 			var value = input.value.trim();
-			input.classList.remove( 'has-error' );
+			var empty = !! input.getAttribute( 'data-required' ) && ! value;
 
-			if ( input.getAttribute( 'data-required' ) && ! value ) {
-				input.classList.add( 'has-error' );
-				if ( ! missing ) {
-					missing = input;
-				}
+			input.classList.toggle( 'has-error', empty );
+			markInvalid( input, message, empty );
+			if ( empty && ! missing ) {
+				missing = input;
 			}
 
 			var match = input.name.match( /^answers\[(.+)\]$/ );
@@ -533,6 +674,9 @@
 
 		payload.answers = answers;
 
+		var consentBox = form.querySelector( 'input[name="consent"]' );
+		markInvalid( consentBox, message, false );
+
 		if ( missing ) {
 			showMessage( message, t( 'fillRequired', 'Please fill in the required fields.' ), true );
 			missing.focus();
@@ -540,7 +684,9 @@
 		}
 
 		if ( ! payload.consent ) {
+			markInvalid( consentBox, message, true );
 			showMessage( message, t( 'consentRequired', 'Without your consent to data processing I cannot set up the appointment.' ), true );
+			consentBox.focus();
 			return;
 		}
 
@@ -548,18 +694,18 @@
 		submit.textContent = t( 'booking', 'Booking …' );
 		message.hidden = true;
 
-		getSession()
-			.then( function ( data ) {
-				payload.token = data.token;
-				payload.issued = data.issued;
+		// 3,5 Sekunden vor einer Wiederholung: Ein Token juenger als 3 Sekunden lehnt der Server beim Buchen ab.
+		withSession( function ( data ) {
+			payload.token = data.token;
+			payload.issued = data.issued;
 
-				return api( '/book', {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify( payload )
-				} );
-			} )
+			return api( '/book', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify( payload )
+			} );
+		}, 3500 )
 			.then( function ( result ) {
 				self.renderSuccess( result );
 			} )
@@ -580,6 +726,8 @@
 		this.root.innerHTML = '';
 
 		var box = el( 'div', 'ffb-success' );
+		box.setAttribute( 'role', 'status' );
+		box.tabIndex = -1;
 		box.appendChild( el( 'h3', 'ffb-success__title', t( 'successTitle', 'Your appointment is booked.' ) ) );
 		// "when" kommt fertig formatiert vom Server, inklusive Uhrzeit.
 		box.appendChild( el( 'p', 'ffb-success__when', result.when ) );
@@ -596,10 +744,14 @@
 		}
 
 		this.root.appendChild( box );
+		// Das Formular mit dem Fokus ist weg. Der Fokus geht auf die Bestaetigung, Screenreader lesen sie vor.
+		box.focus( { preventScroll: true } );
 		this.root.scrollIntoView( { behavior: 'smooth', block: 'center' } );
 	};
 
+	// Fehler meldet der Kasten sofort (alert), Erfolg hoeflich (status).
 	function showMessage( node, text, isError ) {
+		node.setAttribute( 'role', isError ? 'alert' : 'status' );
 		node.textContent = text;
 		node.className = 'ffb-message' + ( isError ? ' ffb-message--error' : ' ffb-message--ok' );
 		node.hidden = false;
@@ -632,19 +784,18 @@
 			button.disabled = true;
 			button.textContent = t( 'cancelling', 'Cancelling …' );
 
-			getSession()
-				.then( function ( data ) {
-					return api( '/cancel', {
-						method: 'POST',
-						credentials: 'same-origin',
-						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify( {
-							cancel_token: box.getAttribute( 'data-token' ),
-							token: data.token,
-							issued: data.issued
-						} )
-					} );
-				} )
+			withSession( function ( data ) {
+				return api( '/cancel', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify( {
+						cancel_token: box.getAttribute( 'data-token' ),
+						token: data.token,
+						issued: data.issued
+					} )
+				} );
+			} )
 				.then( function ( result ) {
 					button.remove();
 					removeAsk( box );
@@ -674,20 +825,19 @@
 			button.disabled = true;
 			button.textContent = t( 'opCancelling', 'Cancelling …' );
 
-			getSession()
-				.then( function ( data ) {
-					return api( '/operator-cancel', {
-						method: 'POST',
-						credentials: 'same-origin',
-						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify( {
-							operator_token: box.getAttribute( 'data-token' ),
-							message: text ? text.value : '',
-							token: data.token,
-							issued: data.issued
-						} )
-					} );
-				} )
+			withSession( function ( data ) {
+				return api( '/operator-cancel', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify( {
+						operator_token: box.getAttribute( 'data-token' ),
+						message: text ? text.value : '',
+						token: data.token,
+						issued: data.issued
+					} )
+				} );
+			} )
 				.then( function ( result ) {
 					button.remove();
 					if ( text && text.closest( '.ffb-field' ) ) {

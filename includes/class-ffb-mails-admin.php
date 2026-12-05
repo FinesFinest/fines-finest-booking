@@ -431,7 +431,20 @@ class FFBooking_Mails_Admin {
 	 * @return string
 	 */
 	protected static function cron_sentence() {
-		return __( 'WordPress only sends the reminder when someone visits the website. For punctual reminders, set up a cron job at your host or choose a Brevo template for the reminder.', 'fines-finest-booking' );
+		return sprintf(
+			/* translators: %s: address of wp-cron.php */
+			__( 'WordPress only sends the reminder when someone visits the website. For reminders on time, ask your host to call the address %s automatically every 15 minutes (a so-called cron job), or choose a Brevo template for the reminder.', 'fines-finest-booking' ),
+			function_exists( 'site_url' ) ? site_url( 'wp-cron.php' ) : 'wp-cron.php'
+		);
+	}
+
+	/**
+	 * Meldung, wenn die Test-Mail nicht rausging. Fuer den Knopf in der Karte und den in den Einstellungen.
+	 *
+	 * @return string
+	 */
+	public static function test_mail_failed_text() {
+		return __( 'The test email could not be sent. Your website cannot send emails right now. This is usually down to the hosting. Ask your host whether the website may send emails, or set up a plugin for sending email, for example WP Mail SMTP. Then send the test email again.', 'fines-finest-booking' );
 	}
 
 	/**
@@ -955,7 +968,7 @@ class FFBooking_Mails_Admin {
 
 		$mail['subject'] = '[Test] ' . $mail['subject'];
 		if ( ! FFBooking_Mailer::deliver( $mail, $mail['booking'] ) ) {
-			wp_send_json_error( array( 'message' => __( 'wp_mail() returned false. Check your SMTP setup.', 'fines-finest-booking' ) ) );
+			wp_send_json_error( array( 'message' => self::test_mail_failed_text() ) );
 		}
 
 		update_option( 'ffbooking_mail_tested', time(), false );

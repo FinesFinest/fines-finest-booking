@@ -112,11 +112,17 @@ class FFBooking_Google_Wizard {
 	 */
 	public static function step_open( $nr, $titel, $state ) {
 		$klasse = '' === $state ? 'is-manual' : 'is-' . $state;
+		// Den Zustand zeigt sonst nur die Farbe der Nummer. Screenreader bekommen ihn als Wort.
+		$worte = array(
+			'done'    => __( 'done', 'fines-finest-booking' ),
+			'problem' => __( 'problem', 'fines-finest-booking' ),
+			'open'    => __( 'open', 'fines-finest-booking' ),
+		);
 		?>
 		<li class="ffb-step <?php echo esc_attr( $klasse ); ?>">
 			<span class="ffb-step__nr" aria-hidden="true"><?php echo esc_html( (string) $nr ); ?></span>
 			<div class="ffb-step__body">
-				<h4><?php echo esc_html( $titel ); ?></h4>
+				<h4><?php echo esc_html( $titel ); ?><?php if ( isset( $worte[ $state ] ) ) : ?> <span class="screen-reader-text">(<?php echo esc_html( $worte[ $state ] ); ?>)</span><?php endif; ?></h4>
 		<?php
 	}
 
