@@ -745,7 +745,8 @@ class FFBooking_Mailer {
 			'startdt'  => gmdate( 'Y-m-d\TH:i:s\Z', $start ),
 			'enddt'    => gmdate( 'Y-m-d\TH:i:s\Z', $end ),
 			'location' => $details['location'],
-			'body'     => $details['description'],
+			// Outlook im Web zeigt den Text als HTML. Ein kodierter Umbruch (%0A) ginge ausserdem in esc_url() verloren.
+			'body'     => str_replace( array( "\r\n", "\n", "\r" ), '<br>', $details['description'] ),
 		);
 
 		return 'https://outlook.live.com/calendar/0/deeplink/compose?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
@@ -917,7 +918,14 @@ class FFBooking_Mailer {
 
 			$html = self::wrap( $heading, $intro . $parts['block'] . $outro . $parts['actions'] );
 
-			$ics_method = in_array( $mail_key, array( 'confirmation', 'rescheduled' ), true ) && $event ? 'REQUEST' : '';
+			// Bestaetigung und Verschoben tragen den Termin, die Absage nimmt ihn mit METHOD:CANCEL wieder aus dem
+			// Kalender. Wer die Datei der Bestaetigung importiert hat, behielte den Termin sonst.
+			$ics_method = '';
+			if ( $event && in_array( $mail_key, array( 'confirmation', 'rescheduled' ), true ) ) {
+				$ics_method = 'REQUEST';
+			} elseif ( $event && 'cancellation' === $mail_key ) {
+				$ics_method = 'CANCEL';
+			}
 			$ics        = '' !== $ics_method ? self::ics_content( $booking, $event, $ics_method ) : '';
 
 			$operator = FFBooking_Mail_Texts::is_operator( $mail_key );
@@ -973,7 +981,8 @@ class FFBooking_Mailer {
 					$block .= self::button( $meet, __( 'Join video call', 'fines-finest-booking' ) );
 				}
 				$block .= '<p>' . esc_html__( 'The appointment is attached as a calendar file so you can add it to your calendar.', 'fines-finest-booking' );
-				if ( '' !== $values['outlook_link'] ) {
+				// Nur in der Bestaetigung: Nach dem Verschieben legte der Klick einen zweiten Eintrag an, der alte bliebe.
+				if ( 'confirmation' === $mail_key && '' !== $values['outlook_link'] ) {
 					$block .= '<br>' . self::link( $values['outlook_link'], __( 'Add to Outlook calendar', 'fines-finest-booking' ) );
 				}
 				$block .= '</p>';

@@ -41,7 +41,7 @@ class FFBooking_Placeholders {
 	public static function names( $mail_key ) {
 		$names = array( 'vorname', 'name', 'termintyp', 'datum', 'uhrzeit', 'dauer', 'wann', 'ort', 'meet_link', 'absage_link', 'verschieben_link', 'buchungsseite', 'website' );
 
-		if ( in_array( $mail_key, array( 'confirmation', 'rescheduled' ), true ) ) {
+		if ( 'confirmation' === $mail_key ) {
 			$names[] = 'outlook_link';
 		}
 		if ( in_array( $mail_key, array( 'cancellation', 'operator_cancellation' ), true ) ) {
@@ -119,7 +119,8 @@ class FFBooking_Placeholders {
 			'verschieben_link' => ! empty( $booking['token'] ) ? FFBooking_Mailer::reschedule_url( $booking ) : '',
 			'buchungsseite'    => self::booking_page(),
 			'website'          => wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ),
-			'outlook_link'     => '' !== $start ? FFBooking_Mailer::outlook_url( $booking, $event ) : '',
+			// Nur fuer die Bestaetigung. In spaeteren Mails legte der Link einen zweiten Kalendereintrag an.
+			'outlook_link'     => 'confirmation' === $mail_key && '' !== $start ? FFBooking_Mailer::outlook_url( $booking, $event ) : '',
 			'nachricht'        => '',
 			'alter_termin'     => '',
 		);
