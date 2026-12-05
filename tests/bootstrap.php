@@ -120,6 +120,31 @@ function get_locale() {
 }
 
 /**
+ * Sprachwechsel wie in WordPress: switch_to_locale() legt die bisherige Sprache auf einen Stapel,
+ * restore_previous_locale() holt sie zurueck. Uebersetzt wird in den Tests nichts, aber wer umschaltet
+ * und wieder zurueck, laesst sich so pruefen.
+ */
+$GLOBALS['ffbooking_test_locale_stack'] = array();
+
+function determine_locale() {
+	return $GLOBALS['ffbooking_test_locale'];
+}
+
+function switch_to_locale( $locale ) {
+	$GLOBALS['ffbooking_test_locale_stack'][] = $GLOBALS['ffbooking_test_locale'];
+	$GLOBALS['ffbooking_test_locale']         = (string) $locale;
+	return true;
+}
+
+function restore_previous_locale() {
+	if ( ! $GLOBALS['ffbooking_test_locale_stack'] ) {
+		return false;
+	}
+	$GLOBALS['ffbooking_test_locale'] = array_pop( $GLOBALS['ffbooking_test_locale_stack'] );
+	return $GLOBALS['ffbooking_test_locale'];
+}
+
+/**
  * Filter der Tests: Ein Wert unter $GLOBALS['ffbooking_test_filters'][ Hook ] ersetzt den Standard.
  */
 function apply_filters( $hook, $value ) {

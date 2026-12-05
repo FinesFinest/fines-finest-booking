@@ -248,6 +248,40 @@ class FFBooking_Rest {
 	}
 
 	/**
+	 * Fuehrt etwas in der Sprache aus, in der die Endkund*in ihre Mails bekommt (Sprache des Termintyps).
+	 *
+	 * Die Seiten zum Absagen und Verschieben schalten selbst um. Ihre REST-Antworten (Erfolgsmeldung,
+	 * Datum, Fehlermeldungen) kaemen sonst in der Sprache der Website. Ohne Link, ohne Buchung oder bei
+	 * gleicher Sprache laeuft der Aufruf unveraendert. Die Wege der Betreiber*in rufen das nicht auf.
+	 *
+	 * @param string   $token    Schluessel der Endkund*in aus dem Link, leer ohne Link.
+	 * @param callable $callback Was ausgefuehrt wird.
+	 * @return mixed Rueckgabe von $callback.
+	 */
+	public static function in_booking_locale( $token, $callback ) {
+		$switched = false;
+		$token    = (string) $token;
+
+		if ( '' !== $token && function_exists( 'switch_to_locale' ) && function_exists( 'determine_locale' ) ) {
+			$booking = FFBooking_Bookings::get_by_token( $token );
+			if ( $booking ) {
+				$locale = FFBooking_Mailer::mail_locale( 'rescheduled', FFBooking_Event_Types::get( (int) $booking['event_type_id'] ) );
+				if ( determine_locale() !== $locale ) {
+					$switched = switch_to_locale( $locale );
+				}
+			}
+		}
+
+		try {
+			return call_user_func( $callback );
+		} finally {
+			if ( $switched && function_exists( 'restore_previous_locale' ) ) {
+				restore_previous_locale();
+			}
+		}
+	}
+
+	/**
 	 * Antwort, wenn belegte Zeiten nicht ermittelt werden koennen. Der Grund steht im Fehlerprotokoll.
 	 *
 	 * @return WP_Error
@@ -263,6 +297,21 @@ class FFBooking_Rest {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function slots( $request ) {
+		return self::in_booking_locale(
+			(string) $request->get_param( 'reschedule' ),
+			static function () use ( $request ) {
+				return self::do_slots( $request );
+			}
+		);
+	}
+
+	/**
+	 * Freie Zeiten, siehe slots().
+	 *
+	 * @param WP_REST_Request $request Anfrage.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	protected static function do_slots( $request ) {
 		$event = FFBooking_Event_Types::get_by_slug( (string) $request->get_param( 'event' ) );
 
 		// Die Vorschau aus dem Backend zeigt auch Termintypen, die noch nicht buchbar sind.
@@ -508,6 +557,21 @@ class FFBooking_Rest {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function cancel( $request ) {
+		return self::in_booking_locale(
+			(string) $request->get_param( 'cancel_token' ),
+			static function () use ( $request ) {
+				return self::do_cancel( $request );
+			}
+		);
+	}
+
+	/**
+	 * Absage, siehe cancel().
+	 *
+	 * @param WP_REST_Request $request Anfrage.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	protected static function do_cancel( $request ) {
 		$guard = self::check_guard( $request, 0 );
 		if ( is_wp_error( $guard ) ) {
 			return $guard;
@@ -584,6 +648,21 @@ class FFBooking_Rest {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function reschedule( $request ) {
+		return self::in_booking_locale(
+			(string) $request->get_param( 'reschedule_token' ),
+			static function () use ( $request ) {
+				return self::do_reschedule( $request );
+			}
+		);
+	}
+
+	/**
+	 * Verschieben, siehe reschedule().
+	 *
+	 * @param WP_REST_Request $request Anfrage.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	protected static function do_reschedule( $request ) {
 		$guard = self::check_guard( $request, 0 );
 		if ( is_wp_error( $guard ) ) {
 			return $guard;
