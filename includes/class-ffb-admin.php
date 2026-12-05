@@ -588,6 +588,10 @@ class FFBooking_Admin {
 			return $bisher;
 		}
 		if ( ! empty( $input[ $key . '_delete' ] ) ) {
+			if ( 'brevo_api_key' === $key && '' !== $bisher ) {
+				// Solange der Schluessel noch gilt: bei Brevo eingeplante Erinnerungen loeschen.
+				FFBooking_Brevo_Mails::release_scheduled();
+			}
 			FFBooking_Secrets::clear_problem( $key );
 			return '';
 		}
@@ -601,6 +605,11 @@ class FFBooking_Admin {
 		}
 		if ( '' === $wert ) {
 			return $bisher;
+		}
+
+		if ( 'brevo_api_key' === $key && '' !== $bisher && FFBooking_Secrets::setting( $key ) !== $wert ) {
+			// Anderer Schluessel, womoeglich ein anderes Konto: Eingeplantes mit dem alten Schluessel loeschen.
+			FFBooking_Brevo_Mails::release_scheduled();
 		}
 
 		FFBooking_Secrets::clear_problem( $key );

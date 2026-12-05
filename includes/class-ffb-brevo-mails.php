@@ -849,6 +849,84 @@ class FFBooking_Brevo_Mails {
 	}
 
 	/**
+	 * Hinweis an die technische Adresse: Bei Brevo wartet noch eine Erinnerung, die sich ohne
+	 * API-Schluessel nicht loeschen laesst.
+	 *
+	 * @param array $booking Buchung mit brevo_reminder_id.
+	 */
+	protected static function warn_orphan( $booking ) {
+		$nr = isset( $booking['id'] ) ? (int) $booking['id'] : 0;
+
+		FFBooking_Google::log(
+			sprintf(
+				/* translators: %d: booking ID */
+				__( 'Brevo, booking #%d: a reminder is still scheduled at Brevo, but no API key is saved, so the plugin cannot delete it.', 'fines-finest-booking' ),
+				$nr
+			)
+		);
+		FFBooking_Mailer::notify_tech(
+			__( 'Reminder still scheduled at Brevo', 'fines-finest-booking' ),
+			sprintf(
+				/* translators: %d: booking ID */
+				__( 'Booking #%d was cancelled or moved. A reminder for it is still scheduled at Brevo, but no Brevo API key is saved, so the plugin cannot delete it.', 'fines-finest-booking' ),
+				$nr
+			) . "\n\n" . __( 'Please delete the scheduled email in Brevo under Transactional, Logs, or save the API key again and cancel once more. Otherwise the reminder goes out with the old details.', 'fines-finest-booking' )
+		);
+	}
+
+	/**
+	 * Der Brevo-Schluessel wird gleich geloescht oder ersetzt: alles Eingeplante jetzt bei Brevo loeschen,
+	 * solange der alte Schluessel noch gilt. Die Buchungen werden wieder offen, der Cron verschickt die
+	 * Erinnerung dann als Plugin-Mail (oder plant sie mit dem neuen Schluessel neu ein).
+	 *
+	 * @return int[] Buchungen, deren Erinnerung sich nicht loeschen liess.
+	 */
+	public static function release_scheduled() {
+		global $wpdb;
+
+		if ( ! FFBooking_Brevo::is_configured() ) {
+			return array();
+		}
+
+		$now  = ffbooking_now_utc()->format( 'Y-m-d H:i:s' );
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"SELECT id, status, reminder_at, reminder_state, brevo_reminder_id FROM {$wpdb->prefix}ffbooking_bookings WHERE reminder_state = %s AND reminder_at > %s AND brevo_reminder_id <> '' AND brevo_reminder_id <> %s ORDER BY reminder_at ASC LIMIT %d",
+				FFBooking_Cron::STATE_SCHEDULED,
+				$now,
+				self::REJECTED,
+				200
+			),
+			ARRAY_A
+		);
+
+		$failed = array();
+		foreach ( (array) $rows as $row ) {
+			if ( self::delete_scheduled( (string) $row['brevo_reminder_id'] ) ) {
+				FFBooking_Bookings::set_reminder( (int) $row['id'], FFBooking_Cron::STATE_OPEN, '' );
+			} else {
+				// Kennung bleibt stehen. Mit dem neuen oder ohne Schluessel laesst sie sich nicht mehr loeschen.
+				$failed[] = (int) $row['id'];
+			}
+		}
+		// Die Warteliste gehoert zum alten Schluessel.
+		delete_option( self::PENDING_OPTION );
+
+		if ( $failed ) {
+			FFBooking_Mailer::notify_tech(
+				__( 'Reminder still scheduled at Brevo', 'fines-finest-booking' ),
+				sprintf(
+					/* translators: %s: booking numbers, e.g. "#12, #15" */
+					__( 'The Brevo API key was removed or replaced. Brevo did not delete the scheduled reminders for these bookings: %s. Brevo will still send them.', 'fines-finest-booking' ),
+					'#' . implode( ', #', $failed )
+				)
+			);
+		}
+
+		return $failed;
+	}
+
+	/**
 	 * Liste der Erinnerungen, die Brevo noch loeschen muss.
 	 *
 	 * @return array Kennung => [ booking, at ].
@@ -960,10 +1038,19 @@ class FFBooking_Brevo_Mails {
 			return;
 		}
 
+		$ref = isset( $booking['brevo_reminder_id'] ) ? (string) $booking['brevo_reminder_id'] : '';
 		if ( FFBooking_Brevo::is_configured() ) {
 			self::forget_reminder( $booking );
+		} elseif ( '' !== $ref && self::REJECTED !== $ref ) {
+			// Ohne Schluessel laesst sich bei Brevo nichts loeschen. Die Kennung bleibt stehen, damit man sie
+			// in Brevo findet, und die technische Adresse erfaehrt davon.
+			self::warn_orphan( $booking );
+			if ( ! empty( $booking['id'] ) ) {
+				FFBooking_Bookings::set_reminder( (int) $booking['id'], FFBooking_Cron::STATE_OFF );
+			}
+			return;
 		}
-		if ( ! empty( $booking['id'] ) && ( FFBooking_Cron::STATE_SCHEDULED === ( isset( $booking['reminder_state'] ) ? $booking['reminder_state'] : '' ) || ! empty( $booking['brevo_reminder_id'] ) ) ) {
+		if ( ! empty( $booking['id'] ) && ( FFBooking_Cron::STATE_SCHEDULED === ( isset( $booking['reminder_state'] ) ? $booking['reminder_state'] : '' ) || '' !== $ref ) ) {
 			FFBooking_Bookings::set_reminder( (int) $booking['id'], FFBooking_Cron::STATE_OFF, '' );
 		}
 
@@ -983,6 +1070,10 @@ class FFBooking_Brevo_Mails {
 			return;
 		}
 		if ( ! FFBooking_Brevo::is_configured() ) {
+			$stale = is_array( $old_booking ) && ! empty( $old_booking['brevo_reminder_id'] ) ? (string) $old_booking['brevo_reminder_id'] : '';
+			if ( '' !== $stale && self::REJECTED !== $stale ) {
+				self::warn_orphan( $old_booking );
+			}
 			return;
 		}
 
