@@ -279,6 +279,24 @@
 }
 
 @media (max-width: 782px) {
+	/* Neuere WordPress-Versionen legen die Zeile als Flexbox an. Ohne volle Breite teilt sich die erste
+	   Zelle die Zeile mit der naechsten und der Termin bricht nach jedem zweiten Buchstaben um. */
+	.ffb-admin .ffb-bookings-table tbody tr,
+	.ffb-admin .ffb-types-table tbody tr {
+		flex-wrap: wrap;
+	}
+	.ffb-admin .ffb-bookings-table tbody td.column-primary,
+	.ffb-admin .ffb-types-table tbody td.column-primary {
+		flex: 0 0 100%;
+		width: 100% !important;
+		box-sizing: border-box;
+	}
+	.ffb-admin .ffb-bookings-table tbody td.column-primary ~ td,
+	.ffb-admin .ffb-types-table tbody td.column-primary ~ td {
+		flex: 0 0 100%;
+		box-sizing: border-box;
+	}
+
 	/* Die Knoepfe der Aktionen untereinander, damit sie neben der Beschriftung Platz haben. */
 	.ffb-admin .ffb-bookings-table .ffb-cancel-box,
 	.ffb-admin .ffb-bookings-table td .button,

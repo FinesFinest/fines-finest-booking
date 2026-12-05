@@ -69,8 +69,8 @@ class RestpunkteOberflaecheTest extends TestCase {
 
 		$this->assertStringContainsString( 'var overflow = dayList.scrollWidth - dayList.clientWidth;', $js );
 		$this->assertStringContainsString( "prevDays.hidden = true;\n\t\t\tnextDays.hidden = true;", $js, 'Passen alle Tage hinein, gibt es keine Knoepfe.' );
-		$this->assertStringContainsString( "prevDays.setAttribute( 'aria-disabled', position <= 1 ? 'true' : 'false' );", $js );
-		$this->assertStringContainsString( "nextDays.setAttribute( 'aria-disabled', position >= overflow - 1 ? 'true' : 'false' );", $js );
+		$this->assertStringContainsString( "prevDays.setAttribute( 'aria-disabled', position <= 6 ? 'true' : 'false' );", $js );
+		$this->assertStringContainsString( "nextDays.setAttribute( 'aria-disabled', position >= overflow - 6 ? 'true' : 'false' );", $js );
 		// aria-disabled statt disabled: Ein gesperrter Knopf wuerde den Tastaturfokus verlieren.
 		$this->assertStringNotContainsString( 'prevDays.disabled', $js );
 		$this->assertStringNotContainsString( 'nextDays.disabled', $js );

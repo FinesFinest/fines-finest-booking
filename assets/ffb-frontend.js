@@ -461,8 +461,9 @@
 		nextDays.hidden = false;
 		// Bei Schrift von rechts nach links zaehlt scrollLeft ins Negative.
 		var position = Math.abs( dayList.scrollLeft );
-		prevDays.setAttribute( 'aria-disabled', position <= 1 ? 'true' : 'false' );
-		nextDays.setAttribute( 'aria-disabled', position >= overflow - 1 ? 'true' : 'false' );
+		// 6 px Spielraum: Die Leiste hat 4 px Innenabstand, damit der Fokusrahmen nicht abgeschnitten wird.
+		prevDays.setAttribute( 'aria-disabled', position <= 6 ? 'true' : 'false' );
+		nextDays.setAttribute( 'aria-disabled', position >= overflow - 6 ? 'true' : 'false' );
 	};
 
 	Widget.prototype.buildForm = function () {
