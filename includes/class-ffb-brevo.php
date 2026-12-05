@@ -79,7 +79,18 @@ class FFBooking_Brevo {
 			'FFB_TERMIN_AM' => $booking['start_local_date'],
 			'FFB_QUELLE'    => ! empty( $booking['source'] ) ? $booking['source'] : __( 'Website booking', 'fines-finest-booking' ),
 		);
-		$attributes = array_merge( $attributes, self::status_attributes( (string) $booking['email'], $booking ) );
+		// Alle vier Terminfelder beziehen sich auf denselben Termin: den naechsten offenen dieses Kontakts.
+		// Hat die Person schon einen frueheren Termin, bleiben Termintyp und Tag bei dem, sonst passten
+		// FFB_TERMINTYP und FFB_TERMIN_AM (neuer Termin) nicht zu FFB_TERMIN_DATUM und FFB_STATUS (naechster).
+		$next       = self::next_open( (string) $booking['email'] );
+		$attributes = array_merge( $attributes, self::status_attributes( (string) $booking['email'], $booking, $next ) );
+		if ( is_array( $next ) && ! empty( $next['start_utc'] ) ) {
+			$next_event = FFBooking_Event_Types::get( (int) $next['event_type_id'] );
+			if ( $next_event && isset( $next_event['title'] ) ) {
+				$attributes['FFB_TERMINTYP'] = (string) $next_event['title'];
+			}
+			$attributes['FFB_TERMIN_AM'] = self::local_date( $next['start_utc'] );
+		}
 
 		$nr = isset( $booking['id'] ) ? (int) $booking['id'] : 0;
 

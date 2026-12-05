@@ -121,3 +121,14 @@ abstract class FFBooking_Brevo_Test_Case extends TestCase {
 		);
 	}
 }
+
+if ( ! function_exists( 'wp_remote_post' ) ) {
+	/**
+	 * Wie wp_remote_request() der Tests, mit Methode POST. Der Kontakt-Abgleich nutzt wp_remote_post().
+	 */
+	function wp_remote_post( $url, $args = array() ) {
+		$args['method'] = 'POST';
+
+		return wp_remote_request( $url, $args );
+	}
+}
