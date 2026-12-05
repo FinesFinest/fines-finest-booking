@@ -2704,9 +2704,9 @@ class FFBooking_Admin {
 				<div class="ffb-panel" data-ffb-panel="brevo">
 				<h2>Brevo</h2>
 				<div class="ffb-infobox">
-					<p><?php esc_html_e( 'Brevo is optional. The plugin sends the confirmation with calendar file, the reminder and the cancellation email itself, with or without Brevo.', 'fines-finest-booking' ); ?></p>
-					<p><?php esc_html_e( 'You do not need a form in Brevo. The booking form passes every contact straight to the list you choose here.', 'fines-finest-booking' ); ?></p>
-					<p><?php esc_html_e( 'Test connection also checks the contact fields in your Brevo account and creates missing ones: first name, last name, appointment type, appointment date and source.', 'fines-finest-booking' ); ?></p>
+					<p><?php esc_html_e( 'Brevo is optional. The plugin sends all booking emails itself, with or without Brevo. If you like, the emails to the person who books go out as your own Brevo templates instead. You choose them in the tab Emails.', 'fines-finest-booking' ); ?></p>
+					<p><?php esc_html_e( 'You do not need a form in Brevo. The booking form passes every contact straight to Brevo and adds it to the list you choose here.', 'fines-finest-booking' ); ?></p>
+					<p><?php esc_html_e( 'Test connection also checks the contact fields in your Brevo account and creates missing ones: first name, last name, appointment type, appointment date, source, date of the next appointment and status.', 'fines-finest-booking' ); ?></p>
 				</div>
 				<table class="form-table" role="presentation">
 					<tr>
@@ -2944,12 +2944,7 @@ class FFBooking_Admin {
 
 			<?php self::render_about_panel(); ?>
 
-			<?php if ( FFBOOKING_DONATE_URL ) : // Kaffeekasse, nur mit hinterlegter Adresse. ?>
-				<p class="ffb-coffee">
-					<?php esc_html_e( 'Fines Finest Booking is free. It is built and maintained by Fine, a one-woman business. If the plugin saves you time, you can say thank you with a coffee.', 'fines-finest-booking' ); ?>
-					<a href="<?php echo esc_url( FFBOOKING_DONATE_URL ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Coffee fund via PayPal', 'fines-finest-booking' ); ?></a>
-				</p>
-			<?php endif; ?>
+			<?php // Die Kaffeekasse steht in der Pluginliste und im Reiter "About & feedback". Unter jedem Reiter waere sie ein drittes Mal da. ?>
 		</div>
 		<?php
 	}

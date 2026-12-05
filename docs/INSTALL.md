@@ -112,6 +112,13 @@ Immer noch unter **Einstellungen**:
 - **Benachrichtigung an**: deine Adresse, dorthin geht die Meldung über jede neue Buchung
 - **Absendername** und **Absenderadresse**: die Adresse muss zu deiner Domain passen, sonst landen die Mails im Spam
 - **Buchungsseite**: die URL der Seite mit dem Shortcode, wird für die Absage-Links gebraucht
+- **Technische Hinweise an**: die Adresse für Störungen, etwa wenn Brevo eine Vorlage ablehnt. Meist die Person, die die Website betreut.
+
+**Reiter E-Mails (ab 1.9.0).** Das Plugin verschickt sieben E-Mails: Bestätigung, Erinnerung, Verschoben und Absage an die Person, die bucht, dazu Neue Buchung, Verschoben und Absage an dich. Klick eine E-Mail an und ändere Betreff, Überschrift und die Texte über und unter den Termindaten. Platzhalter wie `{vorname}` oder `{datum}` fügst du per Klick ein, rechts siehst du die Vorschau, „Test-Mail an mich“ schickt sie dir. Leere Felder nutzen den Standardtext. Ein einzelner Bindestrich lässt einen Text weg. Logo, Termindaten, die Links zum Absagen und Verschieben und die Fußzeile setzt das Plugin selbst. Schrift, Ecken und Fußzeile stellst du oben im Reiter ein. Die Erinnerung und die drei E-Mails an dich lassen sich abschalten.
+
+**Eigene Texte je Termintyp.** Beim Termintyp gibt es denselben Abschnitt „E-Mails“. Dort stehen auch die Sprache der E-Mails, der Zeitpunkt der Erinnerung (5 Minuten bis 30 Tage vorher) und die beiden Haken zum Verschieben.
+
+**Verschieben und Absagen.** Bestätigung, Erinnerung und Verschoben enthalten einen Absage-Link und, wenn der Termintyp es erlaubt, einen Link „Verschieben“. Verschieben geht bis zur Vorlaufzeit des Termintyps, höchstens fünf Mal je Stunde. Der Google-Termin wandert mit. Du sagst in der Buchungsliste ab oder über den Link „Termin absagen“ in der E-Mail „Neue Buchung“ und kannst eine Nachricht mitgeben. Nach dem Update auf 1.9.0 ist Verschieben bei allen Termintypen an.
 
 Wichtig: WordPress verschickt Mails über `wp_mail`, und das ist auf den meisten Hostings unzuverlässig. Nimm ein SMTP-Plugin und leg Brevo als Relay dahinter. Du hast den Account ohnehin. Ohne das kommen Bestätigungen sporadisch nicht an, und das merkst du erst, wenn jemand nicht zum Termin erscheint.
 
@@ -119,13 +126,13 @@ Wichtig: WordPress verschickt Mails über `wp_mail`, und das ist auf den meisten
 
 ## 5. Brevo verbinden
 
-Brevo ist freiwillig. Bestätigung mit Kalenderdatei, Erinnerung und Absage-Mail verschickt das Plugin selbst, mit oder ohne Brevo. Ein Formular in Brevo brauchst du nicht: Das Buchungsformular überträgt jeden Kontakt direkt in deine Liste.
+Brevo ist freiwillig. Alle Buchungs-E-Mails verschickt das Plugin selbst, mit oder ohne Brevo. Wer mag, lässt die E-Mails an die Person, die bucht, als eigene Brevo-Vorlage rausgehen (5e). Ein Formular in Brevo brauchst du nicht: Das Buchungsformular überträgt jeden Kontakt direkt an Brevo und in deine Liste.
 
 **Einstellungen → Brevo**. Den API-Key findest du in Brevo unter *Einstellungen → SMTP & API → API-Keys*. Speichern, Liste auswählen, noch einmal speichern, **Verbindung testen** klicken.
 
-Jede Buchung legt einen Kontakt an oder aktualisiert ihn, mit den Attributen `VORNAME`, `NACHNAME`, `FFB_TERMINTYP`, `FFB_TERMIN_AM`, `FFB_QUELLE`. Fehlt eins davon in Brevo, ignoriert Brevo es stillschweigend. Seit 1.8.0 prüft **Verbindung testen** die Attribute und legt fehlende als **Text** an. Ein englisches Brevo-Konto mit `FIRSTNAME` und `LASTNAME` erkennt das Plugin dabei und schreibt den Namen dorthin. Klappt das Anlegen nicht, nennt der Hinweis die fehlenden Felder. Dann legst du sie in Brevo unter *Kontakte → Einstellungen → Kontakt-Attribute* selbst an.
+Jede Buchung legt einen Kontakt an oder aktualisiert ihn, mit den Attributen `VORNAME`, `NACHNAME`, `FFB_TERMINTYP`, `FFB_TERMIN_AM`, `FFB_QUELLE`, `FFB_TERMIN_DATUM` und `FFB_STATUS`. Fehlt eins davon in Brevo, ignoriert Brevo es stillschweigend. Seit 1.8.0 prüft **Verbindung testen** die Attribute und legt fehlende als **Text** an. Ein englisches Brevo-Konto mit `FIRSTNAME` und `LASTNAME` erkennt das Plugin dabei und schreibt den Namen dorthin. Klappt das Anlegen nicht, nennt der Hinweis die fehlenden Felder. Dann legst du sie in Brevo unter *Kontakte → Einstellungen → Kontakt-Attribute* selbst an.
 
-Die Liste wählst du im Plugin aus einer Liste aus, sobald der API-Key gespeichert ist. Ohne gewählte Liste legt das Plugin keine Kontakte an und sagt das auch.
+Die Liste wählst du im Plugin aus einer Liste aus, sobald der API-Key gespeichert ist. Ohne gewählte Liste legt das Plugin den Kontakt trotzdem an, er landet dann in keiner Liste. Das Plugin sagt das auch.
 
 Eine Sache noch: Eine Terminbuchung ist keine Newsletter-Einwilligung. Nimm eine eigene Liste dafür und schick von dort keine Werbung raus.
 
@@ -175,7 +182,7 @@ Wenn die Erinnerung eine Mail des Plugins ist, schickt WordPress sie über WP-Cr
 2. Schalte in der `wp-config.php` den Aufruf bei jedem Seitenbesuch ab: `define( 'DISABLE_WP_CRON', true );`. Sonst läuft er doppelt.
 3. Prüfe es im Einrichtungsstand oben auf der Einstellungsseite. Dort steht, wann die Erinnerungsaufgabe zuletzt lief. Der Abstand soll höchstens 15 Minuten betragen.
 
-Ohne Cronjob hilft die Erinnerung über eine Brevo-Vorlage (5d). Brevo verschickt sie pünktlich, auch wenn niemand die Website aufruft.
+Ohne Cronjob hilft die Erinnerung über eine Brevo-Vorlage (5e). Brevo verschickt sie pünktlich, auch wenn niemand die Website aufruft.
 
 ---
 
@@ -184,7 +191,7 @@ Ohne Cronjob hilft die Erinnerung über eine Brevo-Vorlage (5d). Brevo verschick
 Wer die Erinnerung lieber ganz in Brevo baut, nutzt die Kontaktattribute, die das Plugin bei jeder Buchung schreibt.
 
 - `FFB_TERMIN_DATUM`: der Tag des nächsten Termins dieses Kontakts (Typ Datum).
-- `FFB_STATUS`: gebucht, abgesagt oder verschoben.
+- `FFB_STATUS`: `gebucht`, `abgesagt` oder `verschoben`, immer in dieser Schreibweise, egal in welcher Sprache die Website läuft.
 
 Bei Absage und Verschieben aktualisiert das Plugin beide Werte. Hat jemand zwei Termine und sagt einen ab, rechnet das Plugin beide Werte aus dem verbleibenden Termin neu.
 
@@ -194,7 +201,7 @@ So baust du die Automation:
 2. Auslöser: **Kontaktattribut** `FFB_TERMIN_DATUM`, Zeitpunkt zum Beispiel „1 Tag vorher“.
 3. Bedingung: `FFB_STATUS` ist **nicht** `abgesagt`. So bekommt niemand eine Erinnerung für einen abgesagten Termin.
 4. Aktion: E-Mail senden mit einer Vorlage, in der der Absage-Link steht (siehe 5e).
-5. Beim Termintyp den Haken **Diese E-Mail verschicken** bei der Erinnerung entfernen, sonst bekommt die Kundin zwei Erinnerungen.
+5. Die Erinnerung des Plugins abschalten, sonst kommen zwei Erinnerungen an: im Reiter **E-Mails** in der Karte Erinnerung den Haken **Diese E-Mail verschicken** entfernen oder beim Termintyp „Aus“ wählen. Was das Plugin schon bei Brevo eingeplant hat, löscht es dabei.
 
 „Verbindung testen“ im Brevo-Reiter legt beide Attribute an, falls sie fehlen.
 
@@ -202,15 +209,19 @@ So baust du die Automation:
 
 ## 5e. Eigene Brevo-Vorlage: Pflicht ist der Absage-Link
 
-Du kannst für Bestätigung, Erinnerung und Verschoben-Mail eine eigene Brevo-Vorlage wählen. Das Plugin schickt sie dann über Brevo und füllt sie mit den Daten der Buchung. Ist Brevo nicht erreichbar, schickt das Plugin ersatzweise seine eigene Mail.
+Du kannst für die vier E-Mails an die Person, die bucht, eine eigene Brevo-Vorlage wählen: Bestätigung, Erinnerung, Verschoben und Absage. Global im Reiter E-Mails oder je Termintyp. Das Plugin schickt sie dann über Brevo und füllt sie mit den Daten der Buchung. Ist Brevo nicht erreichbar, schickt das Plugin ersatzweise seine eigene Mail. Die E-Mails an dich verschickt immer das Plugin.
 
-Pflicht ist der Absage-Link. Jede Mail an Kundinnen muss ihn enthalten. Das Plugin prüft beim Speichern, ob in der Vorlage `{{ params.ABSAGE_LINK }}` steht, und speichert die Auswahl sonst nicht.
+Pflicht ist der Absage-Link in Bestätigung, Erinnerung und Verschoben. Das Plugin prüft beim Speichern, ob in der Vorlage `{{ params.ABSAGE_LINK }}` steht, und speichert die Auswahl sonst nicht. Die Absage-Mail braucht keinen.
 
-1. In Brevo **Transaktional → E-Mail → Vorlagen** eine Vorlage anlegen oder die Startvorlage des Plugins kopieren.
+1. Im Reiter **E-Mails** in der Karte der E-Mail auf **Startvorlage in Brevo anlegen** klicken und sie in Brevo anpassen. Oder in Brevo unter **Transaktional → E-Mail → Vorlagen** selbst eine anlegen.
 2. Füge im Text einen Link ein, dessen Adresse `{{ params.ABSAGE_LINK }}` ist.
 3. Wähle die Vorlage im Reiter **E-Mails** bei der passenden Mail. Das Plugin sagt dort sofort, ob etwas fehlt.
 
-Das Klick- und Öffnungs-Tracking von Brevo gilt auch für diese Mails. Schalte es in Brevo ab, wenn du es nicht brauchst (siehe „Was in die Datenschutzerklärung muss“).
+Eine Erinnerung mit Brevo-Vorlage plant das Plugin bis zu 72 Stunden vorher bei Brevo ein. Brevo verschickt sie dann pünktlich, auch ohne Besuch auf der Website. Bei Absage, Verschieben und beim Abschalten der Erinnerung löscht das Plugin sie dort wieder.
+
+Die Werte setzt du als `{{ params.VORNAME }}`, `{{ params.DATUM }}` und so weiter ein. Brevo maskiert sie selbst, HTML aus einem Namen landet also nicht als Link in der Mail.
+
+Das Klick- und Öffnungs-Tracking von Brevo gilt auch für diese Mails. Abschalten lässt es sich nur im Enterprise-Tarif (siehe „Was in die Datenschutzerklärung muss“).
 
 ---
 
@@ -309,7 +320,7 @@ Arbeite die Liste durch. Jeder Punkt hat schon mal jemandem den Launch versaut.
 
 **Zeiten verschieben sich um eine Stunde.** Dann steht die Zeitzone der Website auf einem festen Versatz statt auf einer Stadt. Unter Einstellungen, Allgemein eine Stadt wählen. Der Kasten oben auf der Plugin-Seite warnt davor.
 
-**Erinnerungen kommen nicht.** WP-Cron läuft nur, wenn die Seite Besuch bekommt. Bei wenig Traffic richtest du beim Hoster einen echten Cronjob ein, der stündlich `wp-cron.php` aufruft. Der Einrichtungsstand oben auf der Einstellungsseite zeigt, wann die Erinnerungsaufgabe zuletzt lief und wann sie als Nächstes dran ist; „Jetzt ausführen“ stößt sie von Hand an.
+**Erinnerungen kommen nicht.** WP-Cron läuft nur, wenn die Seite Besuch bekommt. Bei wenig Traffic richtest du beim Hoster einen echten Cronjob ein, der alle 15 Minuten `wp-cron.php` aufruft (5c), oder du wählst für die Erinnerung eine Brevo-Vorlage (5e). Der Einrichtungsstand oben auf der Einstellungsseite zeigt, wann die Erinnerungsaufgabe zuletzt lief und wann sie als Nächstes dran ist; „Jetzt ausführen“ stößt sie von Hand an.
 
 ---
 

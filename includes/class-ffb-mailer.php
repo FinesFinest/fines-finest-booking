@@ -1069,7 +1069,8 @@ class FFBooking_Mailer {
 				$block .= self::detail_block( self::operator_rows( $mail_key, $booking, $values ) );
 				$block .= self::button( admin_url( 'admin.php?page=ffbooking-bookings' ), __( 'View bookings', 'fines-finest-booking' ) );
 				$operator_cancel = self::operator_cancel_url( $booking );
-				if ( 'operator_new' === $mail_key && '' !== $operator_cancel ) {
+				// Auch in "Verschoben": Wer nach dem Verschieben absagen will, hat sonst nur die alte Mail.
+				if ( '' !== $operator_cancel ) {
 					$block .= '<p>' . sprintf(
 						/* translators: %s: link with the text "Cancel appointment" */
 						esc_html__( 'Need to call it off? %s', 'fines-finest-booking' ),

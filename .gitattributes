@@ -9,3 +9,8 @@ tests/          export-ignore
 *      text=auto eol=lf
 *.mo   binary
 phpunit.xml.dist export-ignore
+# Arbeitsunterlagen bleiben im Repository. Ins Paket gehoert aus docs/ nur die Anleitung INSTALL.md.
+docs/PLAN-*.md         export-ignore
+docs/BAU-*.md          export-ignore
+docs/PRUEFUNG-*.md     export-ignore
+docs/NACHPRUEFUNG-*.md export-ignore

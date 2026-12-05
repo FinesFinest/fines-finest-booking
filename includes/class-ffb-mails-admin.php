@@ -73,7 +73,7 @@ class FFBooking_Mails_Admin {
 			</th>
 			<td>
 				<input id="ffb-techmail" name="ffb[tech_email]" type="email" class="regular-text" value="<?php echo esc_attr( $saved ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>">
-				<p class="description"><?php esc_html_e( 'Usually your own address as web designer.', 'fines-finest-booking' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Usually the address of the person who looks after the website.', 'fines-finest-booking' ); ?></p>
 			</td>
 		</tr>
 		<?php
@@ -288,6 +288,10 @@ class FFBooking_Mails_Admin {
 				// Ausserhalb des Blocks mit den Texten: Der Haken gilt auch, wenn Brevo verschickt.
 				if ( FFBooking_Mail_Texts::is_switchable( $key ) ) {
 					self::render_send_field( $key, $prefix, $own, $is_event, $id_base );
+				}
+				// Wann die Erinnerung rausgeht, steht nicht hier, sondern beim Termintyp.
+				if ( 'reminder' === $key && ! $is_event ) {
+					echo '<p class="description">' . esc_html__( 'When the reminder goes out is set per appointment type: Appointment types, edit, section Emails.', 'fines-finest-booking' ) . '</p>';
 				}
 				?>
 				<div class="ffb-mail-card__grid">
