@@ -1013,25 +1013,24 @@ class FFBooking_Brevo_Mails {
 
 		$now  = ffbooking_now_utc()->getTimestamp();
 		$late = array();
+		$held = array();
 		foreach ( $pending as $ref => $item ) {
-			if ( self::delete_scheduled( $ref ) ) {
+			// Schon als "zu spaet" gemerkt, der Hinweis ging aber noch nicht raus: nicht noch einmal loeschen
+			// (Brevo antwortet dann mit 404 und der Eintrag verschwaende ohne Hinweis), nur melden.
+			if ( empty( $item['late'] ) && self::delete_scheduled( $ref ) ) {
 				unset( $pending[ $ref ] );
 				continue;
 			}
-			if ( ! empty( $item['at'] ) && (int) $item['at'] <= $now ) {
-				$late[] = '#' . (int) $item['booking'];
+			if ( ! empty( $item['late'] ) || ( ! empty( $item['at'] ) && (int) $item['at'] <= $now ) ) {
+				$late[]       = '#' . (int) $item['booking'];
+				$held[ $ref ] = array_merge( $item, array( 'late' => 1 ) );
 				unset( $pending[ $ref ] );
 			}
 		}
 
-		if ( $pending ) {
-			update_option( self::PENDING_OPTION, $pending, false );
-		} else {
-			delete_option( self::PENDING_OPTION );
-		}
-
+		$sent = false;
 		if ( $late ) {
-			FFBooking_Mailer::notify_tech(
+			$sent = FFBooking_Mailer::notify_tech(
 				__( 'Reminder for a cancelled appointment may have been sent', 'fines-finest-booking' ),
 				sprintf(
 					/* translators: %s: booking numbers, e.g. "#12, #15" */
@@ -1039,6 +1038,22 @@ class FFBooking_Brevo_Mails {
 					implode( ', ', $late )
 				) . "\n\n" . __( 'Please contact the customers if needed. In Brevo, Transactional, Logs shows what was sent.', 'fines-finest-booking' )
 			);
+		}
+
+		// Ging der Hinweis nicht raus (heute gab es schon einen), bleiben die Eintraege bis zum naechsten Lauf
+		// stehen. Nach einer Woche ohne Hinweis faellt ein Eintrag weg, sonst bliebe er fuer immer.
+		if ( ! $sent ) {
+			foreach ( $held as $ref => $item ) {
+				if ( empty( $item['at'] ) || (int) $item['at'] > $now - 7 * DAY_IN_SECONDS ) {
+					$pending[ $ref ] = $item;
+				}
+			}
+		}
+
+		if ( $pending ) {
+			update_option( self::PENDING_OPTION, $pending, false );
+		} else {
+			delete_option( self::PENDING_OPTION );
 		}
 	}
 
