@@ -862,7 +862,13 @@ class FFBooking_Brevo_Mails {
 		}
 
 		$id = (int) $booking['id'];
-		if ( ! FFBooking_Cron::set_state( $id, FFBooking_Cron::STATE_SCHEDULED, FFBooking_Cron::STATE_OPEN ) ) {
+		// Mit den gelesenen Zeiten: Wurde die Buchung inzwischen verschoben, gilt diese Zeile nicht mehr.
+		// Ohne den Vergleich bliebe sie auf "eingeplant" ohne Kennung haengen und bekaeme nie eine Erinnerung.
+		$read = array(
+			'reminder_at' => isset( $booking['reminder_at'] ) ? (string) $booking['reminder_at'] : '',
+			'start_utc'   => isset( $booking['start_utc'] ) ? (string) $booking['start_utc'] : '',
+		);
+		if ( ! FFBooking_Cron::set_state( $id, FFBooking_Cron::STATE_SCHEDULED, FFBooking_Cron::STATE_OPEN, $read ) ) {
 			return false;
 		}
 

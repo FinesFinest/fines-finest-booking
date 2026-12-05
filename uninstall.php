@@ -26,12 +26,30 @@ if ( ! function_exists( 'ffbooking_uninstall_site' ) ) {
 	 * Zugangsdaten, darum vor dem Loeschen. Ein Fehler hier haelt die Deinstallation nicht auf.
 	 */
 	function ffbooking_uninstall_remote() {
+		// Zeitbudget: Ist Brevo oder Google nicht erreichbar, darf das Warten die Deinstallation nicht in
+		// die Zeitgrenze von PHP treiben. Jede Anfrage wartet hoechstens 3 Sekunden, nach 15 Sekunden je
+		// Website geht keine mehr raus.
+		$ffbooking_deadline = time() + 15;
+		$ffbooking_budget   = static function ( $pre ) use ( $ffbooking_deadline ) {
+			return time() > $ffbooking_deadline ? new WP_Error( 'ffbooking_uninstall_budget', 'uninstall time budget used up' ) : $pre;
+		};
+		$ffbooking_timeout  = static function ( $args ) {
+			$args['timeout'] = isset( $args['timeout'] ) ? min( 3, (float) $args['timeout'] ) : 3;
+			return $args;
+		};
+		add_filter( 'pre_http_request', $ffbooking_budget, 5 );
+		add_filter( 'http_request_args', $ffbooking_timeout, 99 );
+
 		try {
 			// Bei der Deinstallation ist das Plugin nicht geladen.
 			if ( ! function_exists( 'ffbooking_get_setting' ) ) {
 				require_once __DIR__ . '/fines-finest-booking.php';
 			}
-			require_once __DIR__ . '/includes/class-ffb-brevo-mails.php';
+			// Nur wenn die Klasse fehlt: Laeuft eine zweite Kopie des Plugins, gibt es sie schon, und ein
+			// zweites Laden waere ein Fehler, den kein catch faengt.
+			if ( ! class_exists( 'FFBooking_Brevo_Mails' ) ) {
+				require_once __DIR__ . '/includes/class-ffb-brevo-mails.php';
+			}
 
 			if ( class_exists( 'FFBooking_Brevo_Mails' ) && FFBooking_Brevo::is_configured() ) {
 				FFBooking_Brevo_Mails::release_scheduled();
@@ -48,6 +66,9 @@ if ( ! function_exists( 'ffbooking_uninstall_site' ) ) {
 		} catch ( Throwable $e ) {
 			unset( $e );
 		}
+
+		remove_filter( 'pre_http_request', $ffbooking_budget, 5 );
+		remove_filter( 'http_request_args', $ffbooking_timeout, 99 );
 	}
 
 	/**

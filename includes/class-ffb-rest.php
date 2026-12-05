@@ -21,6 +21,22 @@ class FFBooking_Rest {
 	 */
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
+		add_filter( 'rest_allowed_cors_headers', array( __CLASS__, 'allow_reschedule_header' ) );
+	}
+
+	/**
+	 * Erlaubt die Kopfzeile X-FFB-Reschedule, wenn die REST-Adresse auf einer anderen Herkunft liegt als die
+	 * Seite (mit und ohne www, Domain-Mapping). Sonst scheitert die Voranfrage des Browsers und beim
+	 * Verschieben laden keine freien Zeiten.
+	 *
+	 * @param string[] $headers Erlaubte Kopfzeilen.
+	 * @return string[]
+	 */
+	public static function allow_reschedule_header( $headers ) {
+		$headers   = is_array( $headers ) ? $headers : array();
+		$headers[] = 'X-FFB-Reschedule';
+
+		return $headers;
 	}
 
 	/**
@@ -148,6 +164,7 @@ class FFBooking_Rest {
 			}
 		}
 		$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0, private' );
+		$response->header( 'Vary', 'X-FFB-Reschedule' );
 
 		return $response;
 	}
@@ -259,8 +276,8 @@ class FFBooking_Rest {
 	 */
 	protected static function check_guard( $request, $min_age = 3 ) {
 		$issued = (int) $request->get_param( 'issued' );
-		$token  = (string) $request->get_param( 'token' );
-		$trap   = (string) $request->get_param( 'website_url' );
+		$token  = self::text_param( $request, 'token' );
+		$trap   = self::text_param( $request, 'website_url' );
 
 		if ( '' !== trim( $trap ) ) {
 			return new WP_Error( 'ffbooking_bot', __( 'Invalid request.', 'fines-finest-booking' ), array( 'status' => 400 ) );
@@ -448,7 +465,7 @@ class FFBooking_Rest {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	protected static function do_slots( $request ) {
-		$event = FFBooking_Event_Types::get_by_slug( (string) $request->get_param( 'event' ) );
+		$event = FFBooking_Event_Types::get_by_slug( self::text_param( $request, 'event' ) );
 
 		// Die Vorschau aus dem Backend zeigt auch Termintypen, die noch nicht buchbar sind.
 		// Das gilt nur fuer angemeldete Admins, die Anfrage traegt dafuer den REST-Nonce.
@@ -458,7 +475,7 @@ class FFBooking_Rest {
 			return new WP_Error( 'ffbooking_unknown_event', __( 'This appointment type does not exist.', 'fines-finest-booking' ), array( 'status' => 404 ) );
 		}
 
-		$from = (string) $request->get_param( 'from' );
+		$from = self::text_param( $request, 'from' );
 		if ( $from && ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) ) {
 			$from = '';
 		}
@@ -540,7 +557,9 @@ class FFBooking_Rest {
 		}
 		// Der Name steht in der Anrede der Bestaetigung. Mit einer Webadresse darin ginge ein fremder Link
 		// im Namen dieser Website an eine beliebige Mailadresse.
-		if ( false !== strpos( $name, '://' ) || false !== stripos( $name, 'www.' ) ) {
+		// Auch "bit.ly/x" oder "beispiel.info": Mailprogramme machen daraus von selbst einen Link.
+		// "Dr. Max" und "J. R. R. Tolkien" bleiben erlaubt, weil nach dem Punkt ein Leerzeichen folgt.
+		if ( false !== strpos( $name, '://' ) || false !== stripos( $name, 'www.' ) || false !== strpos( $name, '/' ) || preg_match( '/[\p{L}\p{N}-]\.\p{L}{2,}/u', $name ) ) {
 			return new WP_Error( 'ffbooking_name', __( 'Please enter your name without a web address.', 'fines-finest-booking' ), array( 'status' => 400 ) );
 		}
 		if ( ! is_email( $email ) ) {
@@ -788,7 +807,7 @@ class FFBooking_Rest {
 	 */
 	public static function cancel( $request ) {
 		return self::in_booking_locale(
-			(string) $request->get_param( 'cancel_token' ),
+			self::text_param( $request, 'cancel_token' ),
 			static function () use ( $request ) {
 				return self::do_cancel( $request );
 			}
@@ -807,7 +826,7 @@ class FFBooking_Rest {
 			return $guard;
 		}
 
-		$booking = FFBooking_Bookings::get_by_token( (string) $request->get_param( 'cancel_token' ) );
+		$booking = FFBooking_Bookings::get_by_token( self::text_param( $request, 'cancel_token' ) );
 
 		if ( ! $booking ) {
 			return new WP_Error( 'ffbooking_not_found', __( 'There is no appointment for this link.', 'fines-finest-booking' ), array( 'status' => 404 ) );
@@ -883,7 +902,7 @@ class FFBooking_Rest {
 	 */
 	public static function reschedule( $request ) {
 		return self::in_booking_locale(
-			(string) $request->get_param( 'reschedule_token' ),
+			self::text_param( $request, 'reschedule_token' ),
 			static function () use ( $request ) {
 				return self::do_reschedule( $request );
 			}
@@ -902,12 +921,12 @@ class FFBooking_Rest {
 			return $guard;
 		}
 
-		$booking = self::reschedulable( (string) $request->get_param( 'reschedule_token' ) );
+		$booking = self::reschedulable( self::text_param( $request, 'reschedule_token' ) );
 		if ( is_wp_error( $booking ) ) {
 			return $booking;
 		}
 
-		$event   = FFBooking_Event_Types::get_by_slug( (string) $request->get_param( 'event' ) );
+		$event   = FFBooking_Event_Types::get_by_slug( self::text_param( $request, 'event' ) );
 		$allowed = self::check_target( $booking, $event );
 		if ( is_wp_error( $allowed ) ) {
 			return $allowed;
@@ -926,7 +945,7 @@ class FFBooking_Rest {
 		}
 
 		try {
-			$start = new DateTimeImmutable( (string) $request->get_param( 'start' ), new DateTimeZone( 'UTC' ) );
+			$start = new DateTimeImmutable( self::text_param( $request, 'start' ), new DateTimeZone( 'UTC' ) );
 			$start = $start->setTimezone( new DateTimeZone( 'UTC' ) );
 			$start = $start->setTime( (int) $start->format( 'H' ), (int) $start->format( 'i' ), 0 );
 		} catch ( Exception $e ) {
@@ -976,7 +995,7 @@ class FFBooking_Rest {
 			return $guard;
 		}
 
-		$booking = FFBooking_Bookings::get_by_operator_token( (string) $request->get_param( 'operator_token' ) );
+		$booking = FFBooking_Bookings::get_by_operator_token( self::text_param( $request, 'operator_token' ) );
 		if ( ! $booking ) {
 			return new WP_Error( 'ffbooking_not_found', __( 'There is no appointment for this link.', 'fines-finest-booking' ), array( 'status' => 404 ) );
 		}
@@ -993,7 +1012,7 @@ class FFBooking_Rest {
 			return new WP_Error( 'ffbooking_past', __( 'This appointment is in the past.', 'fines-finest-booking' ), array( 'status' => 409 ) );
 		}
 
-		FFBooking_Bookings::cancel( (int) $booking['id'], true, 'operator', (string) $request->get_param( 'message' ) );
+		FFBooking_Bookings::cancel( (int) $booking['id'], true, 'operator', self::text_param( $request, 'message' ) );
 
 		return new WP_REST_Response(
 			array(
