@@ -1676,7 +1676,7 @@ msgstr "Gebucht über %s"
 #: includes/class-ffb-mailer.php:708
 #: includes/class-ffb-mailer.php:1109
 #: includes/class-ffb-placeholders.php:84
-#: includes/class-ffb-placeholders.php:370
+#: includes/class-ffb-placeholders.php:394
 #: includes/class-ffb-privacy.php:91
 #: includes/class-ffb-shortcode.php:499
 msgid "Phone"
@@ -1926,7 +1926,7 @@ msgid "When"
 msgstr "Wann"
 
 #. translators: %d: duration in minutes
-#: includes/class-ffb-placeholders.php:355
+#: includes/class-ffb-placeholders.php:379
 #: includes/class-ffb-shortcode.php:497
 #: includes/class-ffb-shortcode.php:763
 #: includes/class-ffb-shortcode.php:995
@@ -4430,24 +4430,24 @@ msgid "Answers"
 msgstr "Antworten"
 
 #. translators: %s: time of day
-#: includes/class-ffb-placeholders.php:323
+#: includes/class-ffb-placeholders.php:347
 #, php-format
 msgid "today at %s"
 msgstr "heute um %s Uhr"
 
 #. translators: %s: time of day
-#: includes/class-ffb-placeholders.php:327
+#: includes/class-ffb-placeholders.php:351
 #, php-format
 msgid "tomorrow at %s"
 msgstr "morgen um %s Uhr"
 
 #. translators: PHP date format for weekday, month and day without year, e.g. "Tuesday, March 3". See https://www.php.net/manual/datetime.format.php
-#: includes/class-ffb-placeholders.php:331
+#: includes/class-ffb-placeholders.php:355
 msgid "l, F j"
 msgstr "l, j. F"
 
 #. translators: 1: weekday, month and day, 2: time of day
-#: includes/class-ffb-placeholders.php:334
+#: includes/class-ffb-placeholders.php:358
 #, php-format
 msgid "on %1$s, at %2$s"
 msgstr "am %1$s um %2$s Uhr"
@@ -4538,10 +4538,10 @@ msgstr "die Person"
 msgid "Without a selected list the contact is created in Brevo, but it is not added to a list."
 msgstr "Ohne gewählte Liste legt das Plugin den Kontakt in Brevo an, er landet aber in keiner Liste."
 
-#: includes/class-ffb-mails-admin.php:420
-msgid "Logo, colour bar, the block with date, time, duration and location, the video call button, the cancel and reschedule links, the calendar file and the footer. So the confirmation, the reminder and the rescheduled email always contain a cancel link."
-msgstr "Logo, Farbbalken, den Block mit Datum, Uhrzeit, Dauer und Ort, den Button zum Videocall, die Links zum Absagen und Verschieben, die Kalenderdatei und die Fußzeile. So haben Bestätigung, Erinnerung und Verschoben immer einen Absage-Link."
-
 #: includes/class-ffb-privacy.php:155
 msgid "Fines Finest Booking: The bookings are deleted. Brevo did not delete a scheduled reminder yet, the plugin tries again every hour. The contact in your Brevo account stays. Delete it there if needed."
 msgstr "Fines Finest Booking: Die Buchungen sind gelöscht. Eine eingeplante Erinnerung hat Brevo noch nicht gelöscht, das Plugin versucht es jede Stunde erneut. Der Kontakt in deinem Brevo-Konto bleibt. Lösch ihn bei Bedarf dort."
+
+#: includes/class-ffb-mails-admin.php:420
+msgid "Logo, colour bar, the block with date, time, duration and location, the video call button, the cancel and reschedule links and the footer. The confirmation and the rescheduled email to the person who books also carry the calendar file. So the confirmation, the reminder and the rescheduled email always contain a cancel link."
+msgstr "Logo, Farbbalken, den Block mit Datum, Uhrzeit, Dauer und Ort, den Button zum Videocall, die Links zum Absagen und Verschieben und die Fußzeile. Bestätigung und Verschoben an die Person, die bucht, haben dazu die Kalenderdatei. So haben Bestätigung, Erinnerung und Verschoben immer einen Absage-Link."

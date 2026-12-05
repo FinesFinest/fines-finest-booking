@@ -89,7 +89,7 @@ The booking is marked as cancelled, the slot is free again, the Google Calendar 
 
 = Can a client move an appointment? =
 
-Yes. The emails contain a link "Reschedule". The client sees the booked appointment and picks a new time. The Google Calendar event moves along. It keeps its Meet link as long as the meeting place stays the same. The reminder is planned again and both of you get an email. Rescheduling works until the minimum notice of the appointment type. You can switch it off per appointment type and decide whether clients may switch to this appointment type.
+Yes. The plugin emails contain a link "Reschedule". The client sees the booked appointment and picks a new time. The Google Calendar event moves along. It keeps its Meet link as long as the meeting place stays the same. The reminder is planned again and both of you get an email. Rescheduling works until the minimum notice of the appointment type. You can switch it off per appointment type and decide whether clients may switch to this appointment type.
 
 = Can I write the emails myself? =
 
@@ -133,10 +133,10 @@ The plugin re-encrypts the stored values on the next page load. Keep the key: if
 * New look options for the emails: font, round or square corners and your own footer. The emails are easier to read on phones and keep their colours in dark mode.
 * New: the reminder and the three emails to you can be switched off, for all appointment types or for one.
 * New: reminder time per appointment type in hours and minutes, from 5 minutes to 30 days. The reminder task now runs every 15 minutes instead of once an hour.
-* New: clients can reschedule. The emails contain a link "Reschedule". Before the change the page shows only first name, appointment type, date and time. Afterwards it shows the new appointment with its video call link. The Google Calendar event moves to the new time. It keeps its Meet link as long as the meeting place stays the same. Per appointment type you decide whether rescheduling is allowed and whether clients may switch to this type. After the update rescheduling is on for all appointment types.
+* New: clients can reschedule. The plugin emails contain a link "Reschedule". Before the change the page shows only first name, appointment type, date and time. Afterwards it shows the new appointment with its video call link. The Google Calendar event moves to the new time. It keeps its Meet link as long as the meeting place stays the same. Per appointment type you decide whether rescheduling is allowed and whether clients may switch to this type. After the update rescheduling is on for all appointment types.
 * New email "Rescheduled" to the client and to you, with the previous appointment. The email to the client carries an updated calendar file.
 * New: cancel with a message. In the bookings list and from the link "Cancel appointment" in the new booking email you can write a message that appears in the cancellation email. You get no cancellation email for your own cancellations.
-* New: Brevo templates. For each of the four emails to the client you can choose a template from your Brevo account, for all appointment types or for one. The plugin can create a starter template. If Brevo does not accept an email, the plugin email goes out. A template for confirmation, reminder and rescheduled must contain the cancellation link, otherwise it is not saved.
+* New: Brevo templates. For each of the four emails to the client you can choose a template from your Brevo account, for all appointment types or for one. The plugin can create a starter template. It has no reschedule link. If Brevo does not accept an email, the plugin email goes out. A template for confirmation, reminder and rescheduled must contain the cancellation link, otherwise it is not saved.
 * With a Brevo template the reminder is handed to Brevo up to 72 hours ahead, so it is sent on time even when nobody visits the website. It is deleted at Brevo when the booking is cancelled, moved or erased. The same happens when you switch the reminder off.
 * Brevo contacts get two more fields for your own automations: FFB_TERMIN_DATUM (day of the next appointment) and FFB_STATUS. The status is stored in German: "gebucht" (booked), "abgesagt" (cancelled) or "verschoben" (moved).
 * New: "Add to Outlook calendar" in the confirmation and in the rescheduled email.

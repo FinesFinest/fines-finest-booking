@@ -196,8 +196,10 @@ class PlaceholdersTest extends TestCase {
 	}
 
 	/**
-	 * Nachpruefung Nr. 9: Links gehen unveraendert an Brevo. Das echte esc_url() macht aus "&" ein "&#038;"
-	 * und entfernt kodierte Umbrueche, der Outlook-Link kaeme veraendert an.
+	 * Nachpruefung Nr. 9: Links gehen unveraendert an Brevo. esc_url() und esc_url_raw() veraendern beide den
+	 * Outlook-Link ("&" wird "&#038;", %0A verschwindet). brevo_link() ruft keine WordPress-Funktion, der
+	 * Test prueft also echten Code und keine Attrappe. Zur Sicherheit verhaelt sich esc_url() hier wie in
+	 * WordPress und esc_url_raw() entfernt die Umbrueche: Mit beiden waere der Test rot.
 	 */
 	public function test_brevo_params_lassen_links_heil() {
 		$GLOBALS['ffbooking_test_real_esc_url'] = true;
@@ -216,6 +218,19 @@ class PlaceholdersTest extends TestCase {
 		$this->assertSame( 'https://outlook.office.com/calendar/0/deeplink/compose?subject=Termin&body=Zeile%201%0AZeile%202', $params['OUTLOOK_LINK'] );
 		$this->assertSame( 'https://example.com/?ffbooking_cancel=abc&x=1', $params['ABSAGE_LINK'] );
 		$this->assertSame( 'Anna &amp; Ben', $params['NAME'], 'Text bleibt maskiert.' );
+	}
+
+	/**
+	 * brevo_link(): nur http und https, nichts, was aus einem href ausbricht.
+	 */
+	public function test_brevo_link() {
+		$this->assertSame( '', FFBooking_Placeholders::brevo_link( 'javascript:alert(1)' ) );
+		$this->assertSame( '', FFBooking_Placeholders::brevo_link( 'data:text/html,x' ) );
+		$this->assertSame( '', FFBooking_Placeholders::brevo_link( '' ) );
+		$this->assertSame( 'https://example.com/?a=1&b=2', FFBooking_Placeholders::brevo_link( ' https://example.com/?a=1&b=2 ' ) );
+		$this->assertSame( 'https://example.com/%22%3E%3Cb%3Ex', FFBooking_Placeholders::brevo_link( 'https://example.com/"><b>x' ) );
+		$this->assertSame( 'https://example.com/a%20b%0Ac', FFBooking_Placeholders::brevo_link( "https://example.com/a b\nc" ) );
+		$this->assertSame( 'HTTPS://example.com/%27', FFBooking_Placeholders::brevo_link( "HTTPS://example.com/'" ) );
 	}
 
 	/**

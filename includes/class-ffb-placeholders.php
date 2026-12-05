@@ -239,11 +239,35 @@ class FFBooking_Placeholders {
 	}
 
 	/**
+	 * Link fuer eine Brevo-Vorlage: nur http und https, sonst leer. Der Rest bleibt, wie er ist.
+	 *
+	 * esc_url() macht aus "&" ein "&#038;", esc_url() und esc_url_raw() entfernen beide kodierte Umbrueche
+	 * (%0A). Der Outlook-Link braucht beides unveraendert. Zeichen, die aus einem href ausbrechen koennten
+	 * (Anfuehrungszeichen, spitze Klammern, Leerraum, Steuerzeichen), werden prozentkodiert.
+	 *
+	 * @param string $url Adresse.
+	 * @return string
+	 */
+	public static function brevo_link( $url ) {
+		$url = trim( (string) $url );
+		if ( ! preg_match( '#^https?://#i', $url ) ) {
+			return '';
+		}
+
+		return (string) preg_replace_callback(
+			'/[\x00-\x20\x7f"\'<>`]/',
+			static function ( $m ) {
+				return rawurlencode( $m[0] );
+			},
+			$url
+		);
+	}
+
+	/**
 	 * Werte fuer eine Brevo-Vorlage: params.VORNAME usw.
 	 *
-	 * Mit brevo_escape() sind Textwerte mit esc_html() maskiert. Links laufen ueber esc_url_raw(): Das
-	 * prueft das Protokoll, laesst aber "&" und kodierte Umbrueche stehen. esc_url() wuerde aus "&" ein
-	 * "&#038;" machen und den Outlook-Link veraendern. Ohne brevo_escape() geht alles roh raus.
+	 * Mit brevo_escape() sind Textwerte mit esc_html() maskiert, Links laufen ueber brevo_link().
+	 * Ohne brevo_escape() geht alles roh raus.
 	 *
 	 * @param array $values Rohe Werte aus values().
 	 * @return array GROSSER_NAME => Wert.
@@ -256,7 +280,7 @@ class FFBooking_Placeholders {
 			$value = (string) $value;
 			if ( $escape ) {
 				$is_link = 'buchungsseite' === $key || '_link' === substr( $key, -5 );
-				$value   = $is_link ? esc_url_raw( $value ) : esc_html( $value );
+				$value   = $is_link ? self::brevo_link( $value ) : esc_html( $value );
 			}
 			$params[ strtoupper( $key ) ] = $value;
 		}
