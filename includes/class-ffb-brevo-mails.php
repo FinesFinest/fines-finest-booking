@@ -272,9 +272,56 @@ class FFBooking_Brevo_Mails {
 			$raw['events'][ $event_type_id ][ $key ] = $id;
 		}
 
+		$before = 'reminder' === $key ? self::choices() : array();
 		update_option( self::OPTION, $raw, false );
 
+		if ( 'reminder' === $key && self::choices() !== $before ) {
+			self::replan_scheduled( $event_type_id );
+		}
+
 		return true;
+	}
+
+	/**
+	 * Die Vorlage der Erinnerung hat sich geaendert: Was bei Brevo eingeplant ist, traegt noch die alte.
+	 * Betroffene Buchungen bei Brevo loeschen und mit der neuen Wahl neu einplanen. Steht die Wahl jetzt
+	 * auf Plugin-Mail, bleiben sie offen und der Cron verschickt selbst.
+	 *
+	 * @param int $event_type_id Geaenderte Stelle, 0 heisst global (gilt fuer Termintypen ohne eigene Wahl).
+	 * @return int Anzahl neu geplanter Buchungen.
+	 */
+	public static function replan_scheduled( $event_type_id = 0 ) {
+		global $wpdb;
+
+		if ( ! FFBooking_Brevo::is_configured() ) {
+			return 0;
+		}
+
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_at > %s ORDER BY reminder_at ASC LIMIT %d",
+				FFBooking_Cron::STATE_SCHEDULED,
+				ffbooking_now_utc()->format( 'Y-m-d H:i:s' ),
+				200
+			),
+			ARRAY_A
+		);
+
+		$count = 0;
+		foreach ( (array) $rows as $booking ) {
+			$id = (int) $booking['event_type_id'];
+			if ( (int) $event_type_id > 0 ? $id !== (int) $event_type_id : null !== self::choice( 'reminder', $id ) ) {
+				continue; // Anderer Termintyp, oder global geaendert und der Termintyp hat eine eigene Wahl.
+			}
+			$event = FFBooking_Event_Types::get( $id );
+			if ( ! $event ) {
+				continue;
+			}
+			self::on_reminder_changed( $booking, $event, FFBooking_Mail_Texts::enabled( 'reminder', $event ) );
+			$count++;
+		}
+
+		return $count;
 	}
 
 	/**
