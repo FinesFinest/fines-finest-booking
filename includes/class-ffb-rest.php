@@ -222,6 +222,32 @@ class FFBooking_Rest {
 	}
 
 	/**
+	 * So oft laesst sich eine Buchung je Stunde verschieben. Jedes Verschieben loest zwei Mails und
+	 * Anfragen an Google und Brevo aus, wer den Link hat, soll das nicht in einer Schleife tun koennen.
+	 */
+	const MOVE_LIMIT = 5;
+
+	/**
+	 * Ist das Limit fuers Verschieben dieser Buchung erreicht?
+	 *
+	 * @param int $booking_id Buchungs-ID.
+	 * @return bool
+	 */
+	public static function move_limit_reached( $booking_id ) {
+		return (int) get_transient( 'ffbooking_rl_move_' . (int) $booking_id ) >= self::MOVE_LIMIT;
+	}
+
+	/**
+	 * Zaehlt ein gelungenes Verschieben, eine Stunde lang.
+	 *
+	 * @param int $booking_id Buchungs-ID.
+	 */
+	public static function count_move( $booking_id ) {
+		$key = 'ffbooking_rl_move_' . (int) $booking_id;
+		set_transient( $key, (int) get_transient( $key ) + 1, HOUR_IN_SECONDS );
+	}
+
+	/**
 	 * Antwort, wenn belegte Zeiten nicht ermittelt werden koennen. Der Grund steht im Fehlerprotokoll.
 	 *
 	 * @return WP_Error
@@ -574,6 +600,10 @@ class FFBooking_Rest {
 			return $allowed;
 		}
 
+		if ( self::move_limit_reached( (int) $booking['id'] ) ) {
+			return new WP_Error( 'ffbooking_rate', __( 'This appointment has been moved several times in the last hour. Please try again later or get in touch directly.', 'fines-finest-booking' ), array( 'status' => 429 ) );
+		}
+
 		try {
 			$start = new DateTimeImmutable( (string) $request->get_param( 'start' ), new DateTimeZone( 'UTC' ) );
 			$start = $start->setTimezone( new DateTimeZone( 'UTC' ) );
@@ -599,6 +629,7 @@ class FFBooking_Rest {
 		if ( is_wp_error( $moved ) ) {
 			return new WP_Error( $moved->get_error_code(), $moved->get_error_message(), array( 'status' => 409 ) );
 		}
+		self::count_move( (int) $booking['id'] );
 
 		return new WP_REST_Response(
 			array(
