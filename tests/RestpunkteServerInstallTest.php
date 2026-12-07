@@ -180,18 +180,18 @@ class RestpunkteServerInstallTest extends TestCase {
 		$updates = $this->queries( '/^UPDATE wp_ffbooking_bookings/' );
 		$this->assertCount( 6, $updates, 'Zwei je Termintyp, zwei fuer Buchungen ohne Termintyp.' );
 		$this->assertSame(
-			"UPDATE wp_ffbooking_bookings SET reminder_state = 'sent', reminder_at = IF(start_utc > '1000-01-01 00:00:00', DATE_SUB(start_utc, INTERVAL '60' MINUTE), NULL) WHERE reminder_state = '' AND reminder_sent = 1 AND event_type_id = '1'",
+			"UPDATE wp_ffbooking_bookings SET reminder_state = 'sent', reminder_at = IF(start_utc > '1000-01-01 00:00:00', DATE_SUB(start_utc, INTERVAL '60' MINUTE), NULL) WHERE reminder_state = '' AND reminder_sent = 1 AND ( '1' = 0 OR event_type_id = '1' )",
 			$updates[0]
 		);
 		$this->assertSame(
-			"UPDATE wp_ffbooking_bookings SET reminder_state = 'open', reminder_at = IF(start_utc > '1000-01-01 00:00:00', DATE_SUB(start_utc, INTERVAL '60' MINUTE), NULL) WHERE reminder_state = '' AND reminder_sent <> 1 AND event_type_id = '1'",
+			"UPDATE wp_ffbooking_bookings SET reminder_state = 'open', reminder_at = IF(start_utc > '1000-01-01 00:00:00', DATE_SUB(start_utc, INTERVAL '60' MINUTE), NULL) WHERE reminder_state = '' AND reminder_sent <> 1 AND ( '1' = 0 OR event_type_id = '1' )",
 			$updates[1]
 		);
 		$this->assertStringContainsString( "INTERVAL '1440' MINUTE", $updates[2] );
 		$this->assertStringContainsString( "event_type_id = '2'", $updates[2] );
 		// Der Rest zuletzt und ohne Bedingung auf den Termintyp: alles, was noch ohne Zustand ist.
 		$this->assertSame(
-			"UPDATE wp_ffbooking_bookings SET reminder_state = 'open', reminder_at = IF(start_utc > '1000-01-01 00:00:00', DATE_SUB(start_utc, INTERVAL '1440' MINUTE), NULL) WHERE reminder_state = '' AND reminder_sent <> 1",
+			"UPDATE wp_ffbooking_bookings SET reminder_state = 'open', reminder_at = IF(start_utc > '1000-01-01 00:00:00', DATE_SUB(start_utc, INTERVAL '1440' MINUTE), NULL) WHERE reminder_state = '' AND reminder_sent <> 1 AND ( '0' = 0 OR event_type_id = '0' )",
 			$updates[5]
 		);
 

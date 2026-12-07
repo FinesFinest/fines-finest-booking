@@ -95,11 +95,12 @@ class ReminderStateTest extends TestCase {
 		}
 		$this->assertStringContainsString( "reminder_state = 'sent'", $updates[0] );
 		$this->assertMatchesRegularExpression( "/INTERVAL '?60'? MINUTE/", $updates[0], 'Zeitpunkt nach dem Termintyp.' );
-		$this->assertMatchesRegularExpression( "/reminder_sent = 1 AND event_type_id = '?1'?$/", $updates[0] );
+		$this->assertMatchesRegularExpression( "/reminder_sent = 1 AND \( '?1'? = 0 OR event_type_id = '?1'? \)$/", $updates[0] );
 		$this->assertStringContainsString( "reminder_state = 'open'", $updates[1] );
-		$this->assertMatchesRegularExpression( "/reminder_sent <> 1 AND event_type_id = '?1'?$/", $updates[1] );
+		$this->assertMatchesRegularExpression( "/reminder_sent <> 1 AND \( '?1'? = 0 OR event_type_id = '?1'? \)$/", $updates[1] );
 		$this->assertMatchesRegularExpression( "/INTERVAL '?1440'? MINUTE/", $updates[2], 'Ohne Termintyp: 24 Stunden.' );
-		$this->assertStringNotContainsString( 'event_type_id', $updates[2] );
+		// Nummer 0 heisst: alle, die noch ohne Zustand sind ("0 = 0" macht die Bedingung zum Termintyp wahr).
+		$this->assertMatchesRegularExpression( "/AND \( '?0'? = 0 OR event_type_id = '?0'? \)$/", $updates[2] );
 	}
 
 	/**

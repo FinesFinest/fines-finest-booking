@@ -392,36 +392,39 @@ class FFBooking_Install {
 		$steps[] = array( 0, FFBooking_Cron::DEFAULT_REMINDER_MINUTES );
 
 		// Ein leeres Datum (0000-00-00) bekommt keinen Zeitpunkt. Der Cron fasst die Buchung dann nicht an.
-		$at = "IF(start_utc > '1000-01-01 00:00:00', DATE_SUB(start_utc, INTERVAL %d MINUTE), NULL)";
-
+		// Die Abfragen stehen ausgeschrieben in prepare(): Der Plugin Check von wordpress.org nimmt keine
+		// Abfrage an, die als Variable an query() geht. "%d = 0 OR event_type_id = %d" deckt beide Faelle ab,
+		// mit Termintyp und (Nummer 0) den Rest.
 		foreach ( $steps as $step ) {
 			// reminder_sent = 1 heisst verschickt, alles andere offen.
-			foreach ( array( FFBooking_Cron::STATE_SENT => 'reminder_sent = 1', FFBooking_Cron::STATE_OPEN => 'reminder_sent <> 1' ) as $state => $sent ) {
-				if ( $step[0] > 0 ) {
-					$sql = $wpdb->prepare(
-						"UPDATE {$books} SET reminder_state = %s, reminder_at = {$at} WHERE reminder_state = '' AND {$sent} AND event_type_id = %d",
-						$state,
-						$step[1],
-						$step[0]
-					);
-				} else {
-					$sql = $wpdb->prepare(
-						"UPDATE {$books} SET reminder_state = %s, reminder_at = {$at} WHERE reminder_state = '' AND {$sent}",
-						$state,
-						$step[1]
-					);
-				}
+			$sent = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->prefix}ffbooking_bookings SET reminder_state = %s, reminder_at = IF(start_utc > '1000-01-01 00:00:00', DATE_SUB(start_utc, INTERVAL %d MINUTE), NULL) WHERE reminder_state = '' AND reminder_sent = 1 AND ( %d = 0 OR event_type_id = %d )",
+					FFBooking_Cron::STATE_SENT,
+					$step[1],
+					$step[0],
+					$step[0]
+				)
+			);
+			$open = false === $sent ? false : $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->prefix}ffbooking_bookings SET reminder_state = %s, reminder_at = IF(start_utc > '1000-01-01 00:00:00', DATE_SUB(start_utc, INTERVAL %d MINUTE), NULL) WHERE reminder_state = '' AND reminder_sent <> 1 AND ( %d = 0 OR event_type_id = %d )",
+					FFBooking_Cron::STATE_OPEN,
+					$step[1],
+					$step[0],
+					$step[0]
+				)
+			);
 
-				if ( false === $wpdb->query( $sql ) ) {
-					return new WP_Error(
-						'columns_missing',
-						'',
-						array(
-							'missing' => array( $books ),
-							'error'   => (string) $wpdb->last_error,
-						)
-					);
-				}
+			if ( false === $sent || false === $open ) {
+				return new WP_Error(
+					'columns_missing',
+					'',
+					array(
+						'missing' => array( $books ),
+						'error'   => (string) $wpdb->last_error,
+					)
+				);
 			}
 		}
 		// phpcs:enable
