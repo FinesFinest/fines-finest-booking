@@ -754,14 +754,29 @@ class FFBooking_Shortcode {
 		}
 
 		$by_slug = array();
+		$by_id   = array();
 		foreach ( $active as $event ) {
 			$by_slug[ $event['slug'] ] = $event;
+			if ( isset( $event['id'] ) ) {
+				$by_id[ (int) $event['id'] ] = $event;
+			}
 		}
 
-		$out = array();
+		// Frueherer Slug nach einer Umbenennung: gilt nur, wenn kein Termintyp den Slug heute traegt.
+		$aliases = FFBooking_Event_Types::aliases();
+
+		$out  = array();
+		$seen = array();
 		foreach ( $slugs as $slug ) {
+			$event = null;
 			if ( isset( $by_slug[ $slug ] ) ) {
-				$out[] = $by_slug[ $slug ];
+				$event = $by_slug[ $slug ];
+			} elseif ( isset( $aliases[ $slug ], $by_id[ $aliases[ $slug ] ] ) ) {
+				$event = $by_id[ $aliases[ $slug ] ];
+			}
+			if ( $event && ! in_array( $event['slug'], $seen, true ) ) {
+				$seen[] = $event['slug'];
+				$out[]  = $event;
 			}
 		}
 

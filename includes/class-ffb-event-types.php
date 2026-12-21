@@ -15,6 +15,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FFBooking_Event_Types {
 
 	/**
+	 * Option mit den frueheren Slugs: alter Slug => ID des Termintyps. Kein Schema, damit die
+	 * Tabelle unveraendert bleibt.
+	 */
+	const ALIAS_OPTION = 'ffbooking_slug_aliases';
+
+	/**
 	 * Alle Termintypen.
 	 *
 	 * @param bool $only_active Nur aktive.
@@ -48,14 +54,178 @@ class FFBooking_Event_Types {
 	/**
 	 * Einen Termintyp per Slug holen.
 	 *
+	 * Ein aktueller Slug gilt immer zuerst. Nur wenn kein Termintyp ihn heute traegt, wird ein frueherer
+	 * Slug (nach einer Umbenennung) auf den Termintyp aufgeloest, damit alte Shortcodes weiter laufen.
+	 *
 	 * @param string $slug Slug.
 	 * @return array|null
 	 */
 	public static function get_by_slug( $slug ) {
 		global $wpdb;
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}ffbooking_event_types WHERE slug = %s", sanitize_title( $slug ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+		$slug = sanitize_title( $slug );
+		$row  = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}ffbooking_event_types WHERE slug = %s", $slug ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 
-		return $row ? self::hydrate( $row ) : null;
+		if ( $row ) {
+			return self::hydrate( $row );
+		}
+
+		$aliases = self::aliases();
+
+		return '' !== $slug && isset( $aliases[ $slug ] ) ? self::get( $aliases[ $slug ] ) : null;
+	}
+
+	/**
+	 * Alle gemerkten frueheren Slugs: alter Slug => Termintyp-ID.
+	 *
+	 * @return array<string,int>
+	 */
+	public static function aliases() {
+		$out = array();
+		foreach ( (array) get_option( self::ALIAS_OPTION, array() ) as $slug => $id ) {
+			if ( '' !== (string) $slug && (int) $id > 0 ) {
+				$out[ (string) $slug ] = (int) $id;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Fruehere Slugs eines Termintyps.
+	 *
+	 * @param int $id Termintyp-ID.
+	 * @return string[]
+	 */
+	public static function aliases_for( $id ) {
+		$out = array();
+		foreach ( self::aliases() as $slug => $alias_id ) {
+			if ( (int) $alias_id === (int) $id ) {
+				$out[] = (string) $slug;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Schreibt die Merkliste. Leer heisst: Option weg.
+	 *
+	 * @param array<string,int> $aliases Liste.
+	 */
+	protected static function store_aliases( array $aliases ) {
+		if ( $aliases === self::aliases() ) {
+			return;
+		}
+		if ( empty( $aliases ) ) {
+			delete_option( self::ALIAS_OPTION );
+			return;
+		}
+		update_option( self::ALIAS_OPTION, $aliases, false );
+	}
+
+	/**
+	 * Pflegt die Merkliste nach dem Speichern.
+	 *
+	 * Der neue Slug gehoert dem Termintyp: Ein Merkeintrag mit diesem Namen faellt weg, egal bei wem er
+	 * stand. Ein geaenderter Slug wird als frueherer Slug dieses Termintyps gemerkt.
+	 *
+	 * @param int    $id       Termintyp-ID.
+	 * @param string $old_slug Slug vor dem Speichern, leer bei neuem Termintyp.
+	 * @param string $new_slug Slug nach dem Speichern.
+	 */
+	protected static function track_slug( $id, $old_slug, $new_slug ) {
+		$aliases = self::aliases();
+		unset( $aliases[ $new_slug ] );
+
+		if ( '' !== $old_slug && $old_slug !== $new_slug ) {
+			$aliases[ $old_slug ] = (int) $id;
+		}
+
+		self::store_aliases( $aliases );
+	}
+
+
+	/**
+	 * Veroeffentlichte Seiten, Beitraege und Oxygen-Vorlagen, die den Slug in einem ffbooking-Shortcode nennen.
+	 *
+	 * Sucht im Inhalt und in den Postmeta-Feldern von Oxygen (dort steht der Shortcode, nicht im Inhalt).
+	 *
+	 * @param string $slug  Slug.
+	 * @param int    $limit Hoechstzahl.
+	 * @return string[] Titel, jede Seite einmal.
+	 */
+	public static function pages_using_slug( $slug, $limit = 10 ) {
+		global $wpdb;
+		$slug = sanitize_title( $slug );
+		if ( '' === $slug ) {
+			return array();
+		}
+
+		$code_like = '%' . $wpdb->esc_like( '[ffbooking' ) . '%';
+		$slug_like = '%' . $wpdb->esc_like( $slug ) . '%';
+
+		$found = array();
+
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- einmalige Suche nach dem Speichern.
+			$wpdb->prepare(
+				"SELECT ID, post_title, post_content AS content FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ('page','post') AND post_content LIKE %s AND post_content LIKE %s LIMIT 100",
+				$code_like,
+				$slug_like
+			),
+			ARRAY_A
+		);
+		self::collect_slug_hits( (array) $rows, $slug, $found );
+
+		// Oxygen 4 (_ct_builder_json) und aeltere Fassungen (ct_builder_shortcodes, _ct_builder_shortcodes).
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- einmalige Suche nach dem Speichern.
+			$wpdb->prepare(
+				"SELECT p.ID, p.post_title, m.meta_value AS content FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE p.post_status = 'publish' AND p.post_type IN ('page','post','ct_template') AND m.meta_key IN ('_ct_builder_json','ct_builder_shortcodes','_ct_builder_shortcodes') AND m.meta_value LIKE %s AND m.meta_value LIKE %s LIMIT 100",
+				$code_like,
+				$slug_like
+			),
+			ARRAY_A
+		);
+		self::collect_slug_hits( (array) $rows, $slug, $found );
+
+		$out = array();
+		foreach ( $found as $title ) {
+			$out[] = '' !== $title ? $title : __( '(no title)', 'fines-finest-booking' );
+			if ( count( $out ) >= $limit ) {
+				break;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Prueft Treffer der Seitensuche per Regex und sammelt die Titel nach ID.
+	 *
+	 * @param array  $rows  Zeilen mit ID, post_title und content.
+	 * @param string $slug  Slug.
+	 * @param array  $found ID => Titel, wird ergaenzt.
+	 */
+	protected static function collect_slug_hits( array $rows, $slug, array &$found ) {
+		foreach ( $rows as $index => $row ) {
+			$key = isset( $row['ID'] ) ? 'id' . (int) $row['ID'] : 'row' . count( $found ) . '-' . $index;
+			if ( isset( $found[ $key ] ) ) {
+				continue;
+			}
+
+			// Im JSON von Oxygen sind Anfuehrungszeichen maskiert (\" oder \u0022).
+			$content = str_replace( array( '\\u0022', '\\u0027' ), array( '"', "'" ), (string) $row['content'] );
+			$content = str_replace( '\\', '', $content );
+
+			if ( ! preg_match_all( '/\[ffbooking[^\]]*\]/', $content, $codes ) ) {
+				continue;
+			}
+			foreach ( $codes[0] as $code ) {
+				if ( preg_match( '/\bevents?\s*=\s*["\']?([^"\'\]]*)/', $code, $m ) && in_array( $slug, FFBooking_Shortcode::parse_slugs( $m[1] ), true ) ) {
+					$found[ $key ] = (string) $row['post_title'];
+					break;
+				}
+			}
+		}
 	}
 
 	/**
@@ -224,7 +394,9 @@ class FFBooking_Event_Types {
 		}
 
 		if ( $id > 0 ) {
+			$before = self::get( $id );
 			$wpdb->update( $table, $fields, array( 'id' => (int) $id ), $formats, array( '%d' ) ); // phpcs:ignore WordPress.DB
+			self::track_slug( (int) $id, $before ? (string) $before['slug'] : '', $slug );
 			return (int) $id;
 		}
 
@@ -232,6 +404,8 @@ class FFBooking_Event_Types {
 		$formats[]            = '%s';
 
 		$wpdb->insert( $table, $fields, $formats ); // phpcs:ignore WordPress.DB
+
+		self::track_slug( (int) $wpdb->insert_id, '', $slug );
 
 		return (int) $wpdb->insert_id;
 	}
@@ -336,6 +510,17 @@ class FFBooking_Event_Types {
 		global $wpdb;
 		$table = FFBooking_Install::table_event_types();
 
-		return (bool) $wpdb->delete( $table, array( 'id' => (int) $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB
+		$deleted = (bool) $wpdb->delete( $table, array( 'id' => (int) $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB
+
+		// Die frueheren Slugs gehoeren zum Termintyp und gehen mit ihm.
+		$rest = array();
+		foreach ( self::aliases() as $slug => $alias_id ) {
+			if ( (int) $alias_id !== (int) $id ) {
+				$rest[ $slug ] = $alias_id;
+			}
+		}
+		self::store_aliases( $rest );
+
+		return $deleted;
 	}
 }
