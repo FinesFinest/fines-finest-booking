@@ -233,6 +233,18 @@ class Pruefrunde191Test extends TestCase {
 		$this->assertContains( 'Content-Type: text/html; charset=UTF-8', $mail['headers'] );
 	}
 
+	public function test_rueckfall_greift_auch_bei_from_zeile_ohne_namen() {
+		$GLOBALS['ffbooking_test_settings']['notify_from_email'] = 'meldung@example.com';
+		$GLOBALS['ffbooking_test_mail_fail_from']                = 'meldung@example.com';
+
+		// From-Zeile ohne Namen und ohne spitze Klammern, wie bei leerem Absendernamen und Website-Titel.
+		$headers = array( 'Content-Type: text/html; charset=UTF-8', 'From: meldung@example.com' );
+		$this->assertTrue( FFBooking_Mailer::dispatch( 'fine@example.com', 'Neue Buchung', '<p>x</p>', array(), $headers ) );
+
+		$this->assertCount( 1, $GLOBALS['ffbooking_test_mail_rejected'] );
+		$this->assertContains( 'From: Studio <termine@example.com>', $GLOBALS['ffbooking_test_mails'][0]['headers'] );
+	}
+
 	public function test_kein_zweiter_versuch_ohne_eigenen_absender_oder_bei_mails_an_kundin() {
 		// Ohne eigenen Absender: genau ein Versuch.
 		$GLOBALS['ffbooking_test_mail_fail'] = true;

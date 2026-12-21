@@ -252,18 +252,33 @@ class FFBooking_Mailer {
 		}
 
 		$standard = self::headers();
-		if ( false !== stripos( $standard[1], '<' . $notify . '>' ) ) {
+		if ( self::from_line_uses( $standard[1], $notify ) ) {
 			return null;
 		}
 
 		foreach ( $headers as $index => $line ) {
-			if ( 0 === stripos( (string) $line, 'From:' ) && false !== stripos( (string) $line, '<' . $notify . '>' ) ) {
+			if ( self::from_line_uses( (string) $line, $notify ) ) {
 				$headers[ $index ] = $standard[1];
 				return $headers;
 			}
 		}
 
 		return null;
+	}
+
+	/**
+	 * Ob eine Headerzeile die From-Zeile mit dieser Adresse ist, mit Namen ("Name <a@b>") oder ohne ("a@b").
+	 *
+	 * @param string $line    Headerzeile.
+	 * @param string $address E-Mail-Adresse.
+	 * @return bool
+	 */
+	protected static function from_line_uses( $line, $address ) {
+		if ( 0 !== stripos( $line, 'From:' ) ) {
+			return false;
+		}
+		$value = trim( substr( $line, 5 ) );
+		return false !== stripos( $value, '<' . $address . '>' ) || 0 === strcasecmp( $value, $address );
 	}
 
 	/**
