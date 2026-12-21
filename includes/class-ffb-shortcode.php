@@ -848,8 +848,11 @@ class FFBooking_Shortcode {
 	 * @return string
 	 */
 	protected static function render_widget( $event, $days, $quelle = '', $preview = false ) {
-		$notify = (string) ffbooking_get_setting( 'notify_email' );
-		$link   = '<a href="mailto:' . esc_attr( $notify ) . '">' . esc_html( $notify ) . '</a>';
+		$notify = self::public_email();
+		if ( '' === $notify ) {
+			$notify = (string) ffbooking_get_setting( 'notify_email' );
+		}
+		$link = '<a href="mailto:' . esc_attr( $notify ) . '">' . esc_html( $notify ) . '</a>';
 
 		ob_start();
 		?>
@@ -964,11 +967,28 @@ class FFBooking_Shortcode {
 	}
 
 	/**
-	 * Adresse, an die sich die Endkund*in wenden kann: die Benachrichtigungsadresse, sonst der Absender der Mails.
+	 * Die eingestellte oeffentliche Kontaktadresse, leer wenn keine gesetzt oder sie ungueltig ist.
+	 *
+	 * @return string
+	 */
+	public static function public_email() {
+		$public = (string) ffbooking_get_setting( 'public_email' );
+
+		return is_email( $public ) ? $public : '';
+	}
+
+	/**
+	 * Adresse, an die sich die Endkund*in wenden kann: die oeffentliche Kontaktadresse, sonst die
+	 * Benachrichtigungsadresse, sonst der Absender der Mails.
 	 *
 	 * @return string
 	 */
 	public static function contact_email() {
+		$public = self::public_email();
+		if ( '' !== $public ) {
+			return $public;
+		}
+
 		$notify = (string) ffbooking_get_setting( 'notify_email' );
 
 		return is_email( $notify ) ? $notify : ffbooking_from_email();

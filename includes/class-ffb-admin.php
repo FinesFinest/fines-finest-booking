@@ -535,7 +535,7 @@ class FFBooking_Admin {
 				$ids           = is_array( $value ) ? $value : preg_split( '/[\s,;]+/', (string) $value );
 				$ids           = array_filter( array_map( 'sanitize_text_field', (array) $ids ) );
 				$clean[ $key ] = implode( ', ', array_unique( $ids ) );
-			} elseif ( in_array( $key, array( 'notify_email', 'from_email', 'tech_email' ), true ) ) {
+			} elseif ( in_array( $key, array( 'notify_email', 'public_email', 'from_email', 'tech_email' ), true ) ) {
 				$clean[ $key ] = sanitize_email( $value );
 			} elseif ( 'mail_footer' === $key ) {
 				// Fett, Kursiv und Link wie in den Mailtexten, Zeilenumbrueche bleiben.
@@ -2728,6 +2728,13 @@ class FFBooking_Admin {
 							<input id="ffb-notify" name="ffb[notify_email]" type="email" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'notify_email' ) ); ?>">
 							<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_do=test_mail' ), 'ffbooking_test_mail' ) ); ?>"><?php esc_html_e( 'Send test email', 'fines-finest-booking' ); ?></a>
 							<p class="description"><?php esc_html_e( 'Save first if you have just changed the address. The test email goes to the saved address.', 'fines-finest-booking' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ffb-publicmail"><?php esc_html_e( 'Public contact address', 'fines-finest-booking' ); ?></label></th>
+						<td>
+							<input id="ffb-publicmail" name="ffb[public_email]" type="email" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'public_email' ) ); ?>" placeholder="<?php echo esc_attr( ffbooking_get_setting( 'notify_email' ) ); ?>">
+							<p class="description"><?php esc_html_e( 'Visitors see this address on the booking page and in error messages. Your notification address then stays private. Empty means visitors see the notification address.', 'fines-finest-booking' ); ?></p>
 						</td>
 					</tr>
 					<tr>

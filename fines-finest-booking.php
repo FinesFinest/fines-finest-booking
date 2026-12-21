@@ -196,6 +196,8 @@ function ffbooking_default_settings() {
 		'global_min_notice'     => 0,
 		'global_blackouts'      => '',
 		'notify_email'          => get_option( 'admin_email' ),
+		// Adresse, die Besucher*innen sehen. Leer heisst: die Benachrichtigungsadresse, wie bis 1.9.
+		'public_email'          => '',
 		'from_name'             => get_bloginfo( 'name' ),
 		'from_email'            => '',
 		'booking_page_url'      => '',
