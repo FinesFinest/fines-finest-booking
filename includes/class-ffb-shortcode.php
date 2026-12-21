@@ -863,11 +863,8 @@ class FFBooking_Shortcode {
 	 * @return string
 	 */
 	protected static function render_widget( $event, $days, $quelle = '', $preview = false ) {
-		$notify = self::public_email();
-		if ( '' === $notify ) {
-			$notify = (string) ffbooking_get_setting( 'notify_email' );
-		}
-		$link = '<a href="mailto:' . esc_attr( $notify ) . '">' . esc_html( $notify ) . '</a>';
+		$notify = self::contact_email();
+		$link   = '<a href="mailto:' . esc_attr( $notify ) . '">' . esc_html( $notify ) . '</a>';
 
 		ob_start();
 		?>

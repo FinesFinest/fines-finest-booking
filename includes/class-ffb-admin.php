@@ -713,19 +713,26 @@ class FFBooking_Admin {
 
 		$notice = 'saved';
 		$detail = array();
+		$after  = FFBooking_Event_Types::get( (int) $result );
+		$taken  = FFBooking_Event_Types::taken_alias();
 
-		// Slug geaendert: Der alte Shortcode laeuft weiter, die Seiten sollten trotzdem umgestellt werden.
-		$after = $before ? FFBooking_Event_Types::get( (int) $result ) : null;
+		// Kurzname geaendert: Der alte Shortcode laeuft weiter, die Seiten sollten trotzdem umgestellt werden.
+		// Gesucht wird nach dem bisherigen und allen frueheren Kurznamen (Kette a, b, c).
 		if ( $before && $after && (string) $before['slug'] !== (string) $after['slug'] ) {
-			$notice = 'saved_slug';
-			$pages  = FFBooking_Event_Types::pages_using_slug( (string) $before['slug'] );
-			if ( $pages ) {
-				$detail[] = sprintf(
-					/* translators: 1: old slug, 2: list of page titles */
-					__( 'Pages that still use "%1$s": %2$s.', 'fines-finest-booking' ),
-					$before['slug'],
-					implode( ', ', $pages )
-				);
+			$old = array_merge( array( (string) $before['slug'] ), FFBooking_Event_Types::aliases_for( (int) $result ) );
+			$old = array_values( array_diff( array_unique( $old ), array( (string) $after['slug'] ) ) );
+
+			$detail['pages']     = FFBooking_Event_Types::pages_using_slugs( $old, 10 );
+			$detail['shortcode'] = (string) $after['slug'];
+			$notice              = $detail['pages'] ? 'saved_slug_pages' : 'saved_slug';
+		}
+
+		// Der neue Kurzname war frueher der eines anderen Termintyps: Dessen alte Shortcodes zeigen jetzt diesen.
+		if ( $taken && $after ) {
+			$other = FFBooking_Event_Types::get( (int) $taken['from'] );
+			if ( $other ) {
+				$notice            = 'saved_slug_taken';
+				$detail['message'] = self::taken_alias_text( $taken['slug'], (string) $other['title'] );
 			}
 		}
 
@@ -734,16 +741,76 @@ class FFBooking_Admin {
 			// Angepasste Erinnerungszeit nicht still schlucken: Der Satz steht hinter "Gespeichert."
 			$note = FFBooking_Mails_Admin::reminder_note( (array) $input );
 			if ( '' !== $note ) {
-				$detail[] = $note;
+				$detail['notes'] = array( $note );
 			}
 		}
 
 		if ( $detail ) {
-			set_transient( 'ffbooking_admin_error', implode( ' ', $detail ), 60 );
+			set_transient( 'ffbooking_admin_error', $detail, 60 );
 		}
 
 		wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . (int) $result . '&ffbooking_notice=' . $notice ) );
 		exit;
+	}
+
+	/**
+	 * Hinweis, wenn der gespeicherte Termintyp den frueheren Kurznamen eines anderen uebernommen hat.
+	 *
+	 * @param string $slug  Uebernommener Kurzname.
+	 * @param string $other Titel des anderen Termintyps.
+	 * @return string
+	 */
+	public static function taken_alias_text( $slug, $other ) {
+		return sprintf(
+			/* translators: 1: short name used in the shortcode, 2: title of the other appointment type */
+			__( 'Saved. Pages with the shortcode "%1$s" now show this appointment type. Before, they showed "%2$s".', 'fines-finest-booking' ),
+			$slug,
+			$other
+		);
+	}
+
+	/**
+	 * HTML hinter einem Hinweis aus strukturierten Angaben: Seiten mit Link zum Bearbeiten, neuer Shortcode, weitere Saetze.
+	 *
+	 * Alle Teile sind schon maskiert. Die Ausgabe laeuft trotzdem durch wp_kses() mit a und code.
+	 *
+	 * @param array $detail Angaben mit den Schluesseln pages, shortcode und notes, alle optional.
+	 * @return string
+	 */
+	public static function notice_detail_html( array $detail ) {
+		$html = '';
+
+		if ( ! empty( $detail['pages'] ) && is_array( $detail['pages'] ) ) {
+			$links = array();
+			foreach ( $detail['pages'] as $page ) {
+				$title = isset( $page['title'] ) ? (string) $page['title'] : '';
+				$url   = ! empty( $page['id'] ) ? (string) get_edit_post_link( (int) $page['id'], 'raw' ) : '';
+				$links[] = '' !== $url ? '<a href="' . esc_url( $url ) . '">' . esc_html( $title ) . '</a>' : esc_html( $title );
+			}
+			$html .= ' ' . esc_html__( 'Pages that still use an old short name:', 'fines-finest-booking' ) . ' ' . implode( ', ', $links ) . '.';
+		}
+
+		if ( isset( $detail['shortcode'] ) && '' !== (string) $detail['shortcode'] ) {
+			$html .= ' ' . sprintf(
+				/* translators: %s: the new shortcode */
+				esc_html__( 'New shortcode: %s', 'fines-finest-booking' ),
+				'<code>[ffbooking event="' . esc_html( (string) $detail['shortcode'] ) . '"]</code>'
+			);
+		}
+
+		if ( ! empty( $detail['notes'] ) && is_array( $detail['notes'] ) ) {
+			foreach ( $detail['notes'] as $note ) {
+				$html .= ' ' . esc_html( (string) $note );
+			}
+		}
+
+		return wp_kses(
+			$html,
+			array(
+				'a'    => array( 'href' => array() ),
+				'code' => array(),
+			)
+		);
 	}
 
 	/**
@@ -1630,7 +1697,9 @@ class FFBooking_Admin {
 
 		$map = array(
 			'saved'              => array( 'success', __( 'Saved.', 'fines-finest-booking' ) ),
-			'saved_slug'         => array( 'warning', __( 'Saved. The slug changed. The old shortcode keeps working. Still, switch your pages to the new slug when you get the chance.', 'fines-finest-booking' ) ),
+			'saved_slug'         => array( 'success', __( 'Saved. The short name changed. No published page uses the old one.', 'fines-finest-booking' ) ),
+			'saved_slug_pages'   => array( 'warning', __( 'Saved. The short name changed. Pages with the old shortcode keep working. Switch them to the new short name when you get the chance.', 'fines-finest-booking' ) ),
+			'saved_slug_taken'   => array( 'warning', __( 'Saved.', 'fines-finest-booking' ) ),
 			'deleted'            => array( 'success', __( 'Appointment type deleted.', 'fines-finest-booking' ) ),
 			'not_deleted'        => array( 'error', __( 'Appointment type not deleted.', 'fines-finest-booking' ) ),
 			'cancelled'          => array( 'success', __( 'Appointment cancelled.', 'fines-finest-booking' ) ),
@@ -1663,14 +1732,26 @@ class FFBooking_Admin {
 		$detail = get_transient( 'ffbooking_admin_error' );
 		delete_transient( 'ffbooking_admin_error' );
 
+		// Strukturierte Angaben (Termintyp gespeichert) oder ein einzelner Text wie eine Fehlermeldung.
+		$text  = (string) $map[ $notice ][1];
+		$extra = '';
+		if ( is_array( $detail ) ) {
+			if ( ! empty( $detail['message'] ) ) {
+				$text = (string) $detail['message'];
+			}
+			$extra = self::notice_detail_html( $detail );
+		} elseif ( $detail ) {
+			$extra = ' <code>' . esc_html( (string) $detail ) . '</code>';
+		}
+
 		// Zusatzlink hinter dem Hinweis, etwa der Weg zum Einspielen eines gefundenen Updates: (url, text) oder leer.
 		$link = (array) apply_filters( 'ffbooking_admin_notice_link', array(), $notice );
 
 		printf(
 			'<div class="notice notice-%s is-dismissible"><p>%s%s%s</p></div>',
 			esc_attr( $map[ $notice ][0] ),
-			esc_html( $map[ $notice ][1] ),
-			$detail ? ' <code>' . esc_html( $detail ) . '</code>' : '',
+			esc_html( $text ),
+			$extra, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- notice_detail_html() laeuft durch wp_kses(), der Text sonst durch esc_html().
 			$link ? ' <a href="' . esc_url( $link[0] ) . '">' . esc_html( $link[1] ) . '</a>' : ''
 		);
 	}
@@ -1979,14 +2060,14 @@ class FFBooking_Admin {
 						<td><input id="ffb-title" name="ffb[title]" type="text" class="regular-text" value="<?php echo esc_attr( $event['title'] ); ?>" required></td>
 					</tr>
 					<tr>
-						<th scope="row"><label for="ffb-slug"><?php esc_html_e( 'Slug', 'fines-finest-booking' ); ?></label></th>
+						<th scope="row"><label for="ffb-slug"><?php esc_html_e( 'Short name (slug)', 'fines-finest-booking' ); ?></label></th>
 						<td>
 							<input id="ffb-slug" name="ffb[slug]" type="text" class="regular-text" value="<?php echo esc_attr( $event['slug'] ); ?>">
 							<p class="description"><?php esc_html_e( 'Used in the shortcode. Leave empty to generate it from the title.', 'fines-finest-booking' ); ?></p>
 							<?php $old_slugs = $id ? FFBooking_Event_Types::aliases_for( $id ) : array(); ?>
 							<?php if ( $old_slugs ) : ?>
 								<p class="description">
-									<?php esc_html_e( 'Former slugs, still accepted in shortcodes:', 'fines-finest-booking' ); ?>
+									<?php esc_html_e( 'Former short names. Shortcodes with them keep working, no need to act:', 'fines-finest-booking' ); ?>
 									<?php foreach ( $old_slugs as $i => $old_slug ) : ?>
 										<?php echo $i ? ', ' : ''; ?><code><?php echo esc_html( $old_slug ); ?></code>
 									<?php endforeach; ?>
@@ -2767,7 +2848,7 @@ class FFBooking_Admin {
 						<th scope="row"><label for="ffb-publicmail"><?php esc_html_e( 'Public contact address', 'fines-finest-booking' ); ?></label></th>
 						<td>
 							<input id="ffb-publicmail" name="ffb[public_email]" type="email" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'public_email' ) ); ?>" placeholder="<?php echo esc_attr( ffbooking_get_setting( 'notify_email' ) ); ?>">
-							<p class="description"><?php esc_html_e( 'Visitors see this address on the booking page and in error messages. Your notification address then stays private. Empty means visitors see the notification address.', 'fines-finest-booking' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Visitors see this address on the booking page and in error messages. Your notification address then no longer shows on your website. Empty means visitors see the notification address.', 'fines-finest-booking' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -2785,8 +2866,11 @@ class FFBooking_Admin {
 						<th scope="row"><label for="ffb-notifyfrom"><?php esc_html_e( 'Sender address for notifications', 'fines-finest-booking' ); ?></label></th>
 						<td>
 							<input id="ffb-notifyfrom" name="ffb[notify_from_email]" type="email" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'notify_from_email' ) ); ?>" placeholder="<?php echo esc_attr( ffbooking_from_email() ); ?>">
-							<input id="ffb-notifyfromname" name="ffb[notify_from_name]" type="text" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'notify_from_name' ) ); ?>" placeholder="<?php esc_attr_e( 'Sender name (optional)', 'fines-finest-booking' ); ?>" aria-label="<?php esc_attr_e( 'Sender name for notifications (optional)', 'fines-finest-booking' ); ?>">
-							<p class="description"><?php esc_html_e( 'Optional. Used only for emails to you, such as new bookings and technical notices. Choose an address for which your SMTP plugin has its own connection, then these emails go out without tracking. The domain should match your website (SPF and DKIM). Empty means the sender address above.', 'fines-finest-booking' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Optional, usually leave empty. Only for emails to you, such as new bookings. Useful if your email plugin (for example Fluent SMTP) sends this address through your own mailbox, so these emails skip the click counting of your newsletter service. Use an address of your website\'s domain, otherwise emails may land in spam. If your email plugin forces one sender for all emails, this field has no effect. Empty means the sender address above.', 'fines-finest-booking' ); ?></p>
+							<p>
+								<label for="ffb-notifyfromname"><?php esc_html_e( 'Sender name for notifications', 'fines-finest-booking' ); ?></label><br>
+								<input id="ffb-notifyfromname" name="ffb[notify_from_name]" type="text" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'notify_from_name' ) ); ?>" placeholder="<?php echo esc_attr( FFBooking_Mailer::from_name() ); ?>">
+							</p>
 						</td>
 					</tr>
 					<tr>

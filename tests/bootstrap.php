@@ -243,6 +243,10 @@ function esc_attr( $text ) {
 	return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' );
 }
 
+function get_edit_post_link( $id = 0, $context = 'display' ) {
+	return (int) $id > 0 ? 'https://example.com/wp-admin/post.php?post=' . (int) $id . '&action=edit' : null;
+}
+
 function wp_kses( $content, $allowed_html, $allowed_protocols = array() ) {
 	return (string) $content;
 }
@@ -457,6 +461,15 @@ function sanitize_hex_color( $color ) {
 function wp_mail( $to, $subject, $message, $headers = '', $attachments = array() ) {
 	if ( ! empty( $GLOBALS['ffbooking_test_mail_fail'] ) ) {
 		return false;
+	}
+	// Scheitern nur mit einem bestimmten Absender, etwa wenn das SMTP-Plugin die Adresse nicht kennt.
+	if ( ! empty( $GLOBALS['ffbooking_test_mail_fail_from'] ) ) {
+		foreach ( (array) $headers as $zeile ) {
+			if ( 0 === stripos( (string) $zeile, 'From:' ) && false !== strpos( (string) $zeile, $GLOBALS['ffbooking_test_mail_fail_from'] ) ) {
+				$GLOBALS['ffbooking_test_mail_rejected'][] = $headers;
+				return false;
+			}
+		}
 	}
 
 	$GLOBALS['ffbooking_test_mails'][] = array(

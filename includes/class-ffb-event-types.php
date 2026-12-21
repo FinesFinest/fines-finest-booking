@@ -21,6 +21,24 @@ class FFBooking_Event_Types {
 	const ALIAS_OPTION = 'ffbooking_slug_aliases';
 
 	/**
+	 * Beim letzten save(): frueherer Slug eines anderen Termintyps, den der gespeicherte jetzt traegt.
+	 *
+	 * @var array|null array( 'slug' => Slug, 'from' => ID des anderen Termintyps ) oder null.
+	 */
+	protected static $taken_alias = null;
+
+	/**
+	 * Hat das letzte save() einen frueheren Slug eines anderen Termintyps uebernommen?
+	 *
+	 * Seiten mit diesem Shortcode zeigen dann den gespeicherten Termintyp statt des anderen.
+	 *
+	 * @return array|null array( 'slug' => Slug, 'from' => ID des anderen Termintyps ) oder null.
+	 */
+	public static function taken_alias() {
+		return self::$taken_alias;
+	}
+
+	/**
 	 * Alle Termintypen.
 	 *
 	 * @param bool $only_active Nur aktive.
@@ -135,6 +153,12 @@ class FFBooking_Event_Types {
 	 */
 	protected static function track_slug( $id, $old_slug, $new_slug ) {
 		$aliases = self::aliases();
+		if ( isset( $aliases[ $new_slug ] ) && (int) $aliases[ $new_slug ] !== (int) $id ) {
+			self::$taken_alias = array(
+				'slug' => (string) $new_slug,
+				'from' => (int) $aliases[ $new_slug ],
+			);
+		}
 		unset( $aliases[ $new_slug ] );
 
 		if ( '' !== $old_slug && $old_slug !== $new_slug ) {
@@ -155,17 +179,51 @@ class FFBooking_Event_Types {
 	 * @return string[] Titel, jede Seite einmal.
 	 */
 	public static function pages_using_slug( $slug, $limit = 10 ) {
-		global $wpdb;
-		$slug = sanitize_title( $slug );
-		if ( '' === $slug ) {
-			return array();
+		return array_column( self::pages_using_slugs( array( $slug ), $limit ), 'title' );
+	}
+
+	/**
+	 * Wie pages_using_slug(), aber fuer mehrere Slugs (etwa alle frueheren eines Termintyps) und mit ID.
+	 *
+	 * @param string[] $slugs Slugs.
+	 * @param int      $limit Hoechstzahl.
+	 * @return array[] Je Seite array( 'id' => ID oder 0, 'title' => Titel ), jede Seite einmal.
+	 */
+	public static function pages_using_slugs( array $slugs, $limit = 10 ) {
+		$found = array();
+		foreach ( array_unique( array_filter( array_map( 'sanitize_title', $slugs ) ) ) as $slug ) {
+			self::search_slug( $slug, $found );
+			if ( count( $found ) >= $limit ) {
+				break;
+			}
 		}
+
+		$out = array();
+		foreach ( $found as $key => $title ) {
+			$out[] = array(
+				'id'    => 0 === strpos( (string) $key, 'id' ) ? (int) substr( (string) $key, 2 ) : 0,
+				'title' => '' !== $title ? $title : __( '(no title)', 'fines-finest-booking' ),
+			);
+			if ( count( $out ) >= $limit ) {
+				break;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Sucht einen Slug in Inhalt und Oxygen-Daten und ergaenzt die Treffer.
+	 *
+	 * @param string $slug  Slug, schon bereinigt.
+	 * @param array  $found Schluessel => Titel, wird ergaenzt.
+	 */
+	protected static function search_slug( $slug, array &$found ) {
+		global $wpdb;
 
 		// Deckt [ffbooking] und den alten Namen [ff_booking] ab, die Regex in collect_slug_hits() prueft genau.
 		$code_like = '%' . $wpdb->esc_like( 'booking' ) . '%';
 		$slug_like = '%' . $wpdb->esc_like( $slug ) . '%';
-
-		$found = array();
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- einmalige Suche nach dem Speichern.
 			$wpdb->prepare(
@@ -187,16 +245,6 @@ class FFBooking_Event_Types {
 			ARRAY_A
 		);
 		self::collect_slug_hits( (array) $rows, $slug, $found );
-
-		$out = array();
-		foreach ( $found as $title ) {
-			$out[] = '' !== $title ? $title : __( '(no title)', 'fines-finest-booking' );
-			if ( count( $out ) >= $limit ) {
-				break;
-			}
-		}
-
-		return $out;
 	}
 
 	/**
@@ -349,6 +397,7 @@ class FFBooking_Event_Types {
 	 */
 	public static function save( $data, $id = 0 ) {
 		global $wpdb;
+		self::$taken_alias = null;
 		$table = FFBooking_Install::table_event_types();
 
 		$title = isset( $data['title'] ) ? sanitize_text_field( $data['title'] ) : '';
@@ -512,6 +561,10 @@ class FFBooking_Event_Types {
 		$table = FFBooking_Install::table_event_types();
 
 		$deleted = (bool) $wpdb->delete( $table, array( 'id' => (int) $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB
+
+		if ( ! $deleted ) {
+			return false;
+		}
 
 		// Die frueheren Slugs gehoeren zum Termintyp und gehen mit ihm.
 		$rest = array();

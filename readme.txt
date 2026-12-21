@@ -132,9 +132,9 @@ The limit on booking attempts counts per visitor address, so a website behind a 
 == Changelog ==
 
 = 1.9.1 =
-* New: when you change the slug of an appointment type, the old slug keeps working in shortcodes and booking links. After saving, the settings list the published pages that still use the old slug, including pages built with Oxygen.
-* New: setting "Public contact address". Visitors see this address on the booking page, in the note for browsers without JavaScript and in error messages. Your notification address no longer appears in the page source. Empty keeps the previous behaviour.
-* New: optional sender address and name for the emails to you (new booking, rescheduled, cancellation, Google connection alerts, technical notices). With an SMTP plugin that has its own connection for this address, these emails go out without the tracking of your newsletter service. Emails to clients are unchanged.
+* New: when you change the short name (slug) of an appointment type, the old short name keeps working in shortcodes and booking links. After saving, a notice lists the published pages (up to 10) that still use an old short name, including pages built with Oxygen, and shows the new shortcode.
+* New: setting "Public contact address". Visitors see this address on the booking page, in the note for browsers without JavaScript and in error messages. With a public contact address set, your notification address no longer appears in the page source. Empty keeps the previous behaviour.
+* New: optional sender address and name for the emails to you (new booking, rescheduled, cancellation, Google connection alerts, technical notices). With an SMTP plugin that has its own connection for this address, these emails go out without the tracking of your newsletter service. If sending with this address fails, the plugin tries once more with the normal sender. Emails to clients are unchanged.
 * Cleanup: the update removes leftover scheduled tasks from versions before 1.3.0.
 
 = 1.9.0 =
@@ -321,7 +321,7 @@ Older versions are listed in changelog.txt in the plugin folder.
 == Upgrade Notice ==
 
 = 1.9.1 =
-Old slugs of renamed appointment types keep working. New optional settings for a public contact address and a separate sender for notifications.
+Old short names of renamed appointment types keep working. New optional settings for a public contact address and a separate sender for notifications.
 
 = 1.9.0 =
 Rescheduling is on for all appointment types after the update. Switch it off per appointment type if you do not want it. Credentials and Google tokens are stored encrypted from now on: going back to 1.8.1 means entering them again and reconnecting Google.

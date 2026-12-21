@@ -221,12 +221,49 @@ class FFBooking_Mailer {
 	 */
 	public static function dispatch( $to, $subject, $html, $attachments = array(), $headers = null ) {
 		self::$own_mail = true;
+		$headers        = null === $headers ? self::headers() : (array) $headers;
 
 		try {
-			return (bool) wp_mail( $to, $subject, $html, null === $headers ? self::headers() : $headers, $attachments );
+			$sent = (bool) wp_mail( $to, $subject, $html, $headers, $attachments );
+
+			// Mit eigener Absenderadresse fuer Benachrichtigungen abgelehnt (etwa weil das SMTP-Plugin
+			// sie nicht kennt): einmal mit dem normalen Absender, Reply-To und Co. bleiben.
+			$fallback = $sent ? null : self::standard_from_fallback( $headers );
+			if ( null !== $fallback ) {
+				$sent = (bool) wp_mail( $to, $subject, $html, $fallback, $attachments );
+			}
+
+			return $sent;
 		} finally {
 			self::$own_mail = false;
 		}
+	}
+
+	/**
+	 * Header mit dem normalen Absender statt der eigenen Absenderadresse fuer Benachrichtigungen.
+	 *
+	 * @param array $headers Header des gescheiterten Versands.
+	 * @return array|null Null, wenn die Header die eigene Absenderadresse nicht nutzen.
+	 */
+	protected static function standard_from_fallback( array $headers ) {
+		$notify = self::notify_from_email();
+		if ( '' === $notify ) {
+			return null;
+		}
+
+		$standard = self::headers();
+		if ( false !== stripos( $standard[1], '<' . $notify . '>' ) ) {
+			return null;
+		}
+
+		foreach ( $headers as $index => $line ) {
+			if ( 0 === stripos( (string) $line, 'From:' ) && false !== stripos( (string) $line, '<' . $notify . '>' ) ) {
+				$headers[ $index ] = $standard[1];
+				return $headers;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -243,7 +280,7 @@ class FFBooking_Mailer {
 		$content .= '<p>' . esc_html__( 'Please also check whether it landed in your spam folder.', 'fines-finest-booking' ) . '</p>';
 		$content .= self::detail_block(
 			array(
-				__( 'Sender address', 'fines-finest-booking' ) => ffbooking_from_email(),
+				__( 'Sender address', 'fines-finest-booking' ) => '' !== self::notify_from_email() ? self::notify_from_email() : ffbooking_from_email(),
 				__( 'Sent at', 'fines-finest-booking' )        => self::format_datetime( gmdate( 'Y-m-d H:i:s' ) ) . ' (' . ffbooking_timezone()->getName() . ')',
 			)
 		);
@@ -251,7 +288,9 @@ class FFBooking_Mailer {
 		return self::dispatch(
 			$to,
 			__( 'Test email from Fines Finest Booking', 'fines-finest-booking' ),
-			self::wrap( __( 'Test email', 'fines-finest-booking' ), $content )
+			self::wrap( __( 'Test email', 'fines-finest-booking' ), $content ),
+			array(),
+			self::headers_notify()
 		);
 	}
 

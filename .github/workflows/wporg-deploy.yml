@@ -53,9 +53,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Die SVN-Secrets stehen nur in den Schritten, die sie brauchen, nicht auf Job-Ebene.
     env:
-      SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
-      SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
       SVN_URL: https://plugins.svn.wordpress.org/fines-finest-booking
       TAG_INPUT: ${{ github.event.inputs.tag }}
       MODE: ${{ github.event.inputs.mode || 'tag' }}
@@ -79,6 +78,9 @@ jobs:
 
       - name: Secrets vorhanden?
         id: secrets
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
         run: |
           FEHLT=""
           [ -z "$SVN_USERNAME" ] && FEHLT="$FEHLT SVN_USERNAME"
@@ -184,8 +186,10 @@ jobs:
 
       - name: In das SVN von wordpress.org uebertragen
         if: steps.secrets.outputs.weiter == 'ja' && env.MODE == 'tag'
-        uses: 10up/action-wordpress-plugin-deploy@stable
+        uses: 10up/action-wordpress-plugin-deploy@54bd289b8525fd23a5c365ec369185f2966529c2 # stable = 2.3.0
         env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
           SLUG: fines-finest-booking
           VERSION: ${{ env.PLUGIN_VERSION }}
           BUILD_DIR: build/wporg/fines-finest-booking
@@ -193,8 +197,16 @@ jobs:
 
       - name: Nur trunk im SVN aktualisieren
         if: steps.secrets.outputs.weiter == 'ja' && env.MODE == 'trunk-only'
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
         run: |
           BUILD="$GITHUB_WORKSPACE/build/wporg/fines-finest-booking"
+          # Ohne Plugin-Datei oder readme.txt wuerde rsync --delete trunk im SVN leeren.
+          if [ ! -f "$BUILD/fines-finest-booking.php" ] || [ ! -f "$BUILD/readme.txt" ]; then
+            echo "::error::In der Verzeichnis-Fassung fehlt fines-finest-booking.php oder readme.txt. Abbruch, nichts geschrieben."
+            exit 1
+          fi
           # Nachkontrolle der Verzeichnis-Fassung, bevor irgendetwas ins SVN geht.
           if [ -e "$BUILD/languages" ] || [ -e "$BUILD/includes/class-ffb-updater.php" ] || [ -e "$BUILD/tests" ] || [ -e "$BUILD/bin" ] || [ -e "$BUILD/.github" ]; then
             echo "::error::In der Verzeichnis-Fassung liegt noch languages, Updater, tests, bin oder .github. Abbruch."
@@ -247,5 +259,5 @@ jobs:
           fi
           STAND=$(git -C "$GITHUB_WORKSPACE" rev-parse --short HEAD)
           svn commit -m "Nur trunk: Stand $STAND aus main fuer translate.wordpress.org, Stable tag bleibt $STABLE_TAG" \
-            --no-auth-cache --non-interactive --username "$SVN_USERNAME" --password "$SVN_PASSWORD"
+            --no-auth-cache --non-interactive --username "$SVN_USERNAME" --password-from-stdin <<< "$SVN_PASSWORD"
           echo "::notice::trunk aktualisiert, Stable tag bleibt $STABLE_TAG. Kein Update fuer Websites."
