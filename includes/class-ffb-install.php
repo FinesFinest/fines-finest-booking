@@ -45,7 +45,7 @@ class FFBooking_Install {
 	 * Schemaversion wieder eine Spalte dazu, hier um eins erhoehen.
 	 */
 	const REVISION_OPTION = 'ffbooking_db_revision';
-	const SCHEMA_REVISION = 1;
+	const SCHEMA_REVISION = 2;
 
 	/**
 	 * Ergebnis von maybe_upgrade() in diesem Aufruf. Null heisst: noch nicht gelaufen.
@@ -302,6 +302,10 @@ class FFBooking_Install {
 			}
 		}
 
+		// Revision 2: Die alten Cron-Hooks ffb_send_reminders und ffb_cleanup standen auf Seiten, deren
+		// Umstellung schon lief, noch im Plan. Einmal entfernen, auch dort. Laeuft nur im Upgrade.
+		self::clear_legacy_cron_hooks();
+
 		if ( false !== get_option( self::INSTALL_ERROR_OPTION ) ) {
 			delete_option( self::INSTALL_ERROR_OPTION );
 		}
@@ -319,6 +323,16 @@ class FFBooking_Install {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Entfernt die Cron-Eintraege mit den Hook-Namen bis 1.2.6.
+	 *
+	 * @return void
+	 */
+	protected static function clear_legacy_cron_hooks() {
+		wp_clear_scheduled_hook( 'ffb_send_reminders' );
+		wp_clear_scheduled_hook( 'ffb_cleanup' );
 	}
 
 	/**
@@ -482,8 +496,7 @@ class FFBooking_Install {
 		);
 
 		// Cron-Eintraege mit den alten Hook-Namen entfernen, die neuen einplanen.
-		wp_clear_scheduled_hook( 'ffb_send_reminders' );
-		wp_clear_scheduled_hook( 'ffb_cleanup' );
+		self::clear_legacy_cron_hooks();
 		FFBooking_Cron::schedule();
 
 		// Tabellen zuletzt. Hier kann es an fehlenden Rechten scheitern, darum steht alles andere schon.
