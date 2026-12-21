@@ -17,6 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Alle Tags, fuer den Textvergleich mit dem vorigen Tag.
+          fetch-depth: 0
 
       - name: Tag gegen Plugin-Version pruefen
         run: |
@@ -42,6 +45,17 @@ jobs:
 
       - name: Tests
         run: phpunit --testdox
+
+      - name: Neue Texte gegen den vorigen Tag (nur Info)
+        # BP-80: Bei 0 neuen Texten gibt es nach dem Release keine Sprachluecke.
+        continue-on-error: true
+        run: |
+          VORHER=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          if [ -z "$VORHER" ] || [ ! -f bin/pot-diff.php ]; then
+            echo "Kein voriger Tag oder kein bin/pot-diff.php, Vergleich uebersprungen."
+            exit 0
+          fi
+          php bin/pot-diff.php "$VORHER" "$GITHUB_REF_NAME" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: ZIP bauen
         run: |

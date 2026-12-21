@@ -1,15 +1,25 @@
 name: Bei wordpress.org veroeffentlichen
 
 # Laeuft bei jedem Tag der Form v1.2.1, parallel zum Release-Workflow, und auf Wunsch von Hand
-# (Actions, "Bei wordpress.org veroeffentlichen", "Run workflow", Tag eintragen).
-# Schiebt die Fassung ohne GitHub-Updater in das SVN-Repository von wordpress.org:
-# trunk, tags/<Version> und die Bilder aus .wordpress-org als assets.
+# (Actions, "Bei wordpress.org veroeffentlichen", "Run workflow").
+#
+# Art "tag" (Standard, auch bei jedem Tag): schiebt die Fassung ohne GitHub-Updater in das
+# SVN-Repository von wordpress.org: trunk, tags/<Version> und die Bilder aus .wordpress-org als assets.
+#
+# Art "trunk-only" (nur von Hand, BP-80): schiebt den Stand von main nur nach trunk. Kein Tag,
+# keine Bilder, der Stable tag bleibt auf der veroeffentlichten Version. Websites bekommen kein
+# Update, translate.wordpress.org liest die neuen Texte aber schon in "Development" ein.
+# Sperre: Der Lauf bricht ab, wenn "Stable tag" in readme.txt auf keinen vorhandenen Tag im SVN
+# zeigt oder sich gegenueber trunk im SVN aendern wuerde.
+# Mit "dry_run" laeuft alles bis auf den SVN-Commit und zeigt Status und Unterschiede. Ein
+# Trockenlauf braucht keine Secrets, er liest das SVN ohne Anmeldung.
+#
+# Beide Arten bauen die Verzeichnis-Fassung mit demselben Schritt, die Ausschluesse sind gleich.
 #
 # Solange die Secrets SVN_USERNAME und SVN_PASSWORD fehlen, tut der Lauf nichts und sagt das:
-# Nach einem Tag ueberspringt er sich mit einer Warnung, von Hand gestartet wird er rot.
-# Beide traegt Fine erst nach der Freigabe durch das Plugin-Team ein: Settings, Secrets and
-# variables, Actions. SVN_PASSWORD ist das eigene SVN-Passwort aus dem wordpress.org-Profil,
-# nicht das Konto-Passwort.
+# Nach einem Tag ueberspringt er sich mit einer Warnung, von Hand gestartet wird er rot
+# (ausser beim Trockenlauf "trunk-only").
+# SVN_PASSWORD ist das eigene SVN-Passwort aus dem wordpress.org-Profil, nicht das Konto-Passwort.
 
 on:
   push:
@@ -17,12 +27,28 @@ on:
       - 'v*'
   workflow_dispatch:
     inputs:
+      mode:
+        description: 'Art: tag (Version veroeffentlichen) oder trunk-only (nur Texte nach trunk, kein Update)'
+        type: choice
+        options:
+          - tag
+          - trunk-only
+        default: tag
       tag:
-        description: 'Tag, der veroeffentlicht werden soll, etwa v1.2.1'
-        required: true
+        description: 'Nur bei Art tag: Tag, der veroeffentlicht werden soll, etwa v1.2.1'
+        required: false
+      dry_run:
+        description: 'Nur bei Art trunk-only: Trockenlauf, nichts ins SVN schreiben'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+# Nie zwei Laeufe gleichzeitig gegen dasselbe SVN.
+concurrency:
+  group: wporg-svn
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -30,33 +56,59 @@ jobs:
     env:
       SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
       SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+      SVN_URL: https://plugins.svn.wordpress.org/fines-finest-booking
       TAG_INPUT: ${{ github.event.inputs.tag }}
+      MODE: ${{ github.event.inputs.mode || 'tag' }}
+      DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
     steps:
+      - name: Eingaben pruefen
+        run: |
+          echo "Art: $MODE, Trockenlauf: $DRY_RUN"
+          case "$MODE" in
+            tag|trunk-only) ;;
+            *) echo "::error::Unbekannte Art '$MODE'. Abbruch."; exit 1 ;;
+          esac
+          if [ "$MODE" = "tag" ] && [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ -z "$TAG_INPUT" ]; then
+            echo "::error::Bei Art tag fehlt der Tag, etwa v1.2.1. Abbruch."
+            exit 1
+          fi
+          if [ "$MODE" = "tag" ] && [ "$DRY_RUN" = "true" ]; then
+            echo "::error::Einen Trockenlauf gibt es nur bei Art trunk-only. Fuer Art tag den Haken bei dry_run entfernen. Abbruch."
+            exit 1
+          fi
+
       - name: Secrets vorhanden?
         id: secrets
         run: |
           FEHLT=""
           [ -z "$SVN_USERNAME" ] && FEHLT="$FEHLT SVN_USERNAME"
           [ -z "$SVN_PASSWORD" ] && FEHLT="$FEHLT SVN_PASSWORD"
-          if [ -n "$FEHLT" ]; then
-            echo "vorhanden=nein" >> "$GITHUB_OUTPUT"
+          if [ -z "$FEHLT" ]; then
+            echo "weiter=ja" >> "$GITHUB_OUTPUT"
+          elif [ "$MODE" = "trunk-only" ] && [ "$DRY_RUN" = "true" ]; then
+            # Der Trockenlauf liest das SVN ohne Anmeldung und schreibt nichts.
+            echo "weiter=ja" >> "$GITHUB_OUTPUT"
+            echo "::notice::Trockenlauf ohne Secrets:$FEHLT fehlt. Gelesen wird ohne Anmeldung, geschrieben wird nichts."
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             # Von Hand gestartet heisst: Jemand will veroeffentlichen. Dann ist ein fehlendes Secret ein Fehler.
-            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-              echo "::error::Nichts veroeffentlicht. Es fehlt als Repository-Secret:$FEHLT (Settings, Secrets and variables, Actions, Reiter Secrets)."
-              exit 1
-            fi
-            echo "::warning::Veroeffentlichung bei wordpress.org uebersprungen. Es fehlt als Repository-Secret:$FEHLT"
+            echo "weiter=nein" >> "$GITHUB_OUTPUT"
+            echo "::error::Nichts veroeffentlicht. Es fehlt als Repository-Secret:$FEHLT (Settings, Secrets and variables, Actions, Reiter Secrets)."
+            exit 1
           else
-            echo "vorhanden=ja" >> "$GITHUB_OUTPUT"
+            echo "weiter=nein" >> "$GITHUB_OUTPUT"
+            echo "::warning::Veroeffentlichung bei wordpress.org uebersprungen. Es fehlt als Repository-Secret:$FEHLT"
           fi
 
       - uses: actions/checkout@v4
-        if: steps.secrets.outputs.vorhanden == 'ja'
+        if: steps.secrets.outputs.weiter == 'ja'
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          # trunk-only nimmt immer main, egal von welchem Branch der Lauf gestartet wurde.
+          ref: ${{ env.MODE == 'trunk-only' && 'main' || (github.event.inputs.tag || github.ref) }}
+          # Fuer den Textvergleich mit dem letzten Tag.
+          fetch-depth: ${{ env.MODE == 'trunk-only' && '0' || '1' }}
 
       - name: Tag gegen Plugin-Version pruefen
-        if: steps.secrets.outputs.vorhanden == 'ja'
+        if: steps.secrets.outputs.weiter == 'ja' && env.MODE == 'tag'
         run: |
           TAG="${TAG_INPUT:-$GITHUB_REF_NAME}"
           TAG="${TAG#v}"
@@ -69,8 +121,51 @@ jobs:
           fi
           echo "PLUGIN_VERSION=$TAG" >> "$GITHUB_ENV"
 
+      - name: Sperre fuer trunk-only (Stable tag)
+        if: steps.secrets.outputs.weiter == 'ja' && env.MODE == 'trunk-only'
+        run: |
+          STABLE=$(grep -m1 -E '^Stable tag:' readme.txt | awk '{print $3}' | tr -d '\r')
+          HEADER=$(grep -m1 -E '^ \* Version:' fines-finest-booking.php | awk '{print $3}' | tr -d '\r')
+          echo "main: Stable tag $STABLE, Plugin-Kopf $HEADER"
+          if ! printf '%s' "$STABLE" | grep -Eq '^[0-9]+(\.[0-9]+)+$'; then
+            echo "::error::Stable tag '$STABLE' ist keine Versionsnummer. Abbruch."
+            exit 1
+          fi
+          # 1. Den Tag muss es im SVN schon geben.
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "$SVN_URL/tags/$STABLE/readme.txt")
+          if [ "$CODE" != "200" ]; then
+            echo "::error::Im SVN gibt es tags/$STABLE nicht (HTTP $CODE). trunk-only ist nur erlaubt, solange Stable tag auf eine veroeffentlichte Version zeigt. Abbruch."
+            exit 1
+          fi
+          # 2. Der Stable tag darf sich gegenueber trunk im SVN nicht aendern.
+          # Erst ganz laden, dann lesen: Mit pipefail wuerde ein abgebrochenes curl den Schritt still beenden.
+          curl -sf -o "$RUNNER_TEMP/trunk-readme.txt" "$SVN_URL/trunk/readme.txt" || true
+          TRUNK_STABLE=$(grep -m1 -E '^Stable tag:' "$RUNNER_TEMP/trunk-readme.txt" 2>/dev/null | awk '{print $3}' | tr -d '\r' || true)
+          if [ -z "$TRUNK_STABLE" ]; then
+            echo "::error::Stable tag aus trunk/readme.txt im SVN liess sich nicht lesen. Abbruch."
+            exit 1
+          fi
+          echo "SVN: tags/$STABLE vorhanden, trunk hat Stable tag $TRUNK_STABLE"
+          if [ "$STABLE" != "$TRUNK_STABLE" ]; then
+            echo "::error::Stable tag wuerde sich von $TRUNK_STABLE auf $STABLE aendern. Das waere ein Update fuer alle Websites. Dafuer Art tag mit einem Tag nehmen. Abbruch."
+            exit 1
+          fi
+          # 3. Die Version im Plugin-Kopf darf nicht unter dem Stable tag liegen.
+          NIEDRIGER=$(printf '%s\n%s\n' "$HEADER" "$STABLE" | sort -V | head -n1)
+          if [ "$HEADER" != "$STABLE" ] && [ "$NIEDRIGER" = "$HEADER" ]; then
+            echo "::error::Plugin-Kopf $HEADER liegt unter dem Stable tag $STABLE. Abbruch."
+            exit 1
+          fi
+          echo "STABLE_TAG=$STABLE" >> "$GITHUB_ENV"
+          echo "PLUGIN_VERSION=$HEADER" >> "$GITHUB_ENV"
+
+      - name: Neue Texte gegen den letzten Tag (nur Info)
+        if: steps.secrets.outputs.weiter == 'ja' && env.MODE == 'trunk-only'
+        continue-on-error: true
+        run: php bin/pot-diff.php "v$STABLE_TAG"
+
       - name: Fassung ohne GitHub-Updater bauen
-        if: steps.secrets.outputs.vorhanden == 'ja'
+        if: steps.secrets.outputs.weiter == 'ja'
         run: |
           # Gleicher Stand wie das wporg-ZIP des Releases: ohne Updater und ohne Update-URI.
           rm -rf build/wporg && mkdir -p build/wporg
@@ -88,10 +183,69 @@ jobs:
           ls build/wporg/fines-finest-booking
 
       - name: In das SVN von wordpress.org uebertragen
-        if: steps.secrets.outputs.vorhanden == 'ja'
+        if: steps.secrets.outputs.weiter == 'ja' && env.MODE == 'tag'
         uses: 10up/action-wordpress-plugin-deploy@stable
         env:
           SLUG: fines-finest-booking
           VERSION: ${{ env.PLUGIN_VERSION }}
           BUILD_DIR: build/wporg/fines-finest-booking
           ASSETS_DIR: .wordpress-org
+
+      - name: Nur trunk im SVN aktualisieren
+        if: steps.secrets.outputs.weiter == 'ja' && env.MODE == 'trunk-only'
+        run: |
+          BUILD="$GITHUB_WORKSPACE/build/wporg/fines-finest-booking"
+          # Nachkontrolle der Verzeichnis-Fassung, bevor irgendetwas ins SVN geht.
+          if [ -e "$BUILD/languages" ] || [ -e "$BUILD/includes/class-ffb-updater.php" ] || [ -e "$BUILD/tests" ] || [ -e "$BUILD/bin" ] || [ -e "$BUILD/.github" ]; then
+            echo "::error::In der Verzeichnis-Fassung liegt noch languages, Updater, tests, bin oder .github. Abbruch."
+            exit 1
+          fi
+          command -v svn >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq subversion; }
+
+          # Nur trunk auschecken, tags und assets bleiben unberuehrt.
+          svn checkout --depth immediates "$SVN_URL" "$RUNNER_TEMP/svn" --non-interactive >/dev/null
+          cd "$RUNNER_TEMP/svn"
+          svn update --set-depth infinity trunk --non-interactive >/dev/null
+
+          rsync -rc --delete "$BUILD/" trunk/
+          svn add . --force --quiet
+          # Weggefallene Dateien entfernen (@ am Ende schuetzt Namen mit @).
+          svn status | { grep '^!' || true; } | sed 's/^! *//' | xargs -r -I% svn rm --quiet %@
+
+          # Sperre nach dem Kopieren noch einmal: Stable tag in trunk unveraendert?
+          NEU=$(grep -m1 -E '^Stable tag:' trunk/readme.txt | awk '{print $3}' | tr -d '\r')
+          if [ "$NEU" != "$STABLE_TAG" ]; then
+            echo "::error::Stable tag in trunk waere $NEU statt $STABLE_TAG. Abbruch, nichts geschrieben."
+            exit 1
+          fi
+          if [ -e trunk/languages ]; then
+            echo "::error::trunk enthaelt languages. Abbruch, nichts geschrieben."
+            exit 1
+          fi
+
+          echo "Status in trunk:"
+          svn status
+          {
+            echo "### trunk-only, Stable tag bleibt $STABLE_TAG, Plugin-Kopf $PLUGIN_VERSION"
+            echo
+            echo '```'
+            svn status
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Unterschiede zu trunk im SVN (gekuerzt auf 400 Zeilen):"
+          svn diff > "$RUNNER_TEMP/trunk.diff"
+          echo "$(wc -l < "$RUNNER_TEMP/trunk.diff") Zeilen Unterschied"
+          head -n 400 "$RUNNER_TEMP/trunk.diff"
+
+          if [ -z "$(svn status)" ]; then
+            echo "trunk im SVN ist schon auf diesem Stand. Nichts zu tun."
+            exit 0
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "::notice::Trockenlauf: nichts ins SVN geschrieben."
+            exit 0
+          fi
+          STAND=$(git -C "$GITHUB_WORKSPACE" rev-parse --short HEAD)
+          svn commit -m "Nur trunk: Stand $STAND aus main fuer translate.wordpress.org, Stable tag bleibt $STABLE_TAG" \
+            --no-auth-cache --non-interactive --username "$SVN_USERNAME" --password "$SVN_PASSWORD"
+          echo "::notice::trunk aktualisiert, Stable tag bleibt $STABLE_TAG. Kein Update fuer Websites."
