@@ -23,6 +23,10 @@ class FFBooking_Slug_Wpdb extends FFBooking_Fake_Wpdb {
 
 	public $post_rows = array();
 
+	public $postmeta = 'wp_postmeta';
+
+	public $meta_rows = array();
+
 	public function get_row( $query, $output = null ) {
 		$this->queries[] = $query;
 		if ( preg_match( "/WHERE slug = '([^']*)'/", $query, $m ) ) {
@@ -43,7 +47,7 @@ class FFBooking_Slug_Wpdb extends FFBooking_Fake_Wpdb {
 	public function get_results( $query, $output = null ) {
 		$this->queries[] = $query;
 
-		return $this->post_rows;
+		return false !== strpos( $query, $this->postmeta ) ? $this->meta_rows : $this->post_rows;
 	}
 
 	public function update( $table, $data, $where, $format = null, $where_format = null ) {
@@ -234,11 +238,11 @@ class SlugAliasTest extends TestCase {
 
 	public function test_seitensuche_findet_nur_den_slug_im_shortcode() {
 		$GLOBALS['wpdb']->post_rows = array(
-			array( 'post_title' => 'Termin', 'post_content' => 'Text [ffbooking event="impfung"] Ende' ),
-			array( 'post_title' => 'Liste', 'post_content' => "[ffbooking events='nachsorge, impfung' days=\"30\"]" ),
-			array( 'post_title' => 'Nur Text', 'post_content' => '[ffbooking event="nachsorge"] Wir bieten Impfung an.' ),
-			array( 'post_title' => 'Aehnlich', 'post_content' => '[ffbooking event="impfung-kinder"]' ),
-			array( 'post_title' => '', 'post_content' => '[ffbooking event=impfung]' ),
+			array( 'post_title' => 'Termin', 'content' => 'Text [ffbooking event="impfung"] Ende' ),
+			array( 'post_title' => 'Liste', 'content' => "[ffbooking events='nachsorge, impfung' days=\"30\"]" ),
+			array( 'post_title' => 'Nur Text', 'content' => '[ffbooking event="nachsorge"] Wir bieten Impfung an.' ),
+			array( 'post_title' => 'Aehnlich', 'content' => '[ffbooking event="impfung-kinder"]' ),
+			array( 'post_title' => '', 'content' => '[ffbooking event=impfung]' ),
 		);
 
 		$titel = FFBooking_Event_Types::pages_using_slug( 'impfung' );
@@ -247,5 +251,43 @@ class SlugAliasTest extends TestCase {
 		$sql = end( $GLOBALS['wpdb']->queries );
 		$this->assertStringContainsString( "post_status = 'publish'", $sql );
 		$this->assertSame( array(), FFBooking_Event_Types::pages_using_slug( '' ) );
+	}
+
+	public function test_seitensuche_findet_oxygen_daten_in_postmeta() {
+		$GLOBALS['wpdb']->post_rows = array(
+			array( 'ID' => 1, 'post_title' => 'Im Inhalt', 'content' => '[ffbooking event="impfung"]' ),
+		);
+		$GLOBALS['wpdb']->meta_rows = array(
+			// Oxygen 4: JSON mit maskierten Anfuehrungszeichen.
+			array( 'ID' => 2, 'post_title' => 'Oxygen JSON', 'content' => '{"children":[{"options":{"ct_content":"[ffbooking event=\"impfung\"]"}}]}' ),
+			// Unicode-Maskierung.
+			array( 'ID' => 3, 'post_title' => 'Oxygen Unicode', 'content' => '{"ct_content":"[ffbooking events=\u0022nachsorge,impfung\u0022]"}' ),
+			// Aeltere Fassung: rohe Shortcodes.
+			array( 'ID' => 4, 'post_title' => 'Vorlage', 'content' => '[ct_code_block][ffbooking event="impfung"][/ct_code_block]' ),
+			// Anderer Termintyp und aehnlicher Slug.
+			array( 'ID' => 5, 'post_title' => 'Andere', 'content' => '{"ct_content":"[ffbooking event=\"impfung-kinder\"]"}' ),
+			// Doppelte ID (zweiter Meta-Schluessel derselben Seite) und Seite aus dem Inhalt.
+			array( 'ID' => 2, 'post_title' => 'Oxygen JSON', 'content' => '[ffbooking event="impfung"]' ),
+			array( 'ID' => 1, 'post_title' => 'Im Inhalt', 'content' => '[ffbooking event="impfung"]' ),
+		);
+
+		$this->assertSame( array( 'Im Inhalt', 'Oxygen JSON', 'Oxygen Unicode', 'Vorlage' ), FFBooking_Event_Types::pages_using_slug( 'impfung' ) );
+
+		$sql = end( $GLOBALS['wpdb']->queries );
+		$this->assertStringContainsString( 'wp_postmeta', $sql );
+		$this->assertStringContainsString( '_ct_builder_json', $sql );
+		$this->assertStringContainsString( 'ct_builder_shortcodes', $sql );
+		$this->assertStringContainsString( 'ct_template', $sql );
+		$this->assertStringContainsString( "post_status = 'publish'", $sql );
+	}
+
+	public function test_seitensuche_hoechstens_zehn_titel() {
+		$rows = array();
+		for ( $i = 1; $i <= 15; $i++ ) {
+			$rows[] = array( 'ID' => $i, 'post_title' => 'Seite ' . $i, 'content' => '[ffbooking event="impfung"]' );
+		}
+		$GLOBALS['wpdb']->meta_rows = $rows;
+
+		$this->assertCount( 10, FFBooking_Event_Types::pages_using_slug( 'impfung' ) );
 	}
 }

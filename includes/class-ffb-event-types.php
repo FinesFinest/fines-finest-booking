@@ -144,12 +144,15 @@ class FFBooking_Event_Types {
 		self::store_aliases( $aliases );
 	}
 
+
 	/**
-	 * Veroeffentlichte Seiten und Beitraege, die den Slug in einem ffbooking-Shortcode nennen.
+	 * Veroeffentlichte Seiten, Beitraege und Oxygen-Vorlagen, die den Slug in einem ffbooking-Shortcode nennen.
+	 *
+	 * Sucht im Inhalt und in den Postmeta-Feldern von Oxygen (dort steht der Shortcode, nicht im Inhalt).
 	 *
 	 * @param string $slug  Slug.
 	 * @param int    $limit Hoechstzahl.
-	 * @return string[] Titel.
+	 * @return string[] Titel, jede Seite einmal.
 	 */
 	public static function pages_using_slug( $slug, $limit = 10 ) {
 		global $wpdb;
@@ -158,32 +161,71 @@ class FFBooking_Event_Types {
 			return array();
 		}
 
+		$code_like = '%' . $wpdb->esc_like( '[ffbooking' ) . '%';
+		$slug_like = '%' . $wpdb->esc_like( $slug ) . '%';
+
+		$found = array();
+
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- einmalige Suche nach dem Speichern.
 			$wpdb->prepare(
-				"SELECT post_title, post_content FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ('page','post') AND post_content LIKE %s AND post_content LIKE %s LIMIT 100",
-				'%' . $wpdb->esc_like( '[ffbooking' ) . '%',
-				'%' . $wpdb->esc_like( $slug ) . '%'
+				"SELECT ID, post_title, post_content AS content FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ('page','post') AND post_content LIKE %s AND post_content LIKE %s LIMIT 100",
+				$code_like,
+				$slug_like
 			),
 			ARRAY_A
 		);
+		self::collect_slug_hits( (array) $rows, $slug, $found );
+
+		// Oxygen 4 (_ct_builder_json) und aeltere Fassungen (ct_builder_shortcodes, _ct_builder_shortcodes).
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- einmalige Suche nach dem Speichern.
+			$wpdb->prepare(
+				"SELECT p.ID, p.post_title, m.meta_value AS content FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE p.post_status = 'publish' AND p.post_type IN ('page','post','ct_template') AND m.meta_key IN ('_ct_builder_json','ct_builder_shortcodes','_ct_builder_shortcodes') AND m.meta_value LIKE %s AND m.meta_value LIKE %s LIMIT 100",
+				$code_like,
+				$slug_like
+			),
+			ARRAY_A
+		);
+		self::collect_slug_hits( (array) $rows, $slug, $found );
 
 		$out = array();
-		foreach ( (array) $rows as $row ) {
-			if ( ! preg_match_all( '/\[ffbooking[^\]]*\]/', (string) $row['post_content'], $codes ) ) {
-				continue;
-			}
-			foreach ( $codes[0] as $code ) {
-				if ( preg_match( '/\bevents?\s*=\s*["\']?([^"\'\]]*)/', $code, $m ) && in_array( $slug, FFBooking_Shortcode::parse_slugs( $m[1] ), true ) ) {
-					$out[] = '' !== (string) $row['post_title'] ? (string) $row['post_title'] : __( '(no title)', 'fines-finest-booking' );
-					break;
-				}
-			}
+		foreach ( $found as $title ) {
+			$out[] = '' !== $title ? $title : __( '(no title)', 'fines-finest-booking' );
 			if ( count( $out ) >= $limit ) {
 				break;
 			}
 		}
 
 		return $out;
+	}
+
+	/**
+	 * Prueft Treffer der Seitensuche per Regex und sammelt die Titel nach ID.
+	 *
+	 * @param array  $rows  Zeilen mit ID, post_title und content.
+	 * @param string $slug  Slug.
+	 * @param array  $found ID => Titel, wird ergaenzt.
+	 */
+	protected static function collect_slug_hits( array $rows, $slug, array &$found ) {
+		foreach ( $rows as $index => $row ) {
+			$key = isset( $row['ID'] ) ? 'id' . (int) $row['ID'] : 'row' . count( $found ) . '-' . $index;
+			if ( isset( $found[ $key ] ) ) {
+				continue;
+			}
+
+			// Im JSON von Oxygen sind Anfuehrungszeichen maskiert (\" oder \u0022).
+			$content = str_replace( array( '\\u0022', '\\u0027' ), array( '"', "'" ), (string) $row['content'] );
+			$content = str_replace( '\\', '', $content );
+
+			if ( ! preg_match_all( '/\[ffbooking[^\]]*\]/', $content, $codes ) ) {
+				continue;
+			}
+			foreach ( $codes[0] as $code ) {
+				if ( preg_match( '/\bevents?\s*=\s*["\']?([^"\'\]]*)/', $code, $m ) && in_array( $slug, FFBooking_Shortcode::parse_slugs( $m[1] ), true ) ) {
+					$found[ $key ] = (string) $row['post_title'];
+					break;
+				}
+			}
+		}
 	}
 
 	/**
