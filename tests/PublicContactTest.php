@@ -66,7 +66,7 @@ class PublicContactTest extends TestCase {
 	public function test_einstellung_hat_leeren_standardwert_und_wird_als_mail_gespeichert() {
 		$this->assertStringContainsString( "'public_email'          => ''", file_get_contents( ABSPATH . 'fines-finest-booking.php' ) );
 		$admin = file_get_contents( ABSPATH . 'includes/class-ffb-admin.php' );
-		$this->assertStringContainsString( "array( 'notify_email', 'public_email', 'from_email', 'tech_email' )", $admin );
+		$this->assertMatchesRegularExpression( "/in_array\( \\\$key, array\( [^)]*'public_email'[^)]*\), true \) \) \{\s*\\\$clean\[ \\\$key \] = sanitize_email/", $admin );
 		$this->assertStringContainsString( 'name="ffb[public_email]"', $admin );
 	}
 }

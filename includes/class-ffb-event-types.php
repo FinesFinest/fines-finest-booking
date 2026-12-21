@@ -161,7 +161,8 @@ class FFBooking_Event_Types {
 			return array();
 		}
 
-		$code_like = '%' . $wpdb->esc_like( '[ffbooking' ) . '%';
+		// Deckt [ffbooking] und den alten Namen [ff_booking] ab, die Regex in collect_slug_hits() prueft genau.
+		$code_like = '%' . $wpdb->esc_like( 'booking' ) . '%';
 		$slug_like = '%' . $wpdb->esc_like( $slug ) . '%';
 
 		$found = array();
@@ -216,7 +217,7 @@ class FFBooking_Event_Types {
 			$content = str_replace( array( '\\u0022', '\\u0027' ), array( '"', "'" ), (string) $row['content'] );
 			$content = str_replace( '\\', '', $content );
 
-			if ( ! preg_match_all( '/\[ffbooking[^\]]*\]/', $content, $codes ) ) {
+			if ( ! preg_match_all( '/\[ff_?booking\b[^\]]*\]/', $content, $codes ) ) {
 				continue;
 			}
 			foreach ( $codes[0] as $code ) {

@@ -281,6 +281,18 @@ class SlugAliasTest extends TestCase {
 		$this->assertStringContainsString( "post_status = 'publish'", $sql );
 	}
 
+	public function test_seitensuche_findet_alten_shortcode_namen() {
+		$GLOBALS['wpdb']->post_rows = array();
+		$GLOBALS['wpdb']->meta_rows = array(
+			// Wie /heydu auf fines-finest.com: alter Name ff_booking in Oxygen-JSON.
+			array( 'ID' => 76, 'post_title' => 'Hey DU', 'content' => '{"ct_content":"[ff_booking event=\"impfung\" quelle=\"Hey DU\"]"}' ),
+			// Anderer Shortcode, der nur aehnlich heisst.
+			array( 'ID' => 77, 'post_title' => 'Fremd', 'content' => '[ff_bookings event="impfung"]' ),
+		);
+
+		$this->assertSame( array( 'Hey DU' ), FFBooking_Event_Types::pages_using_slug( 'impfung' ) );
+	}
+
 	public function test_seitensuche_hoechstens_zehn_titel() {
 		$rows = array();
 		for ( $i = 1; $i <= 15; $i++ ) {
