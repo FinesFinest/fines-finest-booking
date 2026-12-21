@@ -535,7 +535,7 @@ class FFBooking_Admin {
 				$ids           = is_array( $value ) ? $value : preg_split( '/[\s,;]+/', (string) $value );
 				$ids           = array_filter( array_map( 'sanitize_text_field', (array) $ids ) );
 				$clean[ $key ] = implode( ', ', array_unique( $ids ) );
-			} elseif ( in_array( $key, array( 'notify_email', 'from_email', 'tech_email' ), true ) ) {
+			} elseif ( in_array( $key, array( 'notify_email', 'from_email', 'tech_email', 'notify_from_email' ), true ) ) {
 				$clean[ $key ] = sanitize_email( $value );
 			} elseif ( 'mail_footer' === $key ) {
 				// Fett, Kursiv und Link wie in den Mailtexten, Zeilenumbrueche bleiben.
@@ -2739,6 +2739,14 @@ class FFBooking_Admin {
 						<td>
 							<input id="ffb-fromemail" name="ffb[from_email]" type="email" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'from_email' ) ); ?>" placeholder="<?php echo esc_attr( ffbooking_from_email() ); ?>">
 							<p class="description"><?php esc_html_e( 'Must match your domain, otherwise emails land in spam. With Brevo as SMTP relay you are on the safe side.', 'fines-finest-booking' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ffb-notifyfrom"><?php esc_html_e( 'Sender address for notifications', 'fines-finest-booking' ); ?></label></th>
+						<td>
+							<input id="ffb-notifyfrom" name="ffb[notify_from_email]" type="email" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'notify_from_email' ) ); ?>" placeholder="<?php echo esc_attr( ffbooking_from_email() ); ?>">
+							<input id="ffb-notifyfromname" name="ffb[notify_from_name]" type="text" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'notify_from_name' ) ); ?>" placeholder="<?php esc_attr_e( 'Sender name (optional)', 'fines-finest-booking' ); ?>" aria-label="<?php esc_attr_e( 'Sender name for notifications (optional)', 'fines-finest-booking' ); ?>">
+							<p class="description"><?php esc_html_e( 'Optional. Used only for emails to you, such as new bookings and technical notices. Choose an address for which your SMTP plugin has its own connection, then these emails go out without tracking. The domain should match your website (SPF and DKIM). Empty means the sender address above.', 'fines-finest-booking' ); ?></p>
 						</td>
 					</tr>
 					<tr>

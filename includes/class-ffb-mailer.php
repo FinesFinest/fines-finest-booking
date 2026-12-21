@@ -51,17 +51,56 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Eigene Absenderadresse fuer Benachrichtigungen an die Betreiber*in, geprueft.
+	 *
+	 * @return string Leer, wenn keine oder keine gueltige Adresse hinterlegt ist.
+	 */
+	public static function notify_from_email() {
+		$email = sanitize_email( (string) ffbooking_get_setting( 'notify_from_email', '' ) );
+
+		return is_email( $email ) ? $email : '';
+	}
+
+	/**
+	 * Header fuer Mails an die Betreiber*in (Benachrichtigungen, technische Hinweise).
+	 *
+	 * Ist eine eigene Absenderadresse hinterlegt, steht sie im From-Header. SMTP-Plugins
+	 * wie Fluent SMTP waehlen ihre Verbindung nach dieser Adresse. Ohne Eintrag gelten
+	 * die Standard-Header. Der Name verliert Zeilenumbrueche und Zeichen, die den Header stoeren.
+	 *
+	 * @return array
+	 */
+	public static function headers_notify() {
+		$headers = self::headers();
+		$email   = self::notify_from_email();
+		if ( '' === $email ) {
+			return $headers;
+		}
+
+		$name = (string) ffbooking_get_setting( 'notify_from_name', '' );
+		$name = trim( preg_replace( '/\s+/', ' ', preg_replace( '/[\r\n"<>,;:\\\\]+/', ' ', wp_specialchars_decode( $name, ENT_QUOTES ) ) ) );
+		if ( '' === $name ) {
+			$name = trim( preg_replace( '/\s+/', ' ', preg_replace( '/[\r\n"<>,;:\\\\]+/', ' ', self::from_name() ) ) );
+		}
+
+		$headers[1] = '' !== $name ? sprintf( 'From: %s <%s>', $name, $email ) : 'From: ' . $email;
+
+		return $headers;
+	}
+
+	/**
 	 * Standard-Header plus Reply-To auf die Person, die gebucht hat.
 	 *
 	 * Fuer Mails an die Betreiberin: Ein Klick auf Antworten geht an die Kundin, nicht an
 	 * die eigene Adresse. Ohne Reply-To sind Absender und Empfaenger oft gleich, das
 	 * kostet bei Spamfiltern Punkte.
 	 *
-	 * @param array $booking Buchung.
+	 * @param array $booking  Buchung.
+	 * @param bool  $notify   True bei Mails an die Betreiber*in: dann gilt deren eigene Absenderadresse, falls hinterlegt.
 	 * @return array
 	 */
-	public static function headers_reply_to( $booking ) {
-		$headers = self::headers();
+	public static function headers_reply_to( $booking, $notify = false ) {
+		$headers = $notify ? self::headers_notify() : self::headers();
 		$email   = isset( $booking['email'] ) ? sanitize_email( $booking['email'] ) : '';
 		if ( ! is_email( $email ) ) {
 			return $headers;
@@ -251,7 +290,7 @@ class FFBooking_Mailer {
 			) . '</p>';
 			$content .= '<p>' . esc_html__( 'Please check whether someone wanted to book in the meantime. Contact them if needed.', 'fines-finest-booking' ) . '</p>';
 
-			return self::dispatch( $to, $subject, self::wrap( $title, $content ) );
+			return self::dispatch( $to, $subject, self::wrap( $title, $content ), array(), self::headers_notify() );
 		}
 
 		$erklaer = FFBooking_Google_Alert::explain( $state );
@@ -303,7 +342,7 @@ class FFBooking_Mailer {
 		$content .= self::button( $link, __( 'Open Google settings', 'fines-finest-booking' ) );
 		$content .= '<p>' . esc_html__( 'Until the connection works again, the plugin shows a red notice in the dashboard. You do not get an email for every single error.', 'fines-finest-booking' ) . '</p>';
 
-		return self::dispatch( $to, $subject, self::wrap( $title, $content ) );
+		return self::dispatch( $to, $subject, self::wrap( $title, $content ), array(), self::headers_notify() );
 	}
 
 	/**
@@ -348,7 +387,9 @@ class FFBooking_Mailer {
 		$sent = self::dispatch(
 			$to,
 			'[' . $site . '] ' . FFBooking_Mail_Texts::sanitize_line( $subject ),
-			self::wrap( FFBooking_Mail_Texts::sanitize_line( $subject ), FFBooking_Mail_Texts::paragraphs( esc_html( (string) $message ) ) )
+			self::wrap( FFBooking_Mail_Texts::sanitize_line( $subject ), FFBooking_Mail_Texts::paragraphs( esc_html( (string) $message ) ) ),
+			array(),
+			self::headers_notify()
 		);
 
 		if ( $sent ) {
@@ -1060,7 +1101,7 @@ class FFBooking_Mailer {
 				'html'       => $html,
 				'text'       => self::html_to_text( $html ),
 				'to'         => $to,
-				'headers'    => $operator ? self::headers_reply_to( $booking ) : self::headers(),
+				'headers'    => $operator ? self::headers_reply_to( $booking, true ) : self::headers(),
 				'ics'        => $ics,
 				'ics_method' => $ics_method,
 				'values'     => $values,

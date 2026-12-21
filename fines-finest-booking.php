@@ -198,6 +198,9 @@ function ffbooking_default_settings() {
 		'notify_email'          => get_option( 'admin_email' ),
 		'from_name'             => get_bloginfo( 'name' ),
 		'from_email'            => '',
+		// Eigene Absenderadresse nur fuer Mails an die Betreiber*in. Leer heisst: wie die Absenderadresse oben.
+		'notify_from_email'     => '',
+		'notify_from_name'      => '',
 		'booking_page_url'      => '',
 		'privacy_url'           => get_privacy_policy_url(),
 		'consent_text'          => __( 'I have read the privacy policy and agree to the processing of my data to arrange the appointment.', 'fines-finest-booking' ),
