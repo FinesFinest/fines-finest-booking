@@ -131,6 +131,12 @@ The limit on booking attempts counts per visitor address, so a website behind a 
 
 == Changelog ==
 
+= 1.9.1 =
+* New: when you change the slug of an appointment type, the old slug keeps working in shortcodes and booking links. After saving, the settings list the published pages that still use the old slug, including pages built with Oxygen.
+* New: setting "Public contact address". Visitors see this address on the booking page, in the note for browsers without JavaScript and in error messages. Your notification address no longer appears in the page source. Empty keeps the previous behaviour.
+* New: optional sender address and name for the emails to you (new booking, rescheduled, cancellation, Google connection alerts, technical notices). With an SMTP plugin that has its own connection for this address, these emails go out without the tracking of your newsletter service. Emails to clients are unchanged.
+* Cleanup: the update removes leftover scheduled tasks from versions before 1.3.0.
+
 = 1.9.0 =
 * New: the Emails tab in the settings has an editor for seven emails: confirmation, reminder, rescheduled and cancellation to the client, new booking, rescheduled and cancellation to you. Each has a subject, a heading and a text above and below the appointment details, with placeholders, a live preview, a test email to yourself and "Reset to standard". Placeholders are forgiving: {Vorname} and {meet-link} work like {vorname} and {meet_link}. A single hyphen (-) in the text above or below the details leaves that text out.
 * Texts apply to all appointment types or to a single one. Each appointment type can have its own language for the emails to the client.
@@ -313,6 +319,9 @@ The limit on booking attempts counts per visitor address, so a website behind a 
 Older versions are listed in changelog.txt in the plugin folder.
 
 == Upgrade Notice ==
+
+= 1.9.1 =
+Old slugs of renamed appointment types keep working. New optional settings for a public contact address and a separate sender for notifications.
 
 = 1.9.0 =
 Rescheduling is on for all appointment types after the update. Switch it off per appointment type if you do not want it. Credentials and Google tokens are stored encrypted from now on: going back to 1.8.1 means entering them again and reconnecting Google.

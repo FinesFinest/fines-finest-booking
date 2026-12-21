@@ -1630,7 +1630,7 @@ class FFBooking_Admin {
 
 		$map = array(
 			'saved'              => array( 'success', __( 'Saved.', 'fines-finest-booking' ) ),
-			'saved_slug'         => array( 'warning', __( 'Saved. The slug changed. The old shortcode keeps working, but we recommend switching your pages to the new slug.', 'fines-finest-booking' ) ),
+			'saved_slug'         => array( 'warning', __( 'Saved. The slug changed. The old shortcode keeps working. Still, switch your pages to the new slug when you get the chance.', 'fines-finest-booking' ) ),
 			'deleted'            => array( 'success', __( 'Appointment type deleted.', 'fines-finest-booking' ) ),
 			'not_deleted'        => array( 'error', __( 'Appointment type not deleted.', 'fines-finest-booking' ) ),
 			'cancelled'          => array( 'success', __( 'Appointment cancelled.', 'fines-finest-booking' ) ),
