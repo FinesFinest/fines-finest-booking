@@ -4,6 +4,8 @@
 .gitignore      export-ignore
 tests/          export-ignore
 .wordpress-org/ export-ignore
+# Werkzeuge fuer den Release (etwa bin/pot-diff.php), nicht Teil des Plugins.
+bin/            export-ignore
 
 # Zeilenenden immer LF, Sprachdateien sind binaer.
 *      text=auto eol=lf
@@ -14,3 +16,4 @@ docs/PLAN-*.md         export-ignore
 docs/BAU-*.md          export-ignore
 docs/PRUEFUNG-*.md     export-ignore
 docs/NACHPRUEFUNG-*.md export-ignore
+docs/RELEASE-*.md      export-ignore
