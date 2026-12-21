@@ -120,6 +120,8 @@ if ( ! function_exists( 'ffbooking_uninstall_site' ) ) {
 		// der Stand der Spalten innerhalb der Schemaversion (FFBooking_Install::REVISION_OPTION).
 		delete_option( 'ffbooking_google_pending_deletes' );
 		delete_option( 'ffbooking_db_revision' );
+		// Fruehere Slugs der Termintypen (FFBooking_Event_Types::ALIAS_OPTION).
+		delete_option( 'ffbooking_slug_aliases' );
 		// Zwischenspeicher des Updaters der GitHub-Fassung.
 		delete_site_transient( 'ffbooking_github_release' );
 

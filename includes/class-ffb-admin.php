@@ -702,6 +702,7 @@ class FFBooking_Admin {
 		$input = isset( $_POST['ffb'] ) ? wp_unslash( $_POST['ffb'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Missing -- Nonce prueft handle_actions(), die Werte werden unten einzeln bereinigt.
 		$id    = isset( $_POST['ffbooking_id'] ) ? (int) $_POST['ffbooking_id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce prueft handle_actions().
 
+		$before = $id > 0 ? FFBooking_Event_Types::get( $id ) : null;
 		$result = FFBooking_Event_Types::save( self::event_data_from_input( (array) $input ), $id );
 
 		if ( is_wp_error( $result ) ) {
@@ -710,16 +711,38 @@ class FFBooking_Admin {
 			exit;
 		}
 
+		$notice = 'saved';
+		$detail = array();
+
+		// Slug geaendert: Der alte Shortcode laeuft weiter, die Seiten sollten trotzdem umgestellt werden.
+		$after = $before ? FFBooking_Event_Types::get( (int) $result ) : null;
+		if ( $before && $after && (string) $before['slug'] !== (string) $after['slug'] ) {
+			$notice = 'saved_slug';
+			$pages  = FFBooking_Event_Types::pages_using_slug( (string) $before['slug'] );
+			if ( $pages ) {
+				$detail[] = sprintf(
+					/* translators: 1: old slug, 2: list of page titles */
+					__( 'Pages that still use "%1$s": %2$s.', 'fines-finest-booking' ),
+					$before['slug'],
+					implode( ', ', $pages )
+				);
+			}
+		}
+
 		if ( isset( $input['mail_section'] ) ) {
 			FFBooking_Mails_Admin::after_event_saved( (int) $result );
 			// Angepasste Erinnerungszeit nicht still schlucken: Der Satz steht hinter "Gespeichert."
 			$note = FFBooking_Mails_Admin::reminder_note( (array) $input );
 			if ( '' !== $note ) {
-				set_transient( 'ffbooking_admin_error', $note, 60 );
+				$detail[] = $note;
 			}
 		}
 
-		wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . (int) $result . '&ffbooking_notice=saved' ) );
+		if ( $detail ) {
+			set_transient( 'ffbooking_admin_error', implode( ' ', $detail ), 60 );
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . (int) $result . '&ffbooking_notice=' . $notice ) );
 		exit;
 	}
 
@@ -1607,6 +1630,7 @@ class FFBooking_Admin {
 
 		$map = array(
 			'saved'              => array( 'success', __( 'Saved.', 'fines-finest-booking' ) ),
+			'saved_slug'         => array( 'warning', __( 'Saved. The slug changed. The old shortcode keeps working, but we recommend switching your pages to the new slug.', 'fines-finest-booking' ) ),
 			'deleted'            => array( 'success', __( 'Appointment type deleted.', 'fines-finest-booking' ) ),
 			'not_deleted'        => array( 'error', __( 'Appointment type not deleted.', 'fines-finest-booking' ) ),
 			'cancelled'          => array( 'success', __( 'Appointment cancelled.', 'fines-finest-booking' ) ),
@@ -1959,6 +1983,15 @@ class FFBooking_Admin {
 						<td>
 							<input id="ffb-slug" name="ffb[slug]" type="text" class="regular-text" value="<?php echo esc_attr( $event['slug'] ); ?>">
 							<p class="description"><?php esc_html_e( 'Used in the shortcode. Leave empty to generate it from the title.', 'fines-finest-booking' ); ?></p>
+							<?php $old_slugs = $id ? FFBooking_Event_Types::aliases_for( $id ) : array(); ?>
+							<?php if ( $old_slugs ) : ?>
+								<p class="description">
+									<?php esc_html_e( 'Former slugs, still accepted in shortcodes:', 'fines-finest-booking' ); ?>
+									<?php foreach ( $old_slugs as $i => $old_slug ) : ?>
+										<?php echo $i ? ', ' : ''; ?><code><?php echo esc_html( $old_slug ); ?></code>
+									<?php endforeach; ?>
+								</p>
+							<?php endif; ?>
 						</td>
 					</tr>
 					<tr>
