@@ -58,6 +58,11 @@ jobs:
           sed -i '/^ \* Update URI:/d' build/wporg/fines-finest-booking/fines-finest-booking.php
           # Ohne Sprachordner darf der Header Domain Path nicht mehr auf ihn zeigen.
           sed -i '/^ \* Domain Path:/d' build/wporg/fines-finest-booking/fines-finest-booking.php
+          # BP-80 "Texte zuerst": Zwischen trunk-Lauf und Tag steht der Stable tag absichtlich noch auf der
+          # alten Version. Geprueft wird die Fassung, wie sie mit dem Tag erscheint, also mit der neuen Version.
+          VERSION=$(grep -m1 -E '^ \* Version:' build/wporg/fines-finest-booking/fines-finest-booking.php | awk '{print $3}')
+          sed -i -E "s/^Stable tag: .*/Stable tag: ${VERSION}/" build/wporg/fines-finest-booking/readme.txt
+          grep -m1 '^Stable tag:' build/wporg/fines-finest-booking/readme.txt
       - uses: wordpress/plugin-check-action@v1
         with:
           build-dir: build/wporg/fines-finest-booking
