@@ -345,6 +345,16 @@ class FFBooking_Manual_Admin {
 	}
 
 	/**
+	 * Ist das die Beschriftung einer internen Notiz?
+	 *
+	 * @param string|int $label Beschriftung unter den Antworten.
+	 * @return bool
+	 */
+	public static function is_note( $label ) {
+		return 0 === strpos( (string) $label, self::NOTE_MARK );
+	}
+
+	/**
 	 * Macht aus Tag und Uhrzeit der Website den Start in UTC.
 	 *
 	 * @param string $date Y-m-d.
@@ -737,7 +747,7 @@ class FFBooking_Manual_Admin {
 					<th scope="row"><label for="ffb-note"><?php esc_html_e( 'Internal note', 'fines-finest-booking' ); ?></label></th>
 					<td>
 						<textarea class="large-text" rows="3" id="ffb-note" name="ffb_note"><?php echo esc_textarea( $values['note'] ); ?></textarea>
-						<p class="description"><?php esc_html_e( 'Shown in the booking list, and part of a data export for this person. It is not sent to the person and not written to the Google entry now. If the appointment is moved later, the note goes into the Google entry, which the person can see as a guest.', 'fines-finest-booking' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Shown in the booking list, and part of a data export for this person. It is not sent to the person and not written to the Google entry.', 'fines-finest-booking' ); ?></p>
 					</td>
 				</tr>
 				<tr>

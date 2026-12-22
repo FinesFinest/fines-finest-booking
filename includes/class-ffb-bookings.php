@@ -1119,6 +1119,9 @@ class FFBooking_Bookings {
 		if ( (int) $booking['event_type_id'] === (int) $event['id'] ) {
 			// Gleicher Termintyp: alle bisherigen Antworten bleiben, auch die zu inzwischen entfernten Fragen.
 			$out = $old;
+		} else {
+			// Beim Wechsel bleibt nur die interne Notiz, sie gehoert zu keiner Frage.
+			$out = array_filter( $old, array( 'FFBooking_Manual_Admin', 'is_note' ), ARRAY_FILTER_USE_KEY );
 		}
 
 		foreach ( (array) $event['questions'] as $question ) {
@@ -1360,7 +1363,12 @@ class FFBooking_Bookings {
 		);
 
 		if ( FFBooking_Brevo::is_configured() ) {
-			FFBooking_Brevo::upsert_contact( self::payload( $moved ), $event );
+			if ( ! empty( $moved['created_by'] ) && empty( $moved['consent_at'] ) ) {
+				// Eigener Eintrag ohne Einwilligung: nur einen vorhandenen Kontakt nachziehen, nie einen neuen anlegen.
+				FFBooking_Brevo::refresh_status( (string) $moved['email'], $moved );
+			} else {
+				FFBooking_Brevo::upsert_contact( self::payload( $moved ), $event );
+			}
 		}
 
 		/**

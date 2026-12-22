@@ -685,7 +685,7 @@ class FFBooking_Admin {
 
 		update_option( 'ffbooking_settings', $clean, false );
 
-		// Texte der sieben Mails, nur wenn der Reiter E-Mails mitgeschickt wurde.
+		// Texte der Mails, nur wenn der Reiter E-Mails mitgeschickt wurde.
 		if ( isset( $_POST['ffb_mail'] ) && is_array( $_POST['ffb_mail'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce prueft handle_actions().
 			FFBooking_Mails_Admin::save_global( wp_unslash( $_POST['ffb_mail'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Missing -- save_global() saeubert ueber FFBooking_Mail_Texts::sanitize().
 		}

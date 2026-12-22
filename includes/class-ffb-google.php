@@ -977,7 +977,10 @@ class FFBooking_Google {
 			$answers = json_decode( $answers, true );
 		}
 		foreach ( (array) $answers as $label => $value ) {
-			$lines[] = $label . ': ' . $value;
+			// Die interne Notiz eines eigenen Eintrags bleibt weg: Die Person ist im Kalendereintrag Gast und liest mit.
+			if ( ! FFBooking_Manual_Admin::is_note( $label ) ) {
+				$lines[] = $label . ': ' . $value;
+			}
 		}
 		if ( ! empty( $booking['source'] ) ) {
 			/* translators: %s: page or source the booking was made on */

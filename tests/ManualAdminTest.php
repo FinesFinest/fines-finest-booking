@@ -343,6 +343,36 @@ class ManualAdminTest extends FFBooking_Nachpruefung_Test_Case {
 		$this->assertStringContainsString( '/contacts', $this->calls()[0]['url'] );
 	}
 
+	/**
+	 * Verschiebt die Person den Termin spaeter selbst, bleibt die Notiz intern und Brevo bekommt keinen neuen Kontakt.
+	 */
+	public function test_verschieben_haelt_die_notiz_intern_und_legt_keinen_brevo_kontakt_an() {
+		$GLOBALS['ffbooking_test_settings']['brevo_api_key'] = 'xkeysib-test';
+		$this->send( array( 'ffb_send' => '', 'ffb_note' => 'GEHEIM' ) );
+		$booking = $this->db->rows[1];
+		$this->assertStringNotContainsString( 'GEHEIM', FFBooking_Google::build_description( $booking ) );
+		$this->assertStringContainsString( 'Anliegen: Website', FFBooking_Google::build_description( array( 'answers' => array( 'Anliegen' => 'Website' ) ) ) );
+
+		$moved = FFBooking_Bookings::reschedule( $booking, FFBooking_Event_Types::get( 1 ), new DateTimeImmutable( '2026-03-05 09:00:00', new DateTimeZone( 'UTC' ) ), FFBooking_Bookings::merge_answers( $booking, FFBooking_Event_Types::get( 1 ), array() ) );
+		$this->assertIsArray( $moved );
+		$this->assertStringContainsString( 'GEHEIM', $moved['answers'] );
+		$this->assertNotSame( array(), $this->calls() );
+		foreach ( $this->calls() as $call ) {
+			$this->assertSame( 'PUT', $call['args']['method'], 'PUT aendert bei Brevo nur vorhandene Kontakte.' );
+		}
+		$this->assertStringNotContainsString( 'GEHEIM', json_encode( $this->calls() ) );
+	}
+
+	public function test_notiz_bleibt_beim_wechsel_der_terminart() {
+		$note   = FFBooking_Manual_Admin::note_label();
+		$merged = FFBooking_Bookings::merge_answers(
+			array( 'event_type_id' => 1, 'answers' => array( 'Alte Frage' => 'x', $note => 'GEHEIM' ) ),
+			array( 'id' => 2, 'questions' => array() ),
+			array()
+		);
+		$this->assertSame( array( $note => 'GEHEIM' ), $merged );
+	}
+
 	public function test_notiz_steht_an_der_buchung_aber_nicht_bei_google_und_nicht_in_der_mail() {
 		$this->type( array( 'questions' => json_encode( array( array( 'label' => 'Anliegen', 'type' => 'text', 'required' => true ) ) ) ) );
 		$this->connect();
