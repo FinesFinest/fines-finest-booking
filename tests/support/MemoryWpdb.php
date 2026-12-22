@@ -4,7 +4,7 @@
  *
  * Damit pruefen die Tests, was eine Abfrage trifft, statt ihren Wortlaut zu vergleichen: Eine offene Anfrage
  * blockiert, eine abgelaufene nicht. Versteht nur, was das Plugin benutzt: AND, OR, Klammern, Vergleiche einer
- * Spalte mit einem Wert, IS NULL und FIND_IN_SET(). Unbekanntes bricht den Test ab, statt still zu treffen.
+ * Spalte mit einem Wert, IS NULL, LOWER() und FIND_IN_SET(). Unbekanntes bricht den Test ab, statt still zu treffen.
  *
  * @package FinesFinestBooking
  */
@@ -117,6 +117,25 @@ class FFBooking_Memory_Wpdb extends FFBooking_Server_Wpdb {
 		$this->queries[] = $query;
 
 		return $this->select( $query );
+	}
+
+	/**
+	 * Eine Spalte, sortiert und begrenzt wie in der Abfrage (ORDER BY spalte ASC LIMIT n).
+	 */
+	public function get_col( $query, $x = 0 ) {
+		$this->queries[] = $query;
+		if ( ! preg_match( "/^SELECT (\w+) FROM .* ORDER BY (\w+) ASC LIMIT '(\d+)'$/s", $query, $m ) ) {
+			throw new LogicException( 'Unbekannte Abfrage: ' . $query );
+		}
+		$found = $this->select( $query );
+		usort(
+			$found,
+			static function ( $a, $b ) use ( $m ) {
+				return strcmp( (string) $a[ $m[2] ], (string) $b[ $m[2] ] );
+			}
+		);
+
+		return array_slice( array_column( $found, $m[1] ), 0, (int) $m[3] );
 	}
 
 	public function get_var( $query ) {
@@ -277,7 +296,13 @@ class FFBooking_Memory_Wpdb extends FFBooking_Server_Wpdb {
 			return null !== $value && in_array( $value, explode( ',', $list ), true );
 		}
 
-		$value = $this->column( $row, $first );
+		if ( 'LOWER' === $first ) {
+			$this->expect( $tokens, '(' );
+			$value = strtolower( (string) $this->column( $row, array_shift( $tokens ) ) );
+			$this->expect( $tokens, ')' );
+		} else {
+			$value = $this->column( $row, $first );
+		}
 		$op    = array_shift( $tokens );
 		if ( 'IS' === $op ) {
 			$not = 'NOT' === $tokens[0];

@@ -94,7 +94,7 @@ class FFBooking_Privacy {
 				),
 				array(
 					'name'  => __( 'Status', 'fines-finest-booking' ),
-					'value' => $row['status'],
+					'value' => FFBooking_Bookings::status_label( FFBooking_Bookings::current_state( $row ) ),
 				),
 				array(
 					'name'  => __( 'Consent given on', 'fines-finest-booking' ),
@@ -119,7 +119,8 @@ class FFBooking_Privacy {
 				$more[ __( 'Cancelled by', 'fines-finest-booking' ) ] = 'operator' === $row['cancelled_by'] ? __( 'the host', 'fines-finest-booking' ) : __( 'the person who booked', 'fines-finest-booking' );
 			}
 			if ( ! empty( $row['cancel_message'] ) ) {
-				$more[ __( 'Message with the cancellation', 'fines-finest-booking' ) ] = (string) $row['cancel_message'];
+				$label          = FFBooking_Bookings::STATUS_DECLINED === $row['status'] ? __( 'Message with the decline', 'fines-finest-booking' ) : __( 'Message with the cancellation', 'fines-finest-booking' );
+				$more[ $label ] = (string) $row['cancel_message'];
 			}
 			foreach ( $more as $label => $value ) {
 				$data[] = array(

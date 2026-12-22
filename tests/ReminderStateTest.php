@@ -226,7 +226,7 @@ class ReminderStateTest extends TestCase {
 
 		FFBooking_Cron::send_reminders();
 
-		$query = $this->db->queries[2]; // Abfragen 0 und 1 raeumen bei Brevo Eingeplantes auf (wieder offen, verschickt).
+		$query = $this->db->queries[3]; // Abfrage 0 sucht abgelaufene Anfragen (1.10), 1 und 2 raeumen bei Brevo Eingeplantes auf (wieder offen, verschickt).
 		$this->assertStringContainsString( "reminder_state = 'open'", $query );
 		$this->assertStringContainsString( "reminder_at <= '2026-03-02 09:05:00'", $query );
 		$this->assertStringContainsString( "start_utc > '2026-03-02 09:05:00'", $query, 'Vergangene Termine bekommen keine Erinnerung.' );

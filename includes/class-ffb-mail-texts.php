@@ -31,22 +31,30 @@ class FFBooking_Mail_Texts {
 	 *
 	 * @var string[]
 	 */
-	const CUSTOMER_KEYS = array( 'confirmation', 'reminder', 'rescheduled', 'cancellation' );
+	const CUSTOMER_KEYS = array( 'confirmation', 'reminder', 'rescheduled', 'cancellation', 'request_received', 'request_declined', 'request_expired' );
 
 	/**
 	 * Mails an die Betreiber*in.
 	 *
 	 * @var string[]
 	 */
-	const OPERATOR_KEYS = array( 'operator_new', 'operator_rescheduled', 'operator_cancellation' );
+	const OPERATOR_KEYS = array( 'operator_new', 'operator_rescheduled', 'operator_cancellation', 'operator_request', 'operator_withdrawn' );
 
 	/**
-	 * Mails, die sich abschalten lassen. Bestaetigung, Verschoben und Absage an die Endkund*in
-	 * nicht: Sonst fehlt der Absage-Link.
+	 * Mails zu Anfragen (Termintypen, die erst bestaetigt werden). Sie gehen immer als Plugin-Mail raus, nie als
+	 * Brevo-Vorlage.
 	 *
 	 * @var string[]
 	 */
-	const SWITCHABLE_KEYS = array( 'reminder', 'operator_new', 'operator_rescheduled', 'operator_cancellation' );
+	const REQUEST_KEYS = array( 'request_received', 'request_declined', 'request_expired', 'operator_request', 'operator_withdrawn' );
+
+	/**
+	 * Mails, die sich abschalten lassen. Bestaetigung, Verschoben und Absage an die Endkund*in
+	 * nicht: Sonst fehlt der Absage-Link. "Neue Anfrage" auch nicht: Sonst verfallen Anfragen ungesehen.
+	 *
+	 * @var string[]
+	 */
+	const SWITCHABLE_KEYS = array( 'reminder', 'operator_new', 'operator_rescheduled', 'operator_cancellation', 'operator_withdrawn' );
 
 	/**
 	 * Bearbeitbare Felder je Mail.
@@ -56,7 +64,7 @@ class FFBooking_Mail_Texts {
 	const FIELDS = array( 'subject', 'heading', 'intro', 'outro' );
 
 	/**
-	 * Alle sieben Mail-Schluessel.
+	 * Alle Mail-Schluessel.
 	 *
 	 * @return string[]
 	 */
@@ -99,6 +107,11 @@ class FFBooking_Mail_Texts {
 			'operator_new'          => __( 'New booking (to you)', 'fines-finest-booking' ),
 			'operator_rescheduled'  => __( 'Rescheduled (to you)', 'fines-finest-booking' ),
 			'operator_cancellation' => __( 'Cancellation (to you)', 'fines-finest-booking' ),
+			'request_received'      => __( 'Request received', 'fines-finest-booking' ),
+			'request_declined'      => __( 'Request declined', 'fines-finest-booking' ),
+			'request_expired'       => __( 'Request expired', 'fines-finest-booking' ),
+			'operator_request'      => __( 'New request (to you)', 'fines-finest-booking' ),
+			'operator_withdrawn'    => __( 'Request withdrawn (to you)', 'fines-finest-booking' ),
 		);
 
 		return isset( $labels[ $mail_key ] ) ? $labels[ $mail_key ] : (string) $mail_key;
@@ -163,6 +176,41 @@ class FFBooking_Mail_Texts {
 					'subject' => __( 'Cancellation: {name} on {datum}, {uhrzeit}', 'fines-finest-booking' ),
 					'heading' => __( 'Appointment cancelled', 'fines-finest-booking' ),
 					'intro'   => __( '{name} ({email}) has cancelled the appointment on {datum}, {uhrzeit}.', 'fines-finest-booking' ),
+					'outro'   => '',
+				);
+			case 'request_received':
+				return array(
+					'subject' => __( 'Request received: {termintyp} on {datum}, {uhrzeit}', 'fines-finest-booking' ),
+					'heading' => __( 'Your request has arrived', 'fines-finest-booking' ),
+					'intro'   => $hello . "\n\n" . __( 'Thank you for your request. The appointment is not confirmed yet. I am holding the time for you until {frist}.', 'fines-finest-booking' ),
+					'outro'   => __( 'You will get an email as soon as I have confirmed or declined your request.', 'fines-finest-booking' ),
+				);
+			case 'request_declined':
+				return array(
+					'subject' => __( 'Request declined: {termintyp} on {datum}, {uhrzeit}', 'fines-finest-booking' ),
+					'heading' => __( 'The appointment does not work out', 'fines-finest-booking' ),
+					'intro'   => $hello . "\n\n" . __( 'I cannot confirm your request for {datum}, {uhrzeit}. The appointment does not take place.', 'fines-finest-booking' ),
+					'outro'   => __( 'If another time suits you, just send a new request.', 'fines-finest-booking' ),
+				);
+			case 'request_expired':
+				return array(
+					'subject' => __( 'Request expired: {termintyp} on {datum}, {uhrzeit}', 'fines-finest-booking' ),
+					'heading' => __( 'Your request has expired', 'fines-finest-booking' ),
+					'intro'   => $hello . "\n\n" . __( 'I did not answer your request for {datum}, {uhrzeit} in time. It has expired and the appointment does not take place.', 'fines-finest-booking' ),
+					'outro'   => __( 'If another time suits you, just send a new request.', 'fines-finest-booking' ),
+				);
+			case 'operator_request':
+				return array(
+					'subject' => __( 'New request: {name} on {datum}, {uhrzeit}', 'fines-finest-booking' ),
+					'heading' => __( 'New request', 'fines-finest-booking' ),
+					'intro'   => __( 'New request through the website. Please confirm or decline it by {frist}, then it expires.', 'fines-finest-booking' ),
+					'outro'   => '',
+				);
+			case 'operator_withdrawn':
+				return array(
+					'subject' => __( 'Request withdrawn: {name} on {datum}, {uhrzeit}', 'fines-finest-booking' ),
+					'heading' => __( 'Request withdrawn', 'fines-finest-booking' ),
+					'intro'   => __( '{name} ({email}) has withdrawn the request for {datum}, {uhrzeit}. The time is available again.', 'fines-finest-booking' ),
 					'outro'   => '',
 				);
 		}

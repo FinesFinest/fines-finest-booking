@@ -41,6 +41,13 @@ class FFBooking_Placeholders {
 	protected static $customer_only = array( 'absage_link', 'verschieben_link' );
 
 	/**
+	 * Mails mit der Frist einer offenen Anfrage. Nur dort gibt es {frist}.
+	 *
+	 * @var string[]
+	 */
+	protected static $with_deadline = array( 'request_received', 'operator_request' );
+
+	/**
 	 * Platzhalter im Text. Gross- und Kleinschreibung, Bindestrich statt Unterstrich und Leerzeichen
 	 * in der Klammer zaehlen nicht: {Vorname}, {meet-link} und { vorname } gelten wie {vorname}, {meet_link}.
 	 */
@@ -65,10 +72,18 @@ class FFBooking_Placeholders {
 	public static function names( $mail_key ) {
 		$names = array( 'vorname', 'name', 'termintyp', 'datum', 'uhrzeit', 'dauer', 'wann', 'ort', 'meet_link', 'absage_link', 'verschieben_link', 'buchungsseite', 'website' );
 
+		if ( in_array( $mail_key, FFBooking_Mail_Texts::REQUEST_KEYS, true ) ) {
+			// Eine Anfrage hat keinen Meet-Link und laesst sich nicht verschieben. absage_link zieht sie zurueck
+			// und steht nur in "Anfrage erhalten", danach gibt es nichts mehr zurueckzuziehen.
+			$names = array_values( array_diff( $names, array( 'meet_link', 'verschieben_link' ), 'request_received' === $mail_key ? array() : array( 'absage_link' ) ) );
+		}
+		if ( in_array( $mail_key, self::$with_deadline, true ) ) {
+			$names[] = 'frist';
+		}
 		if ( 'confirmation' === $mail_key ) {
 			array_push( $names, 'google_link', 'apple_link', 'outlook_link', 'microsoft365_link' );
 		}
-		if ( in_array( $mail_key, array( 'cancellation', 'operator_cancellation' ), true ) ) {
+		if ( in_array( $mail_key, array( 'cancellation', 'operator_cancellation', 'request_declined' ), true ) ) {
 			$names[] = 'nachricht';
 		}
 		if ( in_array( $mail_key, array( 'rescheduled', 'operator_rescheduled' ), true ) ) {
@@ -107,6 +122,7 @@ class FFBooking_Placeholders {
 			'microsoft365_link' => __( 'Microsoft 365 calendar link', 'fines-finest-booking' ),
 			'nachricht'        => __( 'Message from the host', 'fines-finest-booking' ),
 			'alter_termin'     => __( 'Previous appointment', 'fines-finest-booking' ),
+			'frist'            => __( 'Deadline for the answer', 'fines-finest-booking' ),
 			'email'            => __( 'Email', 'fines-finest-booking' ),
 			'telefon'          => __( 'Phone', 'fines-finest-booking' ),
 			'quelle'           => __( 'Source', 'fines-finest-booking' ),
@@ -180,6 +196,17 @@ class FFBooking_Placeholders {
 		// Ohne Verschieben (Termintyp erlaubt es nicht, zu kurzfristig) kein Link, der ins Leere fuehrt.
 		if ( '' !== $values['verschieben_link'] && ! FFBooking_Mailer::reschedule_available( $booking, $event ) ) {
 			$values['verschieben_link'] = '';
+		}
+
+		if ( in_array( $mail_key, self::$with_deadline, true ) ) {
+			$values['frist'] = ! empty( $booking['hold_until'] ) ? FFBooking_Mailer::format_datetime( (string) $booking['hold_until'] ) : '';
+		}
+		if ( in_array( $mail_key, FFBooking_Mail_Texts::REQUEST_KEYS, true ) ) {
+			// Was names() fuer diese Mail nicht nennt, bleibt im Text stehen und faellt in der Vorschau auf.
+			unset( $values['meet_link'], $values['verschieben_link'] );
+			if ( 'request_received' !== $mail_key ) {
+				unset( $values['absage_link'] );
+			}
 		}
 
 		if ( FFBooking_Mail_Texts::is_operator( $mail_key ) ) {

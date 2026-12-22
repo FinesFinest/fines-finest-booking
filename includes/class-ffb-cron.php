@@ -261,6 +261,9 @@ class FFBooking_Cron {
 
 		update_option( self::LAST_RUN_OPTION, time(), false );
 
+		// Anfragen, deren Frist vorbei ist. Vor den Erinnerungen, damit die Absage nicht hinter 50 Mails wartet.
+		FFBooking_Requests::expire_due();
+
 		$now = ffbooking_now_utc()->format( 'Y-m-d H:i:s' );
 
 		self::close_scheduled( $now );

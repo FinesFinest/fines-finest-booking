@@ -1,6 +1,6 @@
 <?php
 /**
- * Mailversand: die sieben Buchungs-Mails aus Textbausteinen, Technik-Mails, Einladungen.
+ * Mailversand: die Buchungs-Mails aus Textbausteinen, Technik-Mails, Einladungen.
  *
  * @package FinesFinestBooking
  */
@@ -1014,6 +1014,23 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Link zur Entscheidung ueber eine Anfrage, mit dem Schluessel der Betreiber*in. Leer ohne Schluessel.
+	 *
+	 * Steht nur in der Mail "Neue Anfrage". Wer den Link hat, bestaetigt oder lehnt ab. Er gehoert darum nie in
+	 * eine Mail oder Antwort an die Person.
+	 *
+	 * @param array $booking Buchung.
+	 * @return string
+	 */
+	public static function decision_url( $booking ) {
+		if ( empty( $booking['operator_token'] ) ) {
+			return '';
+		}
+
+		return add_query_arg( FFBooking_Requests::PARAM, $booking['operator_token'], self::link_base() );
+	}
+
+	/**
 	 * Zeigen die Mails den Link "Termin verschieben"?
 	 *
 	 * Ab Werk nein. Das Paket Verschieben schaltet ihn ueber den Filter ffbooking_reschedule_available
@@ -1375,7 +1392,7 @@ class FFBooking_Mailer {
 	 * Schaltet fuer die Dauer des Bauens auf die Sprache der Mail um (switch_to_locale), damit
 	 * Standardtexte, Datum und Monatsnamen passen. Auch im Backend mit anderer Profilsprache.
 	 *
-	 * @param string $mail_key Einer der sieben Mail-Schluessel aus FFBooking_Mail_Texts::keys().
+	 * @param string $mail_key Einer der Mail-Schluessel aus FFBooking_Mail_Texts::keys().
 	 * @param array  $booking  Buchung (Datenbankzeile oder Daten aus der Buchung).
 	 * @param array  $extra    event (Termintyp, sonst gelesen), texts (Felder, die die gespeicherten
 	 *                         Texte ersetzen, fuer die Live-Vorschau), message, old_booking, old_event,
@@ -1525,8 +1542,23 @@ class FFBooking_Mailer {
 				$block .= '<p>' . self::cancel_line( $booking, $event, 'reminder' ) . '</p>';
 				break;
 
+			case 'request_received':
+				$rows = self::customer_rows( $mail_key, $booking, $event, $values );
+				$rows[ __( 'Answer by', 'fines-finest-booking' ) ] = esc_html( $values['frist'] );
+				$block .= self::detail_block( $rows );
+				if ( ! empty( $booking['token'] ) ) {
+					$block .= '<p>' . sprintf(
+						/* translators: %s: link with the text "Withdraw request" */
+						esc_html__( 'You no longer need the appointment? %s', 'fines-finest-booking' ),
+						self::link( self::cancel_url( $booking ), __( 'Withdraw request', 'fines-finest-booking' ) )
+					) . '</p>';
+				}
+				break;
+
 			case 'cancellation':
-				if ( '' !== $values['nachricht'] ) {
+			case 'request_declined':
+			case 'request_expired':
+				if ( '' !== $values['nachricht'] && 'request_expired' !== $mail_key ) {
 					$block .= '<p style="padding:12px 16px;border-left:3px solid ' . esc_attr( ffbooking_get_color( 'color_accent' ) ) . ';">' . FFBooking_Placeholders::line_breaks( $values['nachricht'] ) . '</p>';
 				}
 				$page = (string) ffbooking_get_setting( 'booking_page_url', '' );
@@ -1551,7 +1583,20 @@ class FFBooking_Mailer {
 				}
 				break;
 
+			case 'operator_request':
+				$rows   = self::operator_rows( $mail_key, $booking, $values );
+				$rows[] = array( __( 'Answer by', 'fines-finest-booking' ), esc_html( $values['frist'] ) );
+				$block .= self::detail_block( $rows );
+				$decide = self::decision_url( $booking );
+				if ( '' !== $decide ) {
+					// Der Link oeffnet nur eine Seite. Entschieden wird dort mit einem Knopf, sonst loeste ein Virenscanner etwas aus.
+					$block .= self::button( $decide, __( 'Confirm or decline', 'fines-finest-booking' ) );
+				}
+				$block .= self::reply_block( $booking, $event );
+				break;
+
 			case 'operator_cancellation':
+			case 'operator_withdrawn':
 				$block .= self::reply_block( $booking, $event );
 				break;
 		}
@@ -1995,6 +2040,19 @@ class FFBooking_Mailer {
 		}
 
 		return $sent;
+	}
+
+	/**
+	 * Mail zu einer Anfrage. Nimmt der Mailversand sie nicht an, steht das im Log-Fenster, die Anfrage bleibt,
+	 * wie sie ist.
+	 *
+	 * @param string     $mail_key Einer der Schluessel aus FFBooking_Mail_Texts::REQUEST_KEYS.
+	 * @param array      $booking  Buchung als Datenbankzeile.
+	 * @param array|null $event    Termintyp, sonst gelesen.
+	 * @return bool Ob die Mail angenommen wurde.
+	 */
+	public static function send_request_mail( $mail_key, $booking, $event = null ) {
+		return in_array( $mail_key, FFBooking_Mail_Texts::REQUEST_KEYS, true ) && self::send_logged( $mail_key, $booking, array( 'event' => $event ) );
 	}
 
 	/**

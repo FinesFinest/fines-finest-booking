@@ -54,7 +54,7 @@ class ReminderSentFieldTest extends FFBooking_Brevo_Test_Case {
 		$this->db->queries = array();
 		FFBooking_Cron::send_reminders();
 		$select = array_values( array_filter( $this->db->queries, static function ( $q ) { return 0 === strpos( $q, 'SELECT' ); } ) );
-		$this->assertStringContainsString( "reminder_state = 'open' AND reminder_sent = 0", $select[0] );
+		$this->assertStringContainsString( "reminder_state = 'open' AND reminder_sent = 0", $select[1], 'Seit 1.10 kommt davor die Abfrage der abgelaufenen Anfragen.' );
 	}
 
 	/**

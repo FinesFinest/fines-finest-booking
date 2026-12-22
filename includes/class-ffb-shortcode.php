@@ -40,7 +40,8 @@ class FFBooking_Shortcode {
 	}
 
 	/**
-	 * Filter ffbooking_reschedule_available: Verschieben-Link nur, wenn der Termintyp es erlaubt.
+	 * Filter ffbooking_reschedule_available: Verschieben-Link nur, wenn der Termintyp es erlaubt. Nie bei
+	 * Termintypen, die eine Bestaetigung verlangen, und nie bei Anfragen.
 	 *
 	 * @param bool       $available Bisheriger Wert.
 	 * @param array      $booking   Buchung.
@@ -48,7 +49,21 @@ class FFBooking_Shortcode {
 	 * @return bool
 	 */
 	public static function reschedule_available( $available, $booking, $event ) {
-		return is_array( $event ) && ! empty( $event['allow_reschedule'] ) && ! empty( $booking['token'] );
+		return is_array( $event ) && ! empty( $event['allow_reschedule'] ) && empty( $event['requires_approval'] ) && ! empty( $booking['token'] ) && ! self::is_request( $booking );
+	}
+
+	/**
+	 * Ist oder war die Buchung eine Anfrage, die nie bestaetigt wurde?
+	 *
+	 * @param array $booking Buchung. Ohne status (Daten direkt nach dem Buchen) gilt sie als Termin.
+	 * @return bool
+	 */
+	protected static function is_request( $booking ) {
+		return isset( $booking['status'] ) && in_array(
+			$booking['status'],
+			array( FFBooking_Bookings::STATUS_PENDING, FFBooking_Bookings::STATUS_DECLINED, FFBooking_Bookings::STATUS_EXPIRED, FFBooking_Bookings::STATUS_WITHDRAWN ),
+			true
+		);
 	}
 
 	/**
@@ -344,6 +359,10 @@ class FFBooking_Shortcode {
 		$switched = self::switch_locale_for_link();
 		$moving   = '' !== self::reschedule_token() && '' === self::operator_token();
 		$title    = $moving ? __( 'Reschedule appointment', 'fines-finest-booking' ) : __( 'Cancel appointment', 'fines-finest-booking' );
+		$booking  = '' !== self::operator_token() ? FFBooking_Bookings::get_by_operator_token( self::operator_token() ) : FFBooking_Bookings::get_by_token( $moving ? self::reschedule_token() : self::cancel_token() );
+		if ( $booking && self::is_request( $booking ) ) {
+			$title = __( 'Appointment request', 'fines-finest-booking' );
+		}
 
 		self::private_headers();
 		status_header( 200 );
@@ -389,8 +408,36 @@ class FFBooking_Shortcode {
 	 * @param string $message Hinweis.
 	 */
 	public static function note_page( $title, $message ) {
+		self::standalone_page( $title, '<div class="ffb ffb-note">' . esc_html( $message ) . '</div>' );
+	}
+
+	/**
+	 * Schlanke Seite ohne Theme und ohne Skript. Kopfzeilen und Status setzt der Aufrufer.
+	 *
+	 * @param string $title Titel.
+	 * @param string $html  Inhalt, Werte schon maskiert. Laeuft hier noch einmal durch wp_kses().
+	 */
+	public static function standalone_page( $title, $html ) {
+		$allowed           = self::cancel_html();
+		$allowed['form']   = array(
+			'method' => true,
+			'action' => true,
+			'class'  => true,
+		);
+		$allowed['input']  = array(
+			'type'  => true,
+			'name'  => true,
+			'value' => true,
+		);
+		$allowed['button'] = array(
+			'type'  => true,
+			'class' => true,
+			'name'  => true,
+			'value' => true,
+		);
+
 		self::enqueue();
-		wp_add_inline_style( 'ffbooking-frontend', 'body{margin:0;padding:3rem 1.25rem;background:' . ffbooking_get_color( 'color_bg_deep' ) . ';}.ffb{max-width:560px;margin:0 auto;}' );
+		wp_add_inline_style( 'ffbooking-frontend', 'body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:3rem 1.25rem;background:' . ffbooking_get_color( 'color_bg_deep' ) . ';}.ffb{max-width:560px;margin:0 auto;}.ffb-cancel form{margin:1.5rem 0 0;}.ffb-cancel form+form{margin-top:2rem;padding-top:1.5rem;border-top:1px solid var(--ffb-line);}.ffb-decline .ffb-btn{background:transparent;color:inherit;border:1px solid currentColor;}' );
 		?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -407,7 +454,7 @@ class FFBooking_Shortcode {
 	<?php wp_print_styles( array( 'ffbooking-frontend' ) ); ?>
 </head>
 <body>
-	<div class="ffb ffb-note"><?php echo esc_html( $message ); ?></div>
+	<?php echo wp_kses( $html, $allowed ); ?>
 </body>
 </html>
 		<?php
@@ -607,6 +654,13 @@ class FFBooking_Shortcode {
 				'moveMail'        => __( 'You will get an email with the new time shortly.', 'fines-finest-booking' ),
 				'moveIntro'       => __( 'Please answer these questions for the new appointment type.', 'fines-finest-booking' ),
 				'opCancelling'    => __( 'Cancelling …', 'fines-finest-booking' ),
+				// Termintypen, die erst bestaetigt werden (event.requires_approval bei den freien Zeiten, request in der Antwort).
+				'requestSubmit'   => __( 'Request appointment', 'fines-finest-booking' ),
+				'requesting'      => __( 'Sending request …', 'fines-finest-booking' ),
+				'requestTitle'    => __( 'Your request has arrived.', 'fines-finest-booking' ),
+				/* translators: 1: date and time, 2: email address */
+				'requestMail'     => __( 'The appointment is not confirmed yet. You get an answer by %1$s at the latest, sent to %2$s.', 'fines-finest-booking' ),
+				'withdrawing'     => __( 'Withdrawing …', 'fines-finest-booking' ),
 			),
 		);
 
@@ -1004,6 +1058,12 @@ class FFBooking_Shortcode {
 			case 'too_late':
 				/* translators: %s: email address */
 				return sprintf( __( 'It is too short notice to move the appointment. Please get in touch directly: %s', 'fines-finest-booking' ), self::contact_email() );
+			case 'pending':
+				return __( 'This request has not been confirmed yet and cannot be moved. Withdraw it and send a new request for another time.', 'fines-finest-booking' );
+			case 'declined':
+			case 'expired':
+			case 'withdrawn':
+				return FFBooking_Requests::state_text( $state );
 		}
 
 		return '';
@@ -1038,7 +1098,8 @@ class FFBooking_Shortcode {
 	}
 
 	/**
-	 * Termintypen, auf die eine Buchung beim Verschieben wechseln darf, der eigene zuerst.
+	 * Termintypen, auf die eine Buchung beim Verschieben wechseln darf, der eigene zuerst. Termintypen, die eine
+	 * Bestaetigung verlangen, stehen nicht zur Auswahl (FFBooking_Rest::check_target() lehnt sie auch ab).
 	 *
 	 * @param array      $booking Buchung.
 	 * @param array      $active  Buchbare Termintypen.
@@ -1057,7 +1118,7 @@ class FFBooking_Shortcode {
 			}
 		}
 		foreach ( $list as $event ) {
-			if ( (int) $event['id'] !== $own_id && ! empty( $event['allow_switch_to'] ) ) {
+			if ( (int) $event['id'] !== $own_id && ! empty( $event['allow_switch_to'] ) && empty( $event['requires_approval'] ) ) {
 				$others[] = $event;
 			}
 		}
@@ -1165,6 +1226,18 @@ class FFBooking_Shortcode {
 		$past  = strtotime( $booking['start_utc'] . ' UTC' ) < time();
 		$field = 'ffb-op-message-' . substr( md5( (string) $booking['operator_token'] ), 0, 8 );
 
+		if ( self::is_request( $booking ) ) {
+			// Ueber eine offene Anfrage entscheidet nur die Entscheidungsseite, hier gibt es nichts abzusagen.
+			$state = FFBooking_Bookings::current_state( $booking );
+
+			return self::request_box(
+				$title,
+				$booking,
+				'<p class="ffb-note">' . esc_html( FFBooking_Requests::state_text( $state ) ) . '</p>'
+				. ( FFBooking_Bookings::STATUS_PENDING === $state ? '<p><a href="' . esc_url( FFBooking_Mailer::decision_url( $booking ) ) . '">' . esc_html__( 'Confirm or decline', 'fines-finest-booking' ) . '</a></p>' : '' )
+			);
+		}
+
 		ob_start();
 		?>
 		<div class="ffb">
@@ -1197,6 +1270,46 @@ class FFBooking_Shortcode {
 	}
 
 	/**
+	 * Kasten zu einer Anfrage: Termintyp und Zeit, darunter der Inhalt.
+	 *
+	 * @param string $title   Name des Termintyps.
+	 * @param array  $booking Buchung.
+	 * @param string $content Inhalt, Werte schon maskiert.
+	 * @param string $token   Schluessel fuer das Skript, leer ohne Knopf.
+	 * @return string
+	 */
+	protected static function request_box( $title, $booking, $content, $token = '' ) {
+		return '<div class="ffb"><div class="ffb-cancel"' . ( '' !== $token ? ' data-ffb-cancel data-token="' . esc_attr( $token ) . '"' : '' ) . '>'
+			. '<h2 class="ffb-cancel__title">' . esc_html__( 'Appointment request', 'fines-finest-booking' ) . '</h2>'
+			. '<p class="ffb-cancel__meta"><strong>' . esc_html( $title ) . '</strong><br>' . esc_html( FFBooking_Mailer::format_datetime( $booking['start_utc'] ) ) . '</p>'
+			. $content . '</div></div>';
+	}
+
+	/**
+	 * Seite zum Zurueckziehen einer Anfrage. Derselbe Link und dasselbe Skript wie bei der Absage: Erst der Knopf
+	 * loest etwas aus. Beendete Anfragen zeigen nur ihren Stand.
+	 *
+	 * @param array  $booking Buchung.
+	 * @param string $title   Name des Termintyps.
+	 * @return string
+	 */
+	protected static function render_withdraw( $booking, $title ) {
+		$state = FFBooking_Bookings::current_state( $booking );
+		if ( FFBooking_Bookings::STATUS_PENDING !== $state ) {
+			return self::request_box( $title, $booking, '<p class="ffb-note">' . esc_html( FFBooking_Requests::state_text( $state ) ) . '</p>' );
+		}
+
+		return self::request_box(
+			$title,
+			$booking,
+			'<p data-ffb-ask>' . esc_html__( 'Your request has not been confirmed yet. Do you want to withdraw it? The time becomes available again.', 'fines-finest-booking' ) . '</p>'
+			. '<button type="button" class="ffb-btn ffb-btn--primary" data-ffb-cancel-confirm>' . esc_html__( 'Yes, withdraw request', 'fines-finest-booking' ) . '</button>'
+			. '<div class="ffb-message" role="status" data-ffb-cancel-message hidden></div>',
+			FFBooking_Requests::WITHDRAW_PREFIX . $booking['token']
+		);
+	}
+
+	/**
 	 * Storno-Ansicht.
 	 *
 	 * @param string $token Token aus dem Mail-Link.
@@ -1211,6 +1324,11 @@ class FFBooking_Shortcode {
 
 		$event = FFBooking_Event_Types::get( $booking['event_type_id'] );
 		$title = $event ? $event['title'] : __( 'Appointment', 'fines-finest-booking' );
+
+		if ( self::is_request( $booking ) ) {
+			return self::render_withdraw( $booking, $title );
+		}
+
 		$when  = FFBooking_Mailer::format_datetime( $booking['start_utc'] );
 		$past  = strtotime( $booking['start_utc'] . ' UTC' ) < time();
 		// Dieselbe Pruefung wie auf der Verschieben-Seite: erlaubt, bestaetigt, nicht zu kurzfristig.

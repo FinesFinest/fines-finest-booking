@@ -96,7 +96,7 @@ class TextsAndPackageTest extends TestCase {
 		$php = file_get_contents( ABSPATH . 'includes/class-ffb-shortcode.php' );
 		$js  = file_get_contents( ABSPATH . 'assets/ffb-frontend.js' );
 
-		$this->assertSame( 4, substr_count( $php, 'data-ffb-ask>' ), 'Verschieben, Absage (Frage und Link zum Verschieben), Absage durch die Betreiber*in.' );
+		$this->assertSame( 5, substr_count( $php, 'data-ffb-ask>' ), 'Verschieben, Absage (Frage und Link zum Verschieben), Absage durch die Betreiber*in, seit 1.10 Anfrage zurueckziehen.' );
 		$this->assertSame( 3, substr_count( $js, 'removeAsk( ' ) - 1, 'Drei Aufrufe neben der Funktion selbst.' );
 		$this->assertStringContainsString( "t( 'moveMail'", $js );
 		$this->assertStringContainsString( "'moveMail'", $php );

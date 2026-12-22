@@ -299,6 +299,33 @@ class FFBooking_Rest {
 	}
 
 	/**
+	 * Zeitstempel und HMAC-Token fuer ein Formular ohne Skript (Entscheidung ueber eine Anfrage).
+	 *
+	 * @return array issued und token.
+	 */
+	public static function form_guard() {
+		$issued = time();
+
+		return array(
+			'issued' => $issued,
+			'token'  => self::make_token( $issued ),
+		);
+	}
+
+	/**
+	 * Stammt ein Formular von dieser Website und ist es hoechstens zwei Stunden alt?
+	 *
+	 * @param int    $issued Zeitstempel aus form_guard().
+	 * @param string $token  Token aus form_guard().
+	 * @return bool
+	 */
+	public static function check_form( $issued, $token ) {
+		$age = time() - (int) $issued;
+
+		return (int) $issued > 0 && hash_equals( self::make_token( (int) $issued ), (string) $token ) && $age >= 0 && $age <= 7200;
+	}
+
+	/**
 	 * Einfaches Rate-Limit pro IP.
 	 *
 	 * @return true|WP_Error
@@ -409,7 +436,7 @@ class FFBooking_Rest {
 	/**
 	 * Limit je Adresse in zehn Minuten, mit eigenem Zaehler je Zweck.
 	 *
-	 * @param string $name  Zweck: slots (freie Zeiten) oder ics (Kalenderdatei).
+	 * @param string $name  Zweck: slots (freie Zeiten), ics (Kalenderdatei) oder request (Entscheidung ueber eine Anfrage).
 	 * @param int    $limit Abrufe in zehn Minuten, 0 schaltet das Limit ab.
 	 * @return true|WP_Error
 	 */
@@ -677,6 +704,10 @@ class FFBooking_Rest {
 			'location'    => $event['location'],
 			'questions'   => $event['questions'],
 		);
+		if ( ! empty( $event['requires_approval'] ) ) {
+			// Das Formular nennt den Knopf dann "Termin anfragen". Ohne Anfrage bleibt die Antwort wie bisher.
+			$data['event']['requires_approval'] = true;
+		}
 
 		return new WP_REST_Response( $data, 200 );
 	}
@@ -784,6 +815,9 @@ class FFBooking_Rest {
 	/**
 	 * Nimmt eine Buchung entgegen.
 	 *
+	 * Verlangt der Termintyp eine Bestaetigung, entsteht eine Anfrage: Google bekommt keinen Eintrag und Brevo
+	 * keinen Kontakt. Die Antwort traegt dann request (true) und deadline (Frist als Text), meet_url ist leer.
+	 *
 	 * @param WP_REST_Request $request Anfrage.
 	 * @return WP_REST_Response|WP_Error
 	 */
@@ -864,6 +898,7 @@ class FFBooking_Rest {
 			return self::busy_unavailable_error();
 		}
 
+		$is_request = ! empty( $event['requires_approval'] );
 		$booking_id = FFBooking_Bookings::create(
 			$event,
 			$start,
@@ -874,7 +909,8 @@ class FFBooking_Rest {
 				'source'  => $source,
 				'answers' => $answers,
 				'consent' => true, // Oben geprueft.
-			)
+			),
+			array( 'status' => $is_request ? FFBooking_Bookings::STATUS_PENDING : FFBooking_Bookings::STATUS_CONFIRMED )
 		);
 
 		if ( is_wp_error( $booking_id ) ) {
@@ -882,6 +918,24 @@ class FFBooking_Rest {
 		}
 
 		$booking = FFBooking_Bookings::get( $booking_id );
+
+		if ( $is_request ) {
+			FFBooking_Requests::received( $booking, $event );
+
+			return new WP_REST_Response(
+				array(
+					'ok'       => true,
+					'request'  => true,
+					'when'     => FFBooking_Mailer::format_datetime( $booking['start_utc'] ),
+					'deadline' => FFBooking_Mailer::format_datetime( $booking['hold_until'] ),
+					'meet_url' => '',
+					'email'    => $email,
+					'location' => $event['location'],
+				),
+				201
+			);
+		}
+
 		$payload = FFBooking_Bookings::complete( $booking, $event );
 
 		return new WP_REST_Response(
@@ -923,10 +977,18 @@ class FFBooking_Rest {
 			return $guard;
 		}
 
-		$booking = FFBooking_Bookings::get_by_token( self::text_param( $request, 'cancel_token' ) );
+		$key      = self::text_param( $request, 'cancel_token' );
+		$withdraw = 0 === strpos( $key, FFBooking_Requests::WITHDRAW_PREFIX );
+		if ( $withdraw ) {
+			$key = substr( $key, strlen( FFBooking_Requests::WITHDRAW_PREFIX ) );
+		}
+		$booking = FFBooking_Bookings::get_by_token( $key );
 
 		if ( ! $booking ) {
 			return new WP_Error( 'ffbooking_not_found', __( 'There is no appointment for this link.', 'fines-finest-booking' ), array( 'status' => 404 ) );
+		}
+		if ( $withdraw || ! in_array( $booking['status'], array( FFBooking_Bookings::STATUS_CONFIRMED, FFBooking_Bookings::STATUS_CANCELLED ), true ) ) {
+			return self::do_withdraw( $booking, $key );
 		}
 		if ( 'cancelled' === $booking['status'] ) {
 			return new WP_REST_Response(
@@ -948,6 +1010,52 @@ class FFBooking_Rest {
 			array(
 				'ok'      => true,
 				'message' => __( 'The appointment is cancelled. You will get a confirmation by email shortly.', 'fines-finest-booking' ),
+			),
+			200
+		);
+	}
+
+	/**
+	 * Zieht eine Anfrage zurueck oder nennt ihren Stand, wenn sie schon beendet oder bestaetigt ist.
+	 *
+	 * Hat die Betreiber*in in der Zwischenzeit bestaetigt, sagt dieser Aufruf den Termin nicht ab: Die Person
+	 * hat auf "Anfrage zurueckziehen" gedrueckt und soll erst den neuen Stand sehen.
+	 *
+	 * @param array  $booking Buchung zum Schluessel.
+	 * @param string $key     Schluessel der Person, wie er kam.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	protected static function do_withdraw( $booking, $key ) {
+		// get_by_token() wirft fremde Zeichen weg. Hier zaehlt nur der Schluessel genau so, wie er in der Mail steht.
+		if ( ! hash_equals( (string) $booking['token'], (string) $key ) ) {
+			return new WP_Error( 'ffbooking_not_found', __( 'There is no appointment for this link.', 'fines-finest-booking' ), array( 'status' => 404 ) );
+		}
+
+		$result = FFBooking_Requests::withdraw( (int) $booking['id'] );
+		if ( ! is_wp_error( $result ) ) {
+			return new WP_REST_Response(
+				array(
+					'ok'      => true,
+					'message' => __( 'Your request is withdrawn. The appointment does not take place.', 'fines-finest-booking' ),
+				),
+				200
+			);
+		}
+
+		$fresh = FFBooking_Bookings::get( (int) $booking['id'] );
+		$state = $fresh ? FFBooking_Bookings::current_state( $fresh ) : '';
+		if ( FFBooking_Bookings::STATUS_CONFIRMED === $state ) {
+			return new WP_Error( 'ffbooking_confirmed', __( 'Your request has been confirmed in the meantime. If you want to cancel the appointment, please reload this page.', 'fines-finest-booking' ), array( 'status' => 409 ) );
+		}
+		if ( '' === $state || FFBooking_Bookings::STATUS_PENDING === $state ) {
+			// Sperre belegt oder Datenbankfehler: Die Anfrage steht noch.
+			return new WP_Error( 'ffbooking_db', __( 'That did not work. Please try again in a moment.', 'fines-finest-booking' ), array( 'status' => 503 ) );
+		}
+
+		return new WP_REST_Response(
+			array(
+				'ok'      => true,
+				'message' => FFBooking_Requests::state_text( $state ),
 			),
 			200
 		);
@@ -974,7 +1082,8 @@ class FFBooking_Rest {
 
 	/**
 	 * Darf die Buchung auf diesen Termintyp wechseln? Gleicher Typ immer, ein anderer nur,
-	 * wenn er buchbar ist und den Wechsel beim Verschieben erlaubt.
+	 * wenn er buchbar ist und den Wechsel beim Verschieben erlaubt. Verlangt das Ziel eine Bestaetigung, geht es
+	 * nie: Der Termin gaelte sonst sofort, ohne dass die Betreiber*in zugestimmt hat.
 	 *
 	 * @param array      $booking Buchung.
 	 * @param array|null $event   Ziel-Termintyp.
@@ -984,7 +1093,7 @@ class FFBooking_Rest {
 		if ( ! is_array( $event ) || empty( $event['active'] ) ) {
 			return new WP_Error( 'ffbooking_unknown_event', __( 'This appointment type does not exist.', 'fines-finest-booking' ), array( 'status' => 404 ) );
 		}
-		if ( (int) $event['id'] !== (int) $booking['event_type_id'] && empty( $event['allow_switch_to'] ) ) {
+		if ( ! empty( $event['requires_approval'] ) || ( (int) $event['id'] !== (int) $booking['event_type_id'] && empty( $event['allow_switch_to'] ) ) ) {
 			return new WP_Error( 'ffbooking_no_switch', __( 'You cannot switch to this appointment type.', 'fines-finest-booking' ), array( 'status' => 403 ) );
 		}
 
@@ -1115,6 +1224,19 @@ class FFBooking_Rest {
 				array(
 					'ok'      => true,
 					'message' => __( 'This appointment had already been cancelled.', 'fines-finest-booking' ),
+				),
+				200
+			);
+		}
+		$state = FFBooking_Bookings::current_state( $booking );
+		if ( FFBooking_Bookings::STATUS_PENDING === $state ) {
+			return new WP_Error( 'ffbooking_pending', __( 'This is still a request. Please use “Confirm or decline” in the email about the new request.', 'fines-finest-booking' ), array( 'status' => 409 ) );
+		}
+		if ( FFBooking_Bookings::STATUS_CONFIRMED !== $state ) {
+			return new WP_REST_Response(
+				array(
+					'ok'      => true,
+					'message' => FFBooking_Requests::state_text( $state ),
 				),
 				200
 			);

@@ -34,10 +34,10 @@ class MailTextsStoreTest extends TestCase {
 	}
 
 	/**
-	 * Sieben Mails, jede mit Betreff und Ueberschrift ab Werk. Der Absage-Link steckt nicht im Text, sondern im festen Teil.
+	 * Zwoelf Mails (seit 1.10 fuenf fuer Anfragen), jede mit Betreff und Ueberschrift ab Werk. Der Absage-Link steckt nicht im Text, sondern im festen Teil.
 	 */
-	public function test_sieben_mails_mit_standardtexten() {
-		$this->assertSame( array( 'confirmation', 'reminder', 'rescheduled', 'cancellation', 'operator_new', 'operator_rescheduled', 'operator_cancellation' ), FFBooking_Mail_Texts::keys() );
+	public function test_alle_mails_mit_standardtexten() {
+		$this->assertSame( array( 'confirmation', 'reminder', 'rescheduled', 'cancellation', 'request_received', 'request_declined', 'request_expired', 'operator_new', 'operator_rescheduled', 'operator_cancellation', 'operator_request', 'operator_withdrawn' ), FFBooking_Mail_Texts::keys() );
 
 		foreach ( FFBooking_Mail_Texts::keys() as $key ) {
 			$d = FFBooking_Mail_Texts::defaults( $key );

@@ -80,7 +80,7 @@ class FFBooking_Mails_Admin {
 	}
 
 	/**
-	 * Reiter E-Mails unter den bisherigen Feldern: Gestaltung und die sieben Karten.
+	 * Reiter E-Mails unter den bisherigen Feldern: Gestaltung und die Karten.
 	 */
 	public static function render_global_section() {
 		$font    = (string) ffbooking_get_setting( 'mail_font', 'helvetica' );
@@ -246,7 +246,7 @@ class FFBooking_Mails_Admin {
 	}
 
 	/**
-	 * Die sieben Karten, gruppiert nach Empfaenger*in.
+	 * Die Karten, eine je Mail, gruppiert nach Empfaenger*in.
 	 *
 	 * @param int        $event_id Termintyp-ID, 0 global.
 	 * @param array|null $event    Termintyp, null global.
@@ -323,7 +323,11 @@ class FFBooking_Mails_Admin {
 						<?php // Offen, solange das Plugin verschickt. Bei einer Brevo-Vorlage klappt das Skript von Paket 3 den Block zu. ?>
 						<details class="ffb-mail-fallback" open>
 						<?php // Gilt auch, wenn die gewaehlte Brevo-Vorlage geloescht ist: Dann geht ebenfalls diese Mail raus. ?>
-						<summary><?php esc_html_e( 'Texts of the plugin email. It goes out whenever Brevo does not send this email.', 'fines-finest-booking' ); ?></summary>
+						<?php if ( in_array( $key, FFBooking_Mail_Texts::REQUEST_KEYS, true ) ) : ?>
+							<summary><?php esc_html_e( 'Texts of this email. It only goes out for appointment types whose bookings you confirm first.', 'fines-finest-booking' ); ?></summary>
+						<?php else : ?>
+							<summary><?php esc_html_e( 'Texts of the plugin email. It goes out whenever Brevo does not send this email.', 'fines-finest-booking' ); ?></summary>
+						<?php endif; ?>
 
 						<?php foreach ( array( 'subject', 'heading' ) as $field ) : ?>
 							<p class="ffb-mail-field">
@@ -696,12 +700,13 @@ class FFBooking_Mails_Admin {
 	 */
 	public static function status_row() {
 		/**
-		 * Wie viele der sieben Mails als Brevo-Vorlage rausgehen. Paket 3 setzt den Wert.
+		 * Wie viele der Mails als Brevo-Vorlage rausgehen. Paket 3 setzt den Wert.
 		 *
 		 * @param int $count Standard 0.
 		 */
 		$brevo = (int) apply_filters( 'ffbooking_mail_brevo_count', 0 );
-		$all   = count( FFBooking_Mail_Texts::keys() );
+		// Die Mails zu Anfragen gehen immer als Plugin-Mail raus und zaehlen hier nicht mit.
+		$all = count( array_diff( FFBooking_Mail_Texts::keys(), FFBooking_Mail_Texts::REQUEST_KEYS ) );
 
 		if ( $brevo > 0 ) {
 			/* translators: 1: number of emails sent as Brevo template, 2: number of all emails */
@@ -870,6 +875,15 @@ class FFBooking_Mails_Admin {
 		$extra   = array( 'event' => $event );
 		if ( in_array( $key, array( 'cancellation', 'operator_cancellation' ), true ) ) {
 			$extra['message'] = __( 'Unfortunately I am ill. Please book a new appointment.', 'fines-finest-booking' );
+		}
+		if ( in_array( $key, FFBooking_Mail_Texts::REQUEST_KEYS, true ) ) {
+			// Eine Anfrage hat noch keinen Meet-Link, dafuer eine Frist.
+			$booking['status']     = FFBooking_Bookings::STATUS_PENDING;
+			$booking['meet_url']   = '';
+			$booking['hold_until'] = gmdate( 'Y-m-d H:i:s', strtotime( $booking['start_utc'] . ' UTC' ) - HOUR_IN_SECONDS );
+			if ( 'request_declined' === $key ) {
+				$extra['message'] = __( 'I am travelling on that day. The week after works well for me.', 'fines-finest-booking' );
+			}
 		}
 		if ( in_array( $key, array( 'rescheduled', 'operator_rescheduled' ), true ) ) {
 			$old                  = $booking;

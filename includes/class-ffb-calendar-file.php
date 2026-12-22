@@ -119,7 +119,9 @@ class FFBooking_Calendar_File {
 			return self::refuse( 404, 'not_found' );
 		}
 		if ( 'confirmed' !== $booking['status'] ) {
-			return self::refuse( 410, 'cancelled' );
+			// Auch die offene Anfrage bekommt 410: maybe_serve() zeigt die Seite dann in der Sprache der Buchung.
+			$state = FFBooking_Bookings::current_state( $booking );
+			return self::refuse( 410, in_array( $state, array( 'pending', 'declined', 'expired', 'withdrawn' ), true ) ? $state : 'cancelled' );
 		}
 		// Dieselbe Grenze wie bei der Absage: Mit dem Beginn ist der Termin vorbei.
 		if ( strtotime( $booking['start_utc'] . ' UTC' ) < ffbooking_now_utc()->getTimestamp() ) {
@@ -199,6 +201,11 @@ class FFBooking_Calendar_File {
 				return __( 'This appointment has already been cancelled.', 'fines-finest-booking' );
 			case 'past':
 				return __( 'This appointment is in the past.', 'fines-finest-booking' );
+			case 'pending':
+			case 'declined':
+			case 'expired':
+			case 'withdrawn':
+				return FFBooking_Requests::state_text( $reason );
 			case 'rate':
 				return __( 'Too many requests from your connection. Please wait a few minutes and try again.', 'fines-finest-booking' );
 			case 'method':

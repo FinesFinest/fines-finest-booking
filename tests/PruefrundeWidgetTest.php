@@ -179,7 +179,7 @@ class PruefrundeWidgetTest extends TestCase {
 		$this->assertSame( 2, substr_count( $this->js, 'box.focus( { preventScroll: true } );' ) );
 
 		$php = $this->code( 'includes/class-ffb-shortcode.php' );
-		$this->assertSame( 2, substr_count( $php, '<div class="ffb-message" role="status" data-ffb-cancel-message hidden></div>' ) );
+		$this->assertSame( 3, substr_count( $php, '<div class="ffb-message" role="status" data-ffb-cancel-message hidden></div>' ), 'Zwei Absage-Seiten, seit 1.10 auch das Zurueckziehen einer Anfrage.' );
 		$this->assertMatchesRegularExpression( "/'div'\s*=> array\(\s*'class'\s*=> true,\s*'hidden' => true,\s*'role'\s*=> true,/", $php, 'wp_kses laesst role auf der eigenstaendigen Seite stehen.' );
 	}
 

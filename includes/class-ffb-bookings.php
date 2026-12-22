@@ -36,6 +36,16 @@ class FFBooking_Bookings {
 	const HELD_STATES = array( self::STATUS_PENDING );
 
 	/**
+	 * Zustaende, in denen eine Buchung beendet ist. Der Reiter "Abgesagt" zeigt sie alle.
+	 */
+	const ENDED_STATES = array( self::STATUS_CANCELLED, self::STATUS_DECLINED, self::STATUS_EXPIRED, self::STATUS_WITHDRAWN );
+
+	/**
+	 * So viele offene Anfragen darf eine Mailadresse gleichzeitig haben.
+	 */
+	const MAX_OPEN_REQUESTS = 3;
+
+	/**
 	 * Ist die Buchung ein bestaetigter Termin?
 	 *
 	 * @param array $booking Buchung.
@@ -65,6 +75,73 @@ class FFBooking_Bookings {
 		$now = null === $now ? ffbooking_now_utc()->getTimestamp() : (int) $now;
 
 		return strtotime( $booking['hold_until'] . ' UTC' ) > $now;
+	}
+
+	/**
+	 * Zustand, der jetzt gilt: Eine offene Anfrage nach Ablauf der Frist zaehlt als verfallen, auch wenn der
+	 * Cron sie noch nicht umgestellt hat. Fuer jede Anzeige und jede Entscheidung diese Funktion nehmen.
+	 *
+	 * @param array    $booking Buchung mit status und hold_until.
+	 * @param int|null $now     Jetzt als Zeitstempel, nur fuer Tests.
+	 * @return string Eine der STATUS_-Konstanten.
+	 */
+	public static function current_state( $booking, $now = null ) {
+		$status = isset( $booking['status'] ) ? (string) $booking['status'] : '';
+
+		return self::STATUS_PENDING === $status && ! self::blocks( $booking, $now ) ? self::STATUS_EXPIRED : $status;
+	}
+
+	/**
+	 * Zustand als Wort, etwa fuer die Buchungsliste und die Datenauskunft.
+	 *
+	 * @param string $status Eine der STATUS_-Konstanten.
+	 * @return string Unbekanntes kommt unveraendert zurueck.
+	 */
+	public static function status_label( $status ) {
+		$labels = array(
+			self::STATUS_CONFIRMED => __( 'Confirmed', 'fines-finest-booking' ),
+			self::STATUS_CANCELLED => __( 'Cancelled', 'fines-finest-booking' ),
+			self::STATUS_PENDING   => __( 'Open request', 'fines-finest-booking' ),
+			self::STATUS_DECLINED  => __( 'Request declined', 'fines-finest-booking' ),
+			self::STATUS_EXPIRED   => __( 'Request expired', 'fines-finest-booking' ),
+			self::STATUS_WITHDRAWN => __( 'Request withdrawn', 'fines-finest-booking' ),
+		);
+
+		return isset( $labels[ $status ] ) ? $labels[ $status ] : (string) $status;
+	}
+
+	/**
+	 * Zaehlt die offenen Anfragen einer Mailadresse. Gross- und Kleinschreibung zaehlt nicht.
+	 *
+	 * @param string $email Mailadresse.
+	 * @return int
+	 */
+	public static function count_open_requests( $email ) {
+		global $wpdb;
+
+		return (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'pending' AND hold_until > %s AND LOWER(email) = %s",
+				ffbooking_now_utc()->format( 'Y-m-d H:i:s' ),
+				mb_strtolower( trim( (string) $email ) )
+			)
+		);
+	}
+
+	/**
+	 * Zaehlt alle offenen Anfragen, etwa fuer die Zahl am Menuepunkt.
+	 *
+	 * @return int
+	 */
+	public static function count_pending() {
+		global $wpdb;
+
+		return (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'pending' AND hold_until > %s",
+				ffbooking_now_utc()->format( 'Y-m-d H:i:s' )
+			)
+		);
 	}
 
 	/**
@@ -199,6 +276,13 @@ class FFBooking_Bookings {
 			return $lock;
 		}
 
+		// Eine Person soll nicht den ganzen Kalender mit Anfragen blockieren. Unter der Sperre, damit gleichzeitige
+		// Anfragen nicht beide durchkommen.
+		if ( self::STATUS_PENDING === $args['status'] && self::count_open_requests( $data['email'] ) >= self::MAX_OPEN_REQUESTS ) {
+			self::release_lock();
+			return new WP_Error( 'ffbooking_too_many_requests', __( 'You already have several open requests. Please wait for an answer or withdraw one of them first.', 'fines-finest-booking' ) );
+		}
+
 		$end = $start->modify( '+' . (int) $event['duration'] . ' minutes' );
 
 		$conflict = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle, unter der Buchungssperre.
@@ -290,7 +374,8 @@ class FFBooking_Bookings {
 	 * @param int $id Buchungs-ID.
 	 * @return array|WP_Error Buchung nach der Bestaetigung. Fehler ohne Text, nur mit Code (dazu status in den
 	 *                        Daten, wenn es die Buchung gibt): ffbooking_not_found, ffbooking_not_pending (schon
-	 *                        entschieden), ffbooking_expired (Frist vorbei), ffbooking_unknown_event, ffbooking_db.
+	 *                        entschieden), ffbooking_expired (Frist vorbei), ffbooking_taken (eine andere Buchung im
+	 *                        Plugin liegt auf der Zeit), ffbooking_unknown_event, ffbooking_db.
 	 *                        ffbooking_locked kommt mit Text aus der Sperre.
 	 */
 	public static function confirm_pending( $id ) {
@@ -318,7 +403,14 @@ class FFBooking_Bookings {
 				return new WP_Error( 'ffbooking_unknown_event', '', $state );
 			}
 
-			$now      = ffbooking_now_utc();
+			$now = ffbooking_now_utc();
+
+			// Die Anfrage hat ihre Zeit blockiert. Eine andere Buchung kann trotzdem darauf liegen, etwa wenn
+			// zwischendurch Version 1.9 lief, die Anfragen nicht kennt.
+			if ( self::overlaps_other( $booking ) ) {
+				return new WP_Error( 'ffbooking_taken', '', $state );
+			}
+
 			$start    = new DateTimeImmutable( $booking['start_utc'], new DateTimeZone( 'UTC' ) );
 			$reminder = FFBooking_Cron::initial_fields( $event, $start, $now->getTimestamp() );
 
@@ -351,6 +443,123 @@ class FFBooking_Bookings {
 		} finally {
 			self::release_lock();
 		}
+	}
+
+	/**
+	 * Liegt eine andere Buchung, die ihre Zeit blockiert, auf der Zeit dieser Buchung? Ohne Puffer.
+	 *
+	 * @param array $booking Buchung mit id, start_utc und end_utc.
+	 * @return bool
+	 */
+	public static function overlaps_other( $booking ) {
+		global $wpdb;
+
+		return (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE ( status = 'confirmed' OR ( FIND_IN_SET( status, %s ) AND hold_until > %s ) ) AND id <> %d AND start_utc < %s AND end_utc > %s",
+				self::held_list(),
+				ffbooking_now_utc()->format( 'Y-m-d H:i:s' ),
+				(int) $booking['id'],
+				$booking['end_utc'],
+				$booking['start_utc']
+			)
+		) > 0;
+	}
+
+	/**
+	 * Beendet eine offene Anfrage: abgelehnt, verfallen oder zurueckgezogen.
+	 *
+	 * Aendert nur eine Zeile, die noch pending ist. Ablehnen und Zurueckziehen gehen nur vor Ablauf der Frist,
+	 * Verfallen nur danach. Bei gleichzeitigen Aufrufen gewinnt genau einer, die anderen bekommen einen Fehler.
+	 * Mails verschickt FFBooking_Requests, nie diese Funktion.
+	 *
+	 * @param int    $id      Buchungs-ID.
+	 * @param string $status  declined, expired oder withdrawn.
+	 * @param string $message Nachricht der Betreiber*in zur Ablehnung, sonst leer. Steht danach in cancel_message.
+	 * @return array|WP_Error Buchung nach der Aenderung. Fehlercodes wie bei confirm_pending(), dazu
+	 *                        ffbooking_not_due (verfallen lassen vor Ablauf der Frist).
+	 */
+	public static function end_pending( $id, $status, $message = '' ) {
+		global $wpdb;
+
+		$codes = array(
+			self::STATUS_DECLINED  => array( FFBooking_History::DECLINED, FFBooking_History::ACTOR_OPERATOR ),
+			self::STATUS_EXPIRED   => array( FFBooking_History::EXPIRED, FFBooking_History::ACTOR_PLUGIN ),
+			self::STATUS_WITHDRAWN => array( FFBooking_History::WITHDRAWN, FFBooking_History::ACTOR_PERSON ),
+		);
+		if ( ! isset( $codes[ $status ] ) ) {
+			return new WP_Error( 'ffbooking_db' );
+		}
+		$message = self::STATUS_DECLINED === $status ? self::clean_message( $message ) : '';
+
+		$lock = self::acquire_lock();
+		if ( is_wp_error( $lock ) ) {
+			return $lock;
+		}
+
+		try {
+			$booking = self::get( $id );
+			if ( ! $booking ) {
+				return new WP_Error( 'ffbooking_not_found' );
+			}
+			$state = array( 'status' => (string) $booking['status'] );
+			if ( self::STATUS_PENDING !== $booking['status'] ) {
+				return new WP_Error( 'ffbooking_not_pending', '', $state );
+			}
+
+			$open = self::blocks( $booking );
+			if ( self::STATUS_EXPIRED === $status && $open ) {
+				return new WP_Error( 'ffbooking_not_due', '', $state );
+			}
+			if ( self::STATUS_EXPIRED !== $status && ! $open ) {
+				return new WP_Error( 'ffbooking_expired', '', $state );
+			}
+
+			// Der Zustand steht noch einmal in der Bedingung: Kennt die Datenbank keine Sperren, entscheidet sie.
+			$changed = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle, unter der Buchungssperre.
+				$wpdb->prepare(
+					"UPDATE {$wpdb->prefix}ffbooking_bookings SET status = %s, cancel_message = %s WHERE id = %d AND status = 'pending'",
+					$status,
+					$message,
+					(int) $id
+				)
+			);
+			if ( false === $changed ) {
+				return new WP_Error( 'ffbooking_db', '', $state );
+			}
+
+			$fresh = self::get( $id );
+			if ( 1 !== (int) $changed || ! $fresh ) {
+				// Ohne Sperre war ein anderer Aufruf schneller.
+				return new WP_Error( 'ffbooking_not_pending', '', $fresh ? array( 'status' => (string) $fresh['status'] ) : $state );
+			}
+
+			FFBooking_History::record( (int) $id, $codes[ $status ][0], $codes[ $status ][1] );
+
+			return $fresh;
+		} finally {
+			self::release_lock();
+		}
+	}
+
+	/**
+	 * Offene Anfragen, deren Frist vorbei ist, die aelteste zuerst.
+	 *
+	 * @param int $limit Hoechstens so viele.
+	 * @return array IDs.
+	 */
+	public static function due_requests( $limit ) {
+		global $wpdb;
+
+		$ids = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"SELECT id FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'pending' AND ( hold_until IS NULL OR hold_until <= %s ) ORDER BY hold_until ASC LIMIT %d",
+				ffbooking_now_utc()->format( 'Y-m-d H:i:s' ),
+				max( 1, (int) $limit )
+			)
+		);
+
+		return array_map( 'intval', (array) $ids );
 	}
 
 	/**
@@ -819,24 +1028,28 @@ class FFBooking_Bookings {
 	/**
 	 * Darf diese Buchung jetzt noch verschoben werden?
 	 *
-	 * Grenze ist die Vorlaufzeit des Termintyps vor dem alten Termin, mindestens die globale.
+	 * Grenze ist die Vorlaufzeit des Termintyps vor dem alten Termin, mindestens die globale. Verlangt der
+	 * Termintyp eine Bestaetigung, verschiebt die Person nicht selbst: Sonst waere die Zustimmung umgangen.
 	 *
 	 * @param array      $booking Buchung.
 	 * @param array|null $event   Termintyp der Buchung.
 	 * @param int|null   $now     Jetzt als Zeitstempel, nur fuer Tests.
-	 * @return string ok, cancelled, past, not_allowed oder too_late.
+	 * @return string ok, cancelled, past, not_allowed oder too_late. Fuer Anfragen pending, declined, expired
+	 *                oder withdrawn.
 	 */
 	public static function reschedule_state( $booking, $event, $now = null ) {
 		$now   = null === $now ? time() : (int) $now;
 		$start = strtotime( $booking['start_utc'] . ' UTC' );
 
-		if ( 'confirmed' !== $booking['status'] ) {
-			return 'cancelled';
+		if ( ! self::is_confirmed( $booking ) ) {
+			$state = self::current_state( $booking, $now );
+
+			return in_array( $state, array( self::STATUS_PENDING, self::STATUS_DECLINED, self::STATUS_EXPIRED, self::STATUS_WITHDRAWN ), true ) ? $state : 'cancelled';
 		}
 		if ( $start <= $now ) {
 			return 'past';
 		}
-		if ( ! is_array( $event ) || empty( $event['allow_reschedule'] ) ) {
+		if ( ! is_array( $event ) || empty( $event['allow_reschedule'] ) || ! empty( $event['requires_approval'] ) ) {
 			return 'not_allowed';
 		}
 
@@ -1021,7 +1234,7 @@ class FFBooking_Bookings {
 		$old = self::get( (int) $booking['id'] );
 		if ( ! $old || 'confirmed' !== $old['status'] ) {
 			self::release_lock();
-			return new WP_Error( 'ffbooking_not_found', __( 'This appointment has already been cancelled.', 'fines-finest-booking' ) );
+			return new WP_Error( 'ffbooking_not_found', FFBooking_Shortcode::reschedule_state_text( $old ? self::reschedule_state( $old, null ) : 'cancelled' ) );
 		}
 
 		$end = $start->modify( '+' . (int) $event['duration'] . ' minutes' );
@@ -1185,7 +1398,8 @@ class FFBooking_Bookings {
 	/**
 	 * Buchungen fuer die Adminliste.
 	 *
-	 * @param string $scope    upcoming, past oder cancelled.
+	 * @param string $scope    upcoming, past, requests (alle mit Zustand pending, die Anzeige nimmt
+	 *                         current_state()) oder cancelled (alle beendeten Zustaende).
 	 * @param int    $per_page Eintraege pro Seite.
 	 * @param int    $page     Seite.
 	 * @return array
@@ -1196,13 +1410,17 @@ class FFBooking_Bookings {
 		$per_page = max( 1, min( 200, (int) $per_page ) );
 		$offset   = max( 0, ( (int) $page - 1 ) * $per_page );
 
-		// Drei feste Abfragen statt eines zusammengesetzten WHERE: so bleibt jede komplett in prepare().
+		// Feste Abfragen statt eines zusammengesetzten WHERE: so bleibt jede komplett in prepare().
 		if ( 'past' === $scope ) {
 			$sql   = $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND start_utc < %s ORDER BY start_utc DESC LIMIT %d OFFSET %d", $now, $per_page, $offset );
 			$count = $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND start_utc < %s", $now );
 		} elseif ( 'cancelled' === $scope ) {
-			$sql   = $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = %s ORDER BY start_utc DESC LIMIT %d OFFSET %d", 'cancelled', $per_page, $offset );
-			$count = $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE status = %s", 'cancelled' );
+			$ended = implode( ',', self::ENDED_STATES );
+			$sql   = $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE FIND_IN_SET( status, %s ) ORDER BY start_utc DESC LIMIT %d OFFSET %d", $ended, $per_page, $offset );
+			$count = $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE FIND_IN_SET( status, %s )", $ended );
+		} elseif ( 'requests' === $scope ) {
+			$sql   = $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = %s ORDER BY start_utc ASC LIMIT %d OFFSET %d", self::STATUS_PENDING, $per_page, $offset );
+			$count = $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE status = %s", self::STATUS_PENDING );
 		} else {
 			$sql   = $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND start_utc >= %s ORDER BY start_utc ASC LIMIT %d OFFSET %d", $now, $per_page, $offset );
 			$count = $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND start_utc >= %s", $now );
