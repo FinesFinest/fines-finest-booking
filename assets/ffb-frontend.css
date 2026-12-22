@@ -468,6 +468,12 @@ textarea.ffb-field__input {
 	color: #d33a3a;
 }
 
+.ffb-message--warn {
+	background: rgba(219, 166, 23, 0.1);
+	border-color: #dba617;
+	color: inherit;
+}
+
 .ffb-message--ok {
 	background: rgba(0, 0, 0, 0.03);
 	border-color: var(--ffb-success);

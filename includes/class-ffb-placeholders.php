@@ -649,7 +649,7 @@ class FFBooking_Placeholders {
 	}
 
 	/**
-	 * Antworten der Zusatzfragen als Text, eine Zeile je Frage.
+	 * Antworten der Zusatzfragen als Text, eine Zeile je Frage. Ohne die interne Notiz.
 	 *
 	 * @param array|string $answers Feld oder JSON aus der Datenbank.
 	 * @return string
@@ -661,7 +661,7 @@ class FFBooking_Placeholders {
 		$lines = array();
 		foreach ( (array) $answers as $label => $value ) {
 			$value = trim( (string) $value );
-			if ( '' !== $value ) {
+			if ( '' !== $value && ! FFBooking_Manual_Admin::is_note( $label ) ) {
 				$lines[] = $label . ': ' . $value;
 			}
 		}

@@ -316,7 +316,7 @@ class FFBooking_Admin {
 				// Absage aus dem Backend kommt von der Betreiber*in: mit ihrer Nachricht, ohne Mail an sie selbst.
 				$nachricht = isset( $_POST['cancel_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['cancel_message'] ) ) : '';
 				FFBooking_Bookings::cancel( isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0, true, 'operator', $nachricht );
-				wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_notice=cancelled' ) );
+				wp_safe_redirect( self::list_url( 'cancelled' ) );
 				exit;
 			}
 
@@ -380,7 +380,7 @@ class FFBooking_Admin {
 				$event   = $booking ? FFBooking_Event_Types::get( $booking['event_type_id'] ) : null;
 
 				if ( ! $booking || ! $event || 'confirmed' !== $booking['status'] ) {
-					wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_notice=error' ) );
+					wp_safe_redirect( self::list_url( 'error' ) );
 					exit;
 				}
 
@@ -390,7 +390,7 @@ class FFBooking_Admin {
 				}
 
 				$gesendet = FFBooking_Mailer::send_confirmation( $booking, $event, FFBooking_History::ACTOR_OPERATOR );
-				wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_notice=' . ( $gesendet ? 'resent' : 'resend_error' ) ) );
+				wp_safe_redirect( self::list_url( $gesendet ? 'resent' : 'resend_error' ) );
 				exit;
 			}
 
@@ -506,7 +506,7 @@ class FFBooking_Admin {
 			$notice  = 'request_confirmed_nocal';
 			$notes[] = __( 'Google Calendar did not accept the entry. Please check your calendar and add the appointment by hand if it is missing.', 'fines-finest-booking' );
 		}
-		if ( self::confirmation_failed( $id ) ) {
+		if ( FFBooking_History::confirmation_failed( $id ) ) {
 			$notice = 'request_confirmed_nomail';
 		}
 		self::to_requests( $notice, $notes ? array( 'notes' => $notes ) : array() );
@@ -527,22 +527,24 @@ class FFBooking_Admin {
 	}
 
 	/**
-	 * Ist die letzte Bestaetigungsmail dieser Buchung gescheitert? Ohne Verlauf gilt sie als verschickt.
+	 * Gezeigter Reiter der Buchungsliste aus der Adresse, Unbekanntes wird "upcoming".
 	 *
-	 * @param int $id Buchungs-ID.
-	 * @return bool
+	 * @return string upcoming, requests, past oder cancelled.
 	 */
-	protected static function confirmation_failed( $id ) {
-		$entries = FFBooking_History::for_bookings( array( $id ) );
+	protected static function list_scope() {
+		$scope = isset( $_GET['scope'] ) ? sanitize_key( wp_unslash( $_GET['scope'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- waehlt nur den Reiter.
 
-		foreach ( array_reverse( isset( $entries[ $id ] ) ? $entries[ $id ] : array() ) as $entry ) {
-			$mail = isset( $entry['detail']['mail'] ) ? $entry['detail']['mail'] : '';
-			if ( 'confirmation' === $mail && in_array( $entry['event'], array( FFBooking_History::MAIL_SENT, FFBooking_History::MAIL_FAILED ), true ) ) {
-				return FFBooking_History::MAIL_FAILED === $entry['event'];
-			}
-		}
+		return in_array( $scope, array( 'requests', 'past', 'cancelled' ), true ) ? $scope : 'upcoming';
+	}
 
-		return false;
+	/**
+	 * Adresse der Buchungsliste mit einer Meldung, im selben Reiter wie vorher.
+	 *
+	 * @param string $notice Schluessel der Meldung.
+	 * @return string
+	 */
+	protected static function list_url( $notice ) {
+		return admin_url( 'admin.php?page=ffbooking-bookings&scope=' . self::list_scope() . '&ffbooking_notice=' . $notice );
 	}
 
 	/**
@@ -2013,11 +2015,8 @@ class FFBooking_Admin {
 		if ( self::tables_missing( __( 'Bookings', 'fines-finest-booking' ) ) ) {
 			return;
 		}
-		$scope = isset( $_GET['scope'] ) ? sanitize_key( wp_unslash( $_GET['scope'] ) ) : 'upcoming'; // phpcs:ignore WordPress.Security.NonceVerification
+		$scope = self::list_scope();
 		$page  = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1; // phpcs:ignore WordPress.Security.NonceVerification
-		if ( ! in_array( $scope, array( 'upcoming', 'requests', 'past', 'cancelled' ), true ) ) {
-			$scope = 'upcoming';
-		}
 		$data    = FFBooking_Bookings::query( $scope, 30, $page );
 		$pending = FFBooking_Bookings::count_pending();
 		// Der Verlauf aller Zeilen in einer Abfrage.
@@ -2123,7 +2122,7 @@ class FFBooking_Admin {
 							<?php elseif ( FFBooking_Bookings::STATUS_CONFIRMED === $state ) : ?>
 								<details class="ffb-cancel-box">
 									<summary class="button button-small"><?php echo esc_html_x( 'Cancel', 'cancel an appointment', 'fines-finest-booking' ); ?></summary>
-									<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_do=cancel_booking&id=' . (int) $row['id'] ) ); ?>">
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_do=cancel_booking&scope=' . $scope . '&id=' . (int) $row['id'] ) ); ?>">
 										<?php wp_nonce_field( 'ffbooking_cancel_booking' ); ?>
 										<label for="ffb-cancel-message-<?php echo (int) $row['id']; ?>">
 										<?php
@@ -2136,7 +2135,7 @@ class FFBooking_Admin {
 									</form>
 								</details>
 								<?php if ( strtotime( $row['start_utc'] . ' UTC' ) > time() ) : ?>
-									<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_do=resend_confirmation&id=' . (int) $row['id'] ), 'ffbooking_resend_confirmation' ) ); ?>" title="<?php esc_attr_e( 'Sends the confirmation email with the calendar file again.', 'fines-finest-booking' ); ?>"><?php esc_html_e( 'Resend email', 'fines-finest-booking' ); ?></a>
+									<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_do=resend_confirmation&scope=' . $scope . '&id=' . (int) $row['id'] ), 'ffbooking_resend_confirmation' ) ); ?>" title="<?php esc_attr_e( 'Sends the confirmation email with the calendar file again.', 'fines-finest-booking' ); ?>"><?php esc_html_e( 'Resend email', 'fines-finest-booking' ); ?></a>
 								<?php endif; ?>
 							<?php else : ?>
 								<span class="ffb-badge"><?php esc_html_e( 'cancelled', 'fines-finest-booking' ); ?></span>

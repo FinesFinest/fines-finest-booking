@@ -1739,7 +1739,10 @@ class FFBooking_Mailer {
 			$answers = json_decode( $answers, true );
 		}
 		foreach ( (array) $answers as $label => $value ) {
-			$rows[] = array( (string) $label, FFBooking_Placeholders::line_breaks( $value ) );
+			// Die interne Notiz steht in keiner Mail: Auch diese hier wird weitergeleitet oder beim Antworten zitiert.
+			if ( ! FFBooking_Manual_Admin::is_note( $label ) ) {
+				$rows[] = array( (string) $label, FFBooking_Placeholders::line_breaks( $value ) );
+			}
 		}
 
 		if ( ! empty( $booking['meet_url'] ) ) {

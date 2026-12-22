@@ -418,6 +418,25 @@ class FFBooking_History {
 	}
 
 	/**
+	 * Ist die letzte Bestaetigungsmail dieser Buchung gescheitert? Ohne Verlauf gilt sie als verschickt.
+	 *
+	 * @param int $id Buchungs-ID.
+	 * @return bool
+	 */
+	public static function confirmation_failed( $id ) {
+		$entries = self::for_bookings( array( $id ) );
+
+		foreach ( array_reverse( isset( $entries[ $id ] ) ? $entries[ $id ] : array() ) as $entry ) {
+			$mail = isset( $entry['detail']['mail'] ) ? $entry['detail']['mail'] : '';
+			if ( 'confirmation' === $mail && in_array( $entry['event'], array( self::MAIL_SENT, self::MAIL_FAILED ), true ) ) {
+				return self::MAIL_FAILED === $entry['event'];
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Alle Ereignis-Codes.
 	 *
 	 * @return array

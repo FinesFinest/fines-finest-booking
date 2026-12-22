@@ -318,6 +318,7 @@ class FFBooking_Requests {
 		$view = array(
 			'notice'  => '',
 			'error'   => false,
+			'warn'    => false,
 			'force'   => false,
 			'message' => '',
 		);
@@ -339,7 +340,8 @@ class FFBooking_Requests {
 	 *
 	 * @param int   $id    Buchungs-ID.
 	 * @param array $input Formularfelder, siehe page().
-	 * @return array notice (Meldung), error (bool), force ("Trotzdem bestaetigen" anbieten), message (Eingabe behalten).
+	 * @return array notice (Meldung), error (bool), warn (erledigt, aber Mail oder Kalender fehlt),
+	 *               force ("Trotzdem bestaetigen" anbieten), message (Eingabe behalten).
 	 */
 	protected static function decide( $id, $input ) {
 		$input = array_merge( array_fill_keys( array( 'do', 'issued', 'token', 'message' ), '' ), $input );
@@ -374,14 +376,19 @@ class FFBooking_Requests {
 
 		$out['error'] = false;
 		if ( 'decline' === $input['do'] ) {
+			$out['warn']   = ! $result['mail_sent'];
 			$out['notice'] = $result['mail_sent']
 				? __( 'The request is declined. The person has been informed by email.', 'fines-finest-booking' )
 				: __( 'The request is declined, but the email could not be sent. Please get in touch with the person yourself.', 'fines-finest-booking' );
 			return $out;
 		}
 
-		$out['notice'] = __( 'The appointment is confirmed. The person gets an email with all the details.', 'fines-finest-booking' );
+		$out['warn']   = FFBooking_History::confirmation_failed( $id );
+		$out['notice'] = $out['warn']
+			? __( 'The appointment is confirmed, but the email could not be sent. Please get in touch with the person yourself.', 'fines-finest-booking' )
+			: __( 'The appointment is confirmed. The person gets an email with all the details.', 'fines-finest-booking' );
 		if ( FFBooking_Google::is_connected() && empty( $result['google_event_id'] ) ) {
+			$out['warn']    = true;
 			$out['notice'] .= ' ' . __( 'Google Calendar did not accept the entry. Please check your calendar and add the appointment by hand if it is missing.', 'fines-finest-booking' );
 		}
 
@@ -392,7 +399,7 @@ class FFBooking_Requests {
 	 * Inhalt der Entscheidungsseite. Name, Kontaktdaten und Antworten nur, solange es etwas zu entscheiden gibt.
 	 *
 	 * @param array $booking Buchung als Datenbankzeile.
-	 * @param array $view    notice, error, force, message.
+	 * @param array $view    notice, error, warn, force, message.
 	 * @return string HTML, alle Werte maskiert.
 	 */
 	protected static function render( $booking, $view ) {
@@ -411,7 +418,7 @@ class FFBooking_Requests {
 				<p class="ffb-cancel__meta"><strong><?php echo esc_html( $title ); ?></strong><br><?php echo esc_html( FFBooking_Mailer::format_datetime( $booking['start_utc'] ) ); ?><br><?php echo esc_html( (string) $booking['name'] ); ?></p>
 
 				<?php if ( '' !== $view['notice'] ) : ?>
-					<div class="ffb-message <?php echo $view['error'] ? 'ffb-message--error' : 'ffb-message--ok'; ?>" role="<?php echo $view['error'] ? 'alert' : 'status'; ?>"><?php echo esc_html( $view['notice'] ); ?></div>
+					<div class="ffb-message <?php echo $view['error'] ? 'ffb-message--error' : ( $view['warn'] ? 'ffb-message--warn' : 'ffb-message--ok' ); ?>" role="<?php echo $view['error'] || $view['warn'] ? 'alert' : 'status'; ?>"><?php echo esc_html( $view['notice'] ); ?></div>
 				<?php elseif ( ! $open ) : ?>
 					<p class="ffb-note"><?php echo esc_html( self::state_text( $state ) ); ?></p>
 				<?php endif; ?>

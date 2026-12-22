@@ -275,6 +275,9 @@
 @media (min-width: 783px) {
 	.ffb-admin .ffb-bookings-table .ffb-col-when { width: 210px; }
 	.ffb-admin .ffb-bookings-table .ffb-col-action { width: 170px; }
+	.ffb-admin .ffb-bookings-table .ffb-col-type,
+	.ffb-admin .ffb-bookings-table .ffb-col-source { width: 12%; }
+	.ffb-admin .ffb-bookings-table .ffb-col-answer { width: 24%; }
 	.ffb-admin .ffb-types-table .ffb-col-action { width: 240px; }
 }
 

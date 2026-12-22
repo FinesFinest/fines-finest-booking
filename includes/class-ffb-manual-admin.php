@@ -707,7 +707,7 @@ class FFBooking_Manual_Admin {
 						<p class="description">
 							<?php
 							/* translators: %s: time zone, e.g. Berlin time */
-							echo esc_html( sprintf( __( 'You can pick a free time above or type any other. Times are %s.', 'fines-finest-booking' ), FFBooking_Mailer::timezone_label() ) );
+							echo esc_html( sprintf( __( 'You can pick a free time above or type any other (%s).', 'fines-finest-booking' ), FFBooking_Mailer::timezone_label() ) );
 							?>
 						</p>
 						<?php if ( $double ) : ?>

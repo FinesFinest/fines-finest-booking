@@ -356,6 +356,9 @@ class ManualAdminTest extends FFBooking_Nachpruefung_Test_Case {
 		$moved = FFBooking_Bookings::reschedule( $booking, FFBooking_Event_Types::get( 1 ), new DateTimeImmutable( '2026-03-05 09:00:00', new DateTimeZone( 'UTC' ) ), FFBooking_Bookings::merge_answers( $booking, FFBooking_Event_Types::get( 1 ), array() ) );
 		$this->assertIsArray( $moved );
 		$this->assertStringContainsString( 'GEHEIM', $moved['answers'] );
+		$this->assertNotSame( array(), $GLOBALS['ffbooking_test_mails'], 'Verschoben, auch an die Betreiber*in.' );
+		$this->assertStringNotContainsString( 'GEHEIM', json_encode( $GLOBALS['ffbooking_test_mails'] ) );
+		$this->assertSame( 'Anliegen: Website', FFBooking_Placeholders::answers_text( array( 'Anliegen' => 'Website', FFBooking_Manual_Admin::note_label() => 'GEHEIM' ) ) );
 		$this->assertNotSame( array(), $this->calls() );
 		foreach ( $this->calls() as $call ) {
 			$this->assertSame( 'PUT', $call['args']['method'], 'PUT aendert bei Brevo nur vorhandene Kontakte.' );

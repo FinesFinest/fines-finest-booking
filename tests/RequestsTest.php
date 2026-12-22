@@ -438,6 +438,7 @@ class RequestsTest extends FFBooking_Nachpruefung_Test_Case {
 		$this->assertSame( 'confirmed', $this->status_of() );
 		$this->assertStringContainsString( 'The appointment is confirmed.', $page['html'] );
 		$this->assertStringContainsString( 'Google Calendar did not accept the entry.', $page['html'] );
+		$this->assertStringContainsString( 'ffb-message--warn', $page['html'] );
 		$this->assertContains( 'maria@kundin.example', $this->recipients() );
 	}
 
@@ -490,6 +491,18 @@ class RequestsTest extends FFBooking_Nachpruefung_Test_Case {
 		$this->assertStringContainsString( 'This request has been declined.', $this->post_page( $row['operator_token'], 'confirm' )['html'] );
 		$this->assertSame( 'declined', $this->status_of() );
 		$this->assertCount( 1, $GLOBALS['ffbooking_test_mails'] );
+	}
+
+	public function test_bestaetigen_ohne_mail_sagt_es() {
+		$this->ask();
+		$GLOBALS['ffbooking_test_mail_fail'] = true;
+		$page = $this->post_page( $this->booking_row()['operator_token'], 'confirm' );
+		unset( $GLOBALS['ffbooking_test_mail_fail'] );
+
+		$this->assertSame( 'confirmed', $this->status_of() );
+		$this->assertStringContainsString( 'The appointment is confirmed, but the email could not be sent.', $page['html'] );
+		$this->assertStringNotContainsString( 'The person gets an email', $page['html'] );
+		$this->assertStringContainsString( 'ffb-message--warn', $page['html'] );
 	}
 
 	public function test_ablehnen_ohne_mail_sagt_es() {
