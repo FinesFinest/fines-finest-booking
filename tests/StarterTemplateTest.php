@@ -63,6 +63,7 @@ class StarterTemplateTest extends FFBooking_Brevo_Test_Case {
 			$this->assertMatchesRegularExpression( '#<a href="\{\{ params\.' . $param . ' \}\}"[^>]*>' . $name . '</a>#', $html );
 			$this->assertStringNotContainsString( $param, FFBooking_Brevo_Mails::start_template_html( 'rescheduled' ) );
 		}
+		$this->assertMatchesRegularExpression( '#\{% if params\.GOOGLE_LINK %\}<a [^>]*>Google</a> · \{% endif %\}<a [^>]*>Apple</a> · #u', $html, 'Ohne Google-Link bleibt kein Punkt stehen.' );
 		$this->assertStringContainsString( '>Fines Finest</a>', $html, 'Ohne eigene Fusszeile der Name der Website.' );
 
 		$GLOBALS['ffbooking_test_settings']['mail_footer'] = "Fines Finest\nMusterstr. 1, Berlin";

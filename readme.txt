@@ -134,7 +134,7 @@ The limit on booking attempts counts per visitor address, so a website behind a 
 
 = 1.10.0 =
 * Not released yet.
-* New: the confirmation has links to add the appointment to Google, Apple, Outlook and Microsoft 365 calendars. The attached calendar file works in any other calendar. The link for Apple opens the calendar file on your own website, with the same key as the cancel link.
+* New: the confirmation has links to add the appointment to Google, Apple, Outlook and Microsoft 365 calendars. The attached calendar file works in any other calendar. Clients with a Gmail address do not get the Google link when the appointment is in your Google Calendar, because they are already a guest there. The link for Apple opens the calendar file on your own website, with the same key as the cancel link.
 * New: placeholders {google_link}, {apple_link} and {microsoft365_link}, also for your own Brevo templates (GOOGLE_LINK, APPLE_LINK, MICROSOFT365_LINK). {outlook_link} works as before.
 * New: setting "Logo in the emails" in the tab Emails. The logo can be at the bottom instead of the name of the website. The default is at the top, as before.
 * The logo in the emails links to your website.

@@ -169,7 +169,8 @@ Nachtrag 22.12.2026 (Version 1.10): Fine will den Termin in allen gängigen Kale
 - In der Bestätigung steht „In Kalender eintragen:“ mit Google, Apple, Outlook und Microsoft 365. In „Verschoben“ steht weiter keiner der Links.
 - Apple hat keine Webadresse zum Eintragen. Der Link ruft die Kalenderdatei auf der eigenen Website ab: `?ffbooking_ics=<Schlüssel>`, Klasse `FFBooking_Calendar_File`, METHOD:PUBLISH, gleiche UID wie im Anhang.
 - Bekannte Folge: Wer Gmail nutzt und schon als Gast im Google-Termin steht, kann nach dem Klick zwei Einträge haben. Der selbst eingetragene bleibt beim Verschieben und Absagen stehen.
-- Möglicher Ausweg, nicht gebaut: den Google-Link weglassen, wenn der Termin im verbundenen Google Kalender liegt und die Adresse auf gmail.com oder googlemail.com endet. Google-Konten mit eigener Domain erkennt das Plugin nicht.
+- Deshalb fehlt der Google-Link, wenn der Termin im verbundenen Google Kalender liegt und die Adresse auf gmail.com oder googlemail.com endet (Fines Wahl, 22.12.2026, `FFBooking_Mailer::is_gmail_guest()`). `{google_link}` und `GOOGLE_LINK` sind dann leer. Google-Konten mit eigener Domain erkennt das Plugin nicht.
+- Offen: mit einem fremden Gmail-Konto prüfen, ob der Termin wirklich von selbst erscheint. Das Plugin legt ihn mit `sendUpdates=none` an.
 
 ### Termin verschieben
 

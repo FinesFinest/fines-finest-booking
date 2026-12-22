@@ -643,11 +643,14 @@ class FFBooking_Brevo_Mails {
 			if ( 'confirmation' === $key ) {
 				$calendars = array();
 				foreach ( FFBooking_Mailer::CALENDARS as $placeholder => $name ) {
-					$calendars[] = $a( '{{ params.' . strtoupper( $placeholder ) . ' }}', $name );
+					$calendars[ $placeholder ] = $a( '{{ params.' . strtoupper( $placeholder ) . ' }}', $name );
 				}
+				// Bei Gmail-Adressen kann GOOGLE_LINK leer sein, siehe FFBooking_Mailer::is_gmail_guest().
+				$google = '{% if params.GOOGLE_LINK %}' . $calendars['google_link'] . ' · {% endif %}';
+				unset( $calendars['google_link'] );
 				$out .= esc_html__( 'The appointment is also attached as a calendar file. It works in any calendar.', 'fines-finest-booking' ) . '<br>'
 					/* translators: %s: links with the names of the calendars, e.g. "Google · Apple · Outlook" */
-					. sprintf( esc_html__( 'Add to calendar: %s', 'fines-finest-booking' ), implode( ' · ', $calendars ) );
+					. sprintf( esc_html__( 'Add to calendar: %s', 'fines-finest-booking' ), $google . implode( ' · ', $calendars ) );
 			} else {
 				$out .= esc_html__( 'The appointment is attached as a calendar file so you can add it to your calendar.', 'fines-finest-booking' );
 			}

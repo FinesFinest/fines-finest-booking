@@ -964,6 +964,22 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Steht die buchende Person mit einer Gmail-Adresse als Gast im Google-Termin?
+	 *
+	 * Dann fehlt der Link "Google" in der Bestaetigung: Der Termin kommt ueber die Einladung in ihren Kalender,
+	 * der Klick legte einen zweiten Eintrag an, der nach Absage oder Verschieben stehen bliebe. Google-Konten
+	 * mit eigener Domain lassen sich an der Adresse nicht erkennen.
+	 *
+	 * @param array $booking Buchung.
+	 * @return bool
+	 */
+	public static function is_gmail_guest( $booking ) {
+		return ! empty( $booking['google_event_id'] )
+			&& isset( $booking['email'] )
+			&& 1 === preg_match( '/@(gmail|googlemail)\.com\z/i', trim( (string) $booking['email'] ) );
+	}
+
+	/**
 	 * Link "Google" zum Eintragen. Nichts geht an Google, bevor die Endkund*in klickt.
 	 *
 	 * @param array $booking Buchung.

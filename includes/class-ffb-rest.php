@@ -918,6 +918,8 @@ class FFBooking_Rest {
 					);
 
 				FFBooking_Bookings::set_google( $booking_id, $google['id'], $google['meet_url'], $buffers['before_id'], $buffers['after_id'], isset( $google['calendar_id'] ) ? (string) $google['calendar_id'] : null );
+				// Die Bestaetigung laesst bei Gmail-Adressen den Google-Link weg, wenn der Termin im Google Kalender steht.
+				$payload['google_event_id'] = (string) $google['id'];
 			}
 		}
 

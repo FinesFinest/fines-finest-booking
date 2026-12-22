@@ -157,7 +157,7 @@ class FFBooking_Placeholders {
 
 		// Kalender-Links nur in der Bestaetigung. In spaeteren Mails legte der Klick einen zweiten Eintrag an.
 		if ( 'confirmation' === $mail_key && '' !== $start ) {
-			$values['google_link']       = FFBooking_Mailer::google_url( $booking, $event );
+			$values['google_link']       = FFBooking_Mailer::is_gmail_guest( $booking ) ? '' : FFBooking_Mailer::google_url( $booking, $event );
 			$values['apple_link']        = FFBooking_Calendar_File::url( $booking );
 			$values['outlook_link']      = FFBooking_Mailer::outlook_url( $booking, $event );
 			$values['microsoft365_link'] = FFBooking_Mailer::microsoft365_url( $booking, $event );

@@ -98,6 +98,29 @@ class CalendarLinksTest extends TestCase {
 	}
 
 	/**
+	 * Wer mit Gmail bucht und als Gast im Google-Termin steht, bekommt keinen Google-Link. Sonst staenden zwei
+	 * Eintraege im Kalender. Ohne Google-Termin oder mit anderer Adresse bleibt der Link.
+	 */
+	public function test_kein_google_link_fuer_gmail_gaeste() {
+		$faelle = array(
+			array( 'sophie@gmail.com', 'abc', false ),
+			array( 'Sophie@GoogleMail.com', 'abc', false ),
+			array( 'sophie@gmail.com', '', true ),
+			array( 'sophie@example.com', 'abc', true ),
+			array( 'sophie@gmail.com.example.com', 'abc', true ),
+			array( 'sophie@notgmail.com', 'abc', true ),
+		);
+		foreach ( $faelle as list( $email, $event_id, $erwartet ) ) {
+			$booking = PlaceholdersTest::booking( array( 'email' => $email, 'google_event_id' => $event_id ) );
+			$mail    = FFBooking_Mailer::render( 'confirmation', $booking, array( 'event' => $this->event() ) );
+
+			$this->assertSame( $erwartet, '' !== $mail['values']['google_link'], $email . '/' . $event_id );
+			$this->assertSame( $erwartet, false !== strpos( $mail['html'], '>Google</a>' ), $email . '/' . $event_id );
+			$this->assertStringContainsString( '>Apple</a>', $mail['html'] );
+		}
+	}
+
+	/**
 	 * Der Platzhalter mit Ziffern im Namen funktioniert im Text und als Brevo-Parameter.
 	 */
 	public function test_platzhalter_microsoft365() {
