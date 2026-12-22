@@ -167,6 +167,9 @@ class FFBooking_Mailer {
 		// Kopfbereich, Stile und Skripte tragen keinen Text.
 		$text = preg_replace( '#<(head|style|script)[^>]*>.*?</\1>#is', '', $text );
 
+		// Das Logo ueber der Ueberschrift faellt weg, die Textfassung beginnt mit der Ueberschrift.
+		$text = preg_replace( '#<a\s[^>]*>\s*<img\s[^>]*>\s*</a>(?=\s*</td>\s*</tr>\s*<tr>\s*<td[^>]*>\s*<h1)#i', '', $text );
+
 		// Links: Beschriftung und Adresse, bei gleichem Text nur die Adresse.
 		$text = preg_replace_callback( '#<a\s[^>]*?href\s*=\s*(["\'])(.*?)\1[^>]*>(.*?)</a>#is', array( __CLASS__, 'text_link' ), $text );
 
@@ -194,7 +197,9 @@ class FFBooking_Mailer {
 	 */
 	protected static function text_link( $match ) {
 		$url   = trim( html_entity_decode( $match[2], ENT_QUOTES, 'UTF-8' ) );
-		$label = html_entity_decode( wp_strip_all_tags( $match[3] ), ENT_QUOTES, 'UTF-8' );
+		// Ein verlinktes Bild (Logo im Fuss) steht mit seinem Alternativtext da, in einer eigenen Zeile.
+		$label = preg_replace( '#<img\s[^>]*?alt\s*=\s*(["\'])(.*?)\1[^>]*>#is', '$2', $match[3], -1, $images );
+		$label = html_entity_decode( wp_strip_all_tags( $label ), ENT_QUOTES, 'UTF-8' );
 		$label = trim( preg_replace( '/\s+/', ' ', $label ) );
 
 		if ( 0 === stripos( $url, 'mailto:' ) ) {
@@ -204,7 +209,7 @@ class FFBooking_Mailer {
 			return $url;
 		}
 
-		return $label . ' (' . $url . ')';
+		return $label . ' (' . $url . ')' . ( $images ? "\n\n" : '' );
 	}
 
 	/**
@@ -583,11 +588,11 @@ class FFBooking_Mailer {
 		$surface = ffbooking_get_color( 'color_bg' );
 		$text    = ffbooking_get_color( 'color_text' );
 		$muted   = ffbooking_get_color( 'color_muted' );
-		$site    = get_bloginfo( 'name' );
-		$logo    = ffbooking_logo_url( 'medium' );
+		$logo    = self::logo_html();
+		$bottom  = '' !== $logo && 'bottom' === self::logo_position();
 		$font    = self::font_stack();
 		$radius  = self::radius( 'card' );
-		$footer  = self::footer_html( $accent );
+		$footer  = self::footer_html( $accent, $bottom );
 
 		// Die Stile der Mail duerfen durch wp_kses(), auch in aelteren WordPress-Versionen.
 		add_filter( 'safe_style_css', array( __CLASS__, 'safe_styles' ) );
@@ -602,8 +607,8 @@ class FFBooking_Mailer {
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="<?php echo esc_attr( $surface ); ?>" style="max-width:560px;background:<?php echo esc_attr( $surface ); ?>;border-radius:<?php echo esc_attr( $radius ); ?>;overflow:hidden;">
 <tr><td style="height:4px;background:<?php echo esc_attr( $accent ); ?>;"></td></tr>
-<?php if ( '' !== $logo ) : ?>
-<tr><td style="padding:28px 32px 0;"><img src="<?php echo esc_url( $logo ); ?>" alt="<?php echo esc_attr( $site ); ?>" style="display:block;max-width:200px;max-height:64px;width:auto;height:auto;border:0;"></td></tr>
+<?php if ( '' !== $logo && ! $bottom ) : ?>
+<tr><td style="padding:28px 32px 0;"><?php echo wp_kses( $logo, self::allowed_logo_html(), array( 'http', 'https' ) ); ?></td></tr>
 <?php endif; ?>
 <tr><td style="padding:32px 32px 8px;">
 <h1 style="margin:0 0 16px;font-family:<?php echo esc_attr( $font ); ?>;font-size:22px;line-height:1.3;color:<?php echo esc_attr( $text ); ?>;"><?php echo esc_html( $title ); ?></h1>
@@ -612,6 +617,7 @@ class FFBooking_Mailer {
 <?php echo wp_kses( $content, self::allowed_html(), array( 'http', 'https', 'mailto' ) ); ?>
 </td></tr>
 <tr><td style="padding:16px 32px 24px;border-top:1px solid <?php echo esc_attr( $bg ); ?>;font-family:<?php echo esc_attr( $font ); ?>;font-size:12px;line-height:1.5;color:<?php echo esc_attr( $muted ); ?>;">
+<?php echo $bottom ? wp_kses( $logo, self::allowed_logo_html(), array( 'http', 'https' ) ) : ''; ?>
 <?php echo wp_kses( $footer, self::allowed_html(), array( 'http', 'https', 'mailto' ) ); ?>
 </td></tr>
 </table>
@@ -628,15 +634,119 @@ class FFBooking_Mailer {
 	}
 
 	/**
+	 * Wo das Logo in den Mails steht.
+	 */
+	const LOGO_POSITIONS = array( 'top', 'bottom' );
+
+	/**
+	 * Prueft die Position des Logos gegen die feste Liste.
+	 *
+	 * @param mixed $value Eingabe.
+	 * @return string top oder bottom, bei allem anderen top.
+	 */
+	public static function clean_logo_position( $value ) {
+		return in_array( $value, self::LOGO_POSITIONS, true ) ? $value : 'top';
+	}
+
+	/**
+	 * Eingestellte Position des Logos in den Mails.
+	 *
+	 * @return string top oder bottom.
+	 */
+	public static function logo_position() {
+		return self::clean_logo_position( ffbooking_get_setting( 'mail_logo_position', 'top' ) );
+	}
+
+	/**
+	 * Logo mit Link zur Website, fuer die Plugin-Mails und die Brevo-Startvorlage.
+	 *
+	 * @return string HTML, leer ohne Logo.
+	 */
+	public static function logo_html() {
+		$logo = ffbooking_logo_url( 'medium' );
+		if ( '' === $logo ) {
+			return '';
+		}
+
+		$site = trim( (string) get_bloginfo( 'name' ) );
+		$site = '' !== $site ? $site : __( 'Website', 'fines-finest-booking' );
+		$size = self::logo_size();
+
+		// Outlook am Desktop kennt weder max-width noch max-height und zeigte das Bild sonst in voller Groesse.
+		$attributes = $size ? ' width="' . (int) $size[0] . '" height="' . (int) $size[1] . '"' : '';
+
+		// Schrift und Farbe gelten fuer den Alternativtext, solange das Mailprogramm keine Bilder laedt.
+		return '<a href="' . esc_url( home_url() ) . '" style="display:inline-block;color:' . esc_attr( ffbooking_get_color( 'color_accent' ) ) . ';font-family:' . esc_attr( self::font_stack() ) . ';font-size:15px;text-decoration:none;">'
+			. '<img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $site ) . '"' . $attributes . ' style="display:block;max-width:200px;max-height:64px;width:auto;height:auto;border:0;"></a>';
+	}
+
+	/**
+	 * Groesse des Logos in der Mail nach den Massen aus der Mediathek.
+	 *
+	 * @return int[] Breite und Hoehe, leer wenn die Mediathek keine kennt (etwa bei SVG).
+	 */
+	protected static function logo_size() {
+		$id    = (int) ffbooking_get_setting( 'logo_id', 0 );
+		$image = $id > 0 && function_exists( 'wp_get_attachment_image_src' ) ? wp_get_attachment_image_src( $id, 'medium' ) : false;
+
+		return is_array( $image ) && isset( $image[1], $image[2] ) ? self::fit_logo( $image[1], $image[2] ) : array();
+	}
+
+	/**
+	 * Passt Masse in 200 x 64 Pixel ein, ohne zu vergroessern. Dieselbe Grenze wie im Stil des Bildes.
+	 *
+	 * @param int $width  Breite.
+	 * @param int $height Hoehe.
+	 * @return int[] Breite und Hoehe, leer bei unbrauchbaren Massen.
+	 */
+	public static function fit_logo( $width, $height ) {
+		$width  = (int) $width;
+		$height = (int) $height;
+		if ( $width <= 1 || $height <= 1 ) {
+			return array();
+		}
+		$scale = min( 1, 200 / $width, 64 / $height );
+
+		return array( max( 1, (int) round( $width * $scale ) ), max( 1, (int) round( $height * $scale ) ) );
+	}
+
+	/**
+	 * Erlaubtes HTML fuer logo_html(). Bewusst eine eigene Liste: Inhalt und Fusszeile der Mails (Nutzertexte)
+	 * duerfen weiter keine Bilder enthalten.
+	 *
+	 * @return array
+	 */
+	protected static function allowed_logo_html() {
+		return array(
+			'a'   => array(
+				'href'  => true,
+				'style' => true,
+			),
+			'img' => array(
+				'src'    => true,
+				'alt'    => true,
+				'width'  => true,
+				'height' => true,
+				'style'  => true,
+			),
+		);
+	}
+
+	/**
 	 * Fusszeile: eigener Text aus mail_footer, sonst der Name der Website als Link wie bis 1.8.
 	 *
-	 * @param string $accent Akzentfarbe fuer den Standard-Link.
+	 * @param string $accent    Akzentfarbe fuer den Standard-Link.
+	 * @param bool   $with_logo Steht das Logo darueber? Dann ersetzt es den Namen der Website.
 	 * @return string HTML.
 	 */
-	protected static function footer_html( $accent ) {
+	protected static function footer_html( $accent, $with_logo = false ) {
 		$own = FFBooking_Mail_Texts::sanitize_text( (string) ffbooking_get_setting( 'mail_footer', '' ) );
 		if ( '' !== $own ) {
-			return FFBooking_Mail_Texts::paragraphs( $own, 'margin:0 0 6px;' );
+			$own = FFBooking_Mail_Texts::paragraphs( $own, 'margin:0 0 6px;' );
+			return $with_logo ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:12px 0 0;">' . $own . '</td></tr></table>' : $own;
+		}
+		if ( $with_logo ) {
+			return '';
 		}
 
 		$site = (string) get_bloginfo( 'name' );
@@ -809,7 +919,7 @@ class FFBooking_Mailer {
 	}
 
 	/**
-	 * Angaben fuer Kalenderdatei und Outlook-Link.
+	 * Angaben fuer Kalenderdatei und Kalender-Links.
 	 *
 	 * @param array $booking Buchung.
 	 * @param array $event   Termintyp.
@@ -842,16 +952,73 @@ class FFBooking_Mailer {
 	}
 
 	/**
-	 * Link "In Outlook eintragen". Nichts geht an Microsoft, bevor die Endkund*in klickt.
+	 * Start und Ende einer Buchung als Zeitstempel. Ohne Ende gilt der Start.
+	 *
+	 * @param array $booking Buchung.
+	 * @return int[]
+	 */
+	protected static function start_end( $booking ) {
+		$start = strtotime( $booking['start_utc'] . ' UTC' );
+
+		return array( $start, ! empty( $booking['end_utc'] ) ? strtotime( $booking['end_utc'] . ' UTC' ) : $start );
+	}
+
+	/**
+	 * Link "Google" zum Eintragen. Nichts geht an Google, bevor die Endkund*in klickt.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $event   Termintyp.
+	 * @return string
+	 */
+	public static function google_url( $booking, $event ) {
+		$details             = self::calendar_details( $booking, $event );
+		list( $start, $end ) = self::start_end( $booking );
+
+		$params = array(
+			'action'   => 'TEMPLATE',
+			'text'     => $details['summary'],
+			'dates'    => gmdate( 'Ymd\THis\Z', $start ) . '/' . gmdate( 'Ymd\THis\Z', $end ),
+			// Google zeigt die Beschreibung als HTML. Umbrueche als <br>, siehe microsoft_url().
+			'details'  => str_replace( array( "\r\n", "\n", "\r" ), '<br>', $details['description'] ),
+			'location' => $details['location'],
+		);
+
+		return 'https://calendar.google.com/calendar/render?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
+	}
+
+	/**
+	 * Link "Outlook" zum Eintragen, fuer private Konten (outlook.com, hotmail, live).
 	 *
 	 * @param array $booking Buchung.
 	 * @param array $event   Termintyp.
 	 * @return string
 	 */
 	public static function outlook_url( $booking, $event ) {
-		$details = self::calendar_details( $booking, $event );
-		$start   = strtotime( $booking['start_utc'] . ' UTC' );
-		$end     = ! empty( $booking['end_utc'] ) ? strtotime( $booking['end_utc'] . ' UTC' ) : $start;
+		return self::microsoft_url( 'outlook.live.com', $booking, $event );
+	}
+
+	/**
+	 * Link "Microsoft 365" zum Eintragen, fuer Konten von Firmen und Schulen.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $event   Termintyp.
+	 * @return string
+	 */
+	public static function microsoft365_url( $booking, $event ) {
+		return self::microsoft_url( 'outlook.office.com', $booking, $event );
+	}
+
+	/**
+	 * Adresse zum Eintragen in Outlook im Web. Nichts geht an Microsoft, bevor die Endkund*in klickt.
+	 *
+	 * @param string $host    outlook.live.com oder outlook.office.com.
+	 * @param array  $booking Buchung.
+	 * @param array  $event   Termintyp.
+	 * @return string
+	 */
+	protected static function microsoft_url( $host, $booking, $event ) {
+		$details             = self::calendar_details( $booking, $event );
+		list( $start, $end ) = self::start_end( $booking );
 
 		$params = array(
 			'path'     => '/calendar/action/compose',
@@ -864,7 +1031,7 @@ class FFBooking_Mailer {
 			'body'     => str_replace( array( "\r\n", "\n", "\r" ), '<br>', $details['description'] ),
 		);
 
-		return 'https://outlook.live.com/calendar/0/deeplink/compose?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
+		return 'https://' . $host . '/calendar/0/deeplink/compose?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
 	}
 
 	/**
@@ -876,7 +1043,8 @@ class FFBooking_Mailer {
 	 *
 	 * @param array  $booking Buchung.
 	 * @param array  $event   Termintyp.
-	 * @param string $method  REQUEST oder CANCEL.
+	 * @param string $method  REQUEST oder CANCEL im Anhang der Mails, PUBLISH beim Abruf ueber den Link
+	 *                        (FFBooking_Calendar_File).
 	 * @return string
 	 */
 	public static function ics_content( $booking, $event, $method = 'REQUEST' ) {
@@ -1193,10 +1361,13 @@ class FFBooking_Mailer {
 				if ( '' !== $meet ) {
 					$block .= self::button( $meet, __( 'Join video call', 'fines-finest-booking' ) );
 				}
-				$block .= '<p>' . esc_html__( 'The appointment is attached as a calendar file so you can add it to your calendar.', 'fines-finest-booking' );
 				// Nur in der Bestaetigung: Nach dem Verschieben legte der Klick einen zweiten Eintrag an, der alte bliebe.
-				if ( 'confirmation' === $mail_key && '' !== $values['outlook_link'] ) {
-					$block .= '<br>' . self::link( $values['outlook_link'], __( 'Add to Outlook calendar', 'fines-finest-booking' ) );
+				$links  = 'confirmation' === $mail_key ? self::calendar_links( $values ) : '';
+				$block .= '<p>';
+				if ( '' !== $links ) {
+					$block .= esc_html__( 'The appointment is also attached as a calendar file. It works in any calendar.', 'fines-finest-booking' ) . '<br>' . $links;
+				} else {
+					$block .= esc_html__( 'The appointment is attached as a calendar file so you can add it to your calendar.', 'fines-finest-booking' );
 				}
 				$block .= '</p>';
 				$block .= '<p>' . self::cancel_line( $booking, $event, 'confirmation' ) . '</p>';
@@ -1261,6 +1432,38 @@ class FFBooking_Mailer {
 			$event,
 			$values
 		);
+	}
+
+	/**
+	 * Kalender in der Zeile "In Kalender eintragen", Platzhalter => Name. Die Namen sind Marken und bleiben unuebersetzt.
+	 */
+	const CALENDARS = array(
+		'google_link'       => 'Google',
+		'apple_link'        => 'Apple',
+		'outlook_link'      => 'Outlook',
+		'microsoft365_link' => 'Microsoft 365',
+	);
+
+	/**
+	 * Zeile "In Kalender eintragen" mit einem Textlink je Kalender.
+	 *
+	 * @param array $values Rohe Platzhalterwerte.
+	 * @return string HTML, leer ohne Links.
+	 */
+	protected static function calendar_links( $values ) {
+		$links = array();
+		foreach ( self::CALENDARS as $key => $name ) {
+			// Ein Filter auf die Platzhalter kann einen Kalender leeren, dann fehlt er in der Zeile.
+			if ( ! empty( $values[ $key ] ) ) {
+				$links[] = self::link( $values[ $key ], $name );
+			}
+		}
+		if ( ! $links ) {
+			return '';
+		}
+
+		/* translators: %s: links with the names of the calendars, e.g. "Google · Apple · Outlook" */
+		return sprintf( esc_html__( 'Add to calendar: %s', 'fines-finest-booking' ), implode( ' · ', $links ) );
 	}
 
 	/**

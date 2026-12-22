@@ -86,6 +86,7 @@ class FFBooking_Mails_Admin {
 		$font    = (string) ffbooking_get_setting( 'mail_font', 'helvetica' );
 		$corners = (string) ffbooking_get_setting( 'mail_corners', 'round' );
 		$footer  = (string) ffbooking_get_setting( 'mail_footer', '' );
+		$logo    = FFBooking_Mailer::logo_position();
 		?>
 		<h3><?php esc_html_e( 'Look of the emails', 'fines-finest-booking' ); ?></h3>
 		<table class="form-table" role="presentation" data-ffb-mail-design>
@@ -112,6 +113,28 @@ class FFBooking_Mails_Admin {
 				</td>
 			</tr>
 			<tr>
+				<th scope="row"><?php esc_html_e( 'Logo in the emails', 'fines-finest-booking' ); ?></th>
+				<td>
+					<fieldset class="ffb-choice">
+						<legend class="screen-reader-text"><?php esc_html_e( 'Logo in the emails', 'fines-finest-booking' ); ?></legend>
+						<label><input type="radio" name="ffb[mail_logo_position]" value="top" <?php checked( 'bottom' !== $logo ); ?>> <?php esc_html_e( 'At the top', 'fines-finest-booking' ); ?></label>
+						<label><input type="radio" name="ffb[mail_logo_position]" value="bottom" <?php checked( 'bottom' === $logo ); ?>> <?php esc_html_e( 'At the bottom', 'fines-finest-booking' ); ?></label>
+					</fieldset>
+					<p class="description">
+					<?php
+					echo wp_kses(
+						sprintf(
+							/* translators: %s: link to the tab "Design" */
+							__( 'At the bottom it replaces the name of the website, your own footer follows below it. The logo links to your website. You choose it in the tab %s.', 'fines-finest-booking' ),
+							'<a href="#ffb-tab-design">' . esc_html__( 'Design', 'fines-finest-booking' ) . '</a>'
+						),
+						array( 'a' => array( 'href' => array() ) )
+					);
+					?>
+					</p>
+				</td>
+			</tr>
+			<tr>
 				<th scope="row">
 					<label for="ffb-mailfooter"><?php esc_html_e( 'Footer', 'fines-finest-booking' ); ?></label>
 					<?php self::question( __( 'Business emails may need legal details such as company name and address, depending on the legal form. The plugin does not check this.', 'fines-finest-booking' ) ); ?>
@@ -119,7 +142,7 @@ class FFBooking_Mails_Admin {
 				<td>
 					<?php self::toolbar( false ); ?>
 					<textarea id="ffb-mailfooter" name="ffb[mail_footer]" rows="3" class="large-text ffb-mail-text" placeholder="<?php echo esc_attr( wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ) ); ?>"><?php echo esc_textarea( FFBooking_Mail_Texts::for_field( $footer ) ); ?></textarea>
-					<p class="description"><?php esc_html_e( 'Signature, imprint or contact. Empty shows the name of the website.', 'fines-finest-booking' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Signature, imprint or contact. Empty shows the name of the website or the logo, if it is at the bottom.', 'fines-finest-booking' ); ?></p>
 				</td>
 			</tr>
 		</table>
@@ -831,6 +854,9 @@ class FFBooking_Mails_Admin {
 				}
 				if ( isset( $design['mail_corners'] ) ) {
 					$value['mail_corners'] = 'square' === $design['mail_corners'] ? 'square' : 'round';
+				}
+				if ( isset( $design['mail_logo_position'] ) ) {
+					$value['mail_logo_position'] = FFBooking_Mailer::clean_logo_position( $design['mail_logo_position'] );
 				}
 				if ( isset( $design['mail_footer'] ) && is_scalar( $design['mail_footer'] ) ) {
 					$value['mail_footer'] = FFBooking_Mail_Texts::sanitize_text( $design['mail_footer'] );

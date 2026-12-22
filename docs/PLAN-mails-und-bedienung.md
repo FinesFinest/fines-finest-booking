@@ -31,7 +31,7 @@ Fünfte Runde (Fine, 04.12.2026):
 - Brevo-Vorlagen nur für die Mails an die Endkund*in. Die drei Mails an die Betreiber*in bleiben Plugin-Mails mit bearbeitbaren Texten.
 - Link zur Google-Bewertung: https://share.google/FSGKjoGcEkldpiQUQ (im Klicktest prüfen, ob er direkt zum Bewertungsfenster führt).
 - Das Feedback-Formular baut Fine (BP-57).
-- Kein Knopf „In Google Kalender eintragen“. In der Bestätigung stehen der Outlook-Link und die Kalenderdatei.
+- Kein Knopf „In Google Kalender eintragen“. In der Bestätigung stehen der Outlook-Link und die Kalenderdatei. (Stand 1.9. Überholt am 22.12.2026, siehe „Nachtrag 22.12.2026“ beim Kalender-Link.)
 
 ## Wer bekommt wann welche E-Mail
 
@@ -87,7 +87,7 @@ Sicherheit: Texte gehen beim Speichern durch `wp_kses()` mit einer eigenen, noch
 | `{alter_termin}` | Datum und Uhrzeit vor dem Verschieben | nur Verschoben | `params.ALTER_TERMIN` |
 | `{email}`, `{telefon}`, `{quelle}`, `{antworten}` | Angaben der Buchung | nur Mails an die Betreiber*in | `params.EMAIL` usw. |
 | Kalenderdatei | `.ics` | Anhang wie heute | Anhang `attachment` mit `content` (base64) und `name` |
-| Kalender-Knopf | Link zu Outlook (kein Google-Knopf, Fines Entscheidung) | im festen Teil | `params.OUTLOOK_LINK` |
+| Kalender-Knopf | Textlinks zu Google, Apple, Outlook, Microsoft 365 (seit 22.12.2026, vorher nur Outlook) | im festen Teil | `params.GOOGLE_LINK`, `params.APPLE_LINK`, `params.OUTLOOK_LINK`, `params.MICROSOFT365_LINK` |
 
 Unbekannte Platzhalter bleiben stehen und die Vorschau markiert sie rot, damit Tippfehler auffallen. `{antworten}` enthält Text der Endkund*in und geht deshalb nur an die Betreiber*in.
 
@@ -164,6 +164,12 @@ Hinweis im Reiter, ehrlich formuliert: Bei Brevo zählt Brevo Öffnungen und Kli
 ### Kalender-Knöpfe in der Bestätigung
 
 Unter dem Termin-Block ein Textlink „In Outlook eintragen“ (`outlook.live.com/calendar/0/deeplink/compose` mit Titel, Zeit, Ort, Beschreibung). Kein Google-Knopf (Vorschlag der Gegenprüfung, Fine hat zugestimmt). Die Endkund*in steht schon als Gast im Google-Termin (`attendees` in `class-ffb-google.php`), Google trägt den Termin bei vielen Gmail-Nutzer*innen selbst ein. Ein Knopf würde einen zweiten Eintrag erzeugen, der beim Verschieben und Absagen stehen bleibt. Die Kalenderdatei bleibt im Anhang. Keine Daten gehen an Google oder Microsoft, bevor die Endkund*in klickt. In der readme bei „External services“ ergänzen.
+
+Nachtrag 22.12.2026 (Version 1.10): Fine will den Termin in allen gängigen Kalendern eintragen können, also auch mit Google-Link.
+- In der Bestätigung steht „In Kalender eintragen:“ mit Google, Apple, Outlook und Microsoft 365. In „Verschoben“ steht weiter keiner der Links.
+- Apple hat keine Webadresse zum Eintragen. Der Link ruft die Kalenderdatei auf der eigenen Website ab: `?ffbooking_ics=<Schlüssel>`, Klasse `FFBooking_Calendar_File`, METHOD:PUBLISH, gleiche UID wie im Anhang.
+- Bekannte Folge: Wer Gmail nutzt und schon als Gast im Google-Termin steht, kann nach dem Klick zwei Einträge haben. Der selbst eingetragene bleibt beim Verschieben und Absagen stehen.
+- Möglicher Ausweg, nicht gebaut: den Google-Link weglassen, wenn der Termin im verbundenen Google Kalender liegt und die Adresse auf gmail.com oder googlemail.com endet. Google-Konten mit eigener Domain erkennt das Plugin nicht.
 
 ### Termin verschieben
 

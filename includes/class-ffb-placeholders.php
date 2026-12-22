@@ -23,7 +23,7 @@ class FFBooking_Placeholders {
 	 *
 	 * @var string[]
 	 */
-	protected static $url_keys = array( 'meet_link', 'absage_link', 'verschieben_link', 'buchungsseite', 'outlook_link' );
+	protected static $url_keys = array( 'meet_link', 'absage_link', 'verschieben_link', 'buchungsseite', 'google_link', 'apple_link', 'outlook_link', 'microsoft365_link' );
 
 	/**
 	 * Platzhalter mit Angaben der buchenden Person, die nur die Betreiber*in bekommt.
@@ -44,7 +44,7 @@ class FFBooking_Placeholders {
 	 * Platzhalter im Text. Gross- und Kleinschreibung, Bindestrich statt Unterstrich und Leerzeichen
 	 * in der Klammer zaehlen nicht: {Vorname}, {meet-link} und { vorname } gelten wie {vorname}, {meet_link}.
 	 */
-	const PATTERN = '/\{\s*([A-Za-z][A-Za-z_\-]*)\s*\}/';
+	const PATTERN = '/\{\s*([A-Za-z][A-Za-z0-9_\-]*)\s*\}/';
 
 	/**
 	 * Name eines Platzhalters in der gespeicherten Schreibweise.
@@ -66,7 +66,7 @@ class FFBooking_Placeholders {
 		$names = array( 'vorname', 'name', 'termintyp', 'datum', 'uhrzeit', 'dauer', 'wann', 'ort', 'meet_link', 'absage_link', 'verschieben_link', 'buchungsseite', 'website' );
 
 		if ( 'confirmation' === $mail_key ) {
-			$names[] = 'outlook_link';
+			array_push( $names, 'google_link', 'apple_link', 'outlook_link', 'microsoft365_link' );
 		}
 		if ( in_array( $mail_key, array( 'cancellation', 'operator_cancellation' ), true ) ) {
 			$names[] = 'nachricht';
@@ -101,7 +101,10 @@ class FFBooking_Placeholders {
 			'verschieben_link' => __( 'Reschedule link', 'fines-finest-booking' ),
 			'buchungsseite'    => __( 'Booking page', 'fines-finest-booking' ),
 			'website'          => __( 'Website name', 'fines-finest-booking' ),
+			'google_link'      => __( 'Google calendar link', 'fines-finest-booking' ),
+			'apple_link'       => __( 'Apple calendar link', 'fines-finest-booking' ),
 			'outlook_link'     => __( 'Outlook calendar link', 'fines-finest-booking' ),
+			'microsoft365_link' => __( 'Microsoft 365 calendar link', 'fines-finest-booking' ),
 			'nachricht'        => __( 'Message from the host', 'fines-finest-booking' ),
 			'alter_termin'     => __( 'Previous appointment', 'fines-finest-booking' ),
 			'email'            => __( 'Email', 'fines-finest-booking' ),
@@ -143,11 +146,22 @@ class FFBooking_Placeholders {
 			'verschieben_link' => ! empty( $booking['token'] ) ? FFBooking_Mailer::reschedule_url( $booking ) : '',
 			'buchungsseite'    => self::booking_page(),
 			'website'          => wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ),
-			// Nur fuer die Bestaetigung. In spaeteren Mails legte der Link einen zweiten Kalendereintrag an.
-			'outlook_link'     => 'confirmation' === $mail_key && '' !== $start ? FFBooking_Mailer::outlook_url( $booking, $event ) : '',
+			// Nur fuer die Bestaetigung, siehe unten.
+			'google_link'      => '',
+			'apple_link'       => '',
+			'outlook_link'     => '',
+			'microsoft365_link' => '',
 			'nachricht'        => '',
 			'alter_termin'     => '',
 		);
+
+		// Kalender-Links nur in der Bestaetigung. In spaeteren Mails legte der Klick einen zweiten Eintrag an.
+		if ( 'confirmation' === $mail_key && '' !== $start ) {
+			$values['google_link']       = FFBooking_Mailer::google_url( $booking, $event );
+			$values['apple_link']        = FFBooking_Calendar_File::url( $booking );
+			$values['outlook_link']      = FFBooking_Mailer::outlook_url( $booking, $event );
+			$values['microsoft365_link'] = FFBooking_Mailer::microsoft365_url( $booking, $event );
+		}
 
 		if ( isset( $extra['message'] ) ) {
 			$values['nachricht'] = trim( (string) $extra['message'] );
@@ -279,7 +293,7 @@ class FFBooking_Placeholders {
 	 * Link fuer eine Brevo-Vorlage: nur http und https, sonst leer. Der Rest bleibt, wie er ist.
 	 *
 	 * esc_url() macht aus "&" ein "&#038;", esc_url() und esc_url_raw() entfernen beide kodierte Umbrueche
-	 * (%0A). Der Outlook-Link braucht beides unveraendert. Zeichen, die aus einem href ausbrechen koennten
+	 * (%0A). Die Kalender-Links brauchen beides unveraendert. Zeichen, die aus einem href ausbrechen koennten
 	 * (Anfuehrungszeichen, spitze Klammern, Leerraum, Steuerzeichen), werden prozentkodiert.
 	 *
 	 * @param string $url Adresse.

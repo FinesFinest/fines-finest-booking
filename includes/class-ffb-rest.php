@@ -403,12 +403,22 @@ class FFBooking_Rest {
 		 *
 		 * @param int $limit Ab Werk 120.
 		 */
-		$limit = (int) apply_filters( 'ffbooking_slots_rate_limit', self::SLOTS_LIMIT );
+		return self::check_window_limit( 'slots', (int) apply_filters( 'ffbooking_slots_rate_limit', self::SLOTS_LIMIT ) );
+	}
+
+	/**
+	 * Limit je Adresse in zehn Minuten, mit eigenem Zaehler je Zweck.
+	 *
+	 * @param string $name  Zweck: slots (freie Zeiten) oder ics (Kalenderdatei).
+	 * @param int    $limit Abrufe in zehn Minuten, 0 schaltet das Limit ab.
+	 * @return true|WP_Error
+	 */
+	public static function check_window_limit( $name, $limit ) {
 		if ( $limit <= 0 ) {
 			return true;
 		}
 
-		$key   = 'ffbooking_rl_slots_' . substr( hash_hmac( 'sha256', self::client_ip(), self::secret() ), 0, 32 );
+		$key   = 'ffbooking_rl_' . $name . '_' . substr( hash_hmac( 'sha256', self::client_ip(), self::secret() ), 0, 32 );
 		$now   = time();
 		$state = get_transient( $key );
 		// Beginn des Fensters und Zaehler. So faengt das Fenster nicht mit jedem Abruf neu an.

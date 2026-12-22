@@ -383,6 +383,37 @@ class FFBooking_Shortcode {
 	}
 
 	/**
+	 * Schlanke Seite mit einem Hinweis, im Aussehen der Absage-Seite. Kopfzeilen und Status setzt der Aufrufer.
+	 *
+	 * @param string $title   Titel.
+	 * @param string $message Hinweis.
+	 */
+	public static function note_page( $title, $message ) {
+		self::enqueue();
+		wp_add_inline_style( 'ffbooking-frontend', 'body{margin:0;padding:3rem 1.25rem;background:' . ffbooking_get_color( 'color_bg_deep' ) . ';}.ffb{max-width:560px;margin:0 auto;}' );
+		?>
+<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+<head>
+	<meta charset="<?php bloginfo( 'charset' ); ?>">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex, nofollow">
+	<title>
+	<?php
+	/* translators: 1: page title like "Cancel appointment", 2: site name */
+	echo esc_html( sprintf( __( '%1$s - %2$s', 'fines-finest-booking' ), $title, wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ) ) );
+	?>
+	</title>
+	<?php wp_print_styles( array( 'ffbooking-frontend' ) ); ?>
+</head>
+<body>
+	<div class="ffb ffb-note"><?php echo esc_html( $message ); ?></div>
+</body>
+</html>
+		<?php
+	}
+
+	/**
 	 * Termintypen auf der eingetragenen Buchungsseite, fuer den Wechsel beim Verschieben ausserhalb der Seite.
 	 *
 	 * Liest den Shortcode aus dem Inhalt der Seite. Steht er dort nicht (etwa in einem Builder-Baustein),

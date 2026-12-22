@@ -822,10 +822,12 @@
 					body.append( 'design[' + name + ']', feld.value );
 				}
 			} );
-			var ecke = form.querySelector( '[name="ffb[mail_corners]"]:checked' );
-			if ( ecke ) {
-				body.append( 'design[mail_corners]', ecke.value );
-			}
+			[ 'mail_corners', 'mail_logo_position' ].forEach( function ( name ) {
+				var wahl = form.querySelector( '[name="ffb[' + name + ']"]:checked' );
+				if ( wahl ) {
+					body.append( 'design[' + name + ']', wahl.value );
+				}
+			} );
 		}
 		return body;
 	}

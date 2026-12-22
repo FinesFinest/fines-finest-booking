@@ -559,7 +559,7 @@ class FFBooking_Brevo_Mails {
 	 */
 	public static function to_params( $text ) {
 		return (string) preg_replace_callback(
-			'/\{([a-z_]+)\}/',
+			'/\{([a-z0-9_]+)\}/',
 			static function ( $m ) {
 				return '{{ params.' . strtoupper( $m[1] ) . ' }}';
 			},
@@ -590,7 +590,8 @@ class FFBooking_Brevo_Mails {
 		$font    = FFBooking_Mailer::font_stack();
 		$radius  = FFBooking_Mailer::radius( 'card' );
 		$bradius = FFBooking_Mailer::radius( 'button' );
-		$logo    = ffbooking_logo_url( 'medium' );
+		$logo    = FFBooking_Mailer::logo_html();
+		$bottom  = '' !== $logo && 'bottom' === FFBooking_Mailer::logo_position();
 		$site    = FFBooking_Mailer::from_name();
 
 		$p   = 'margin:0 0 16px;';
@@ -637,10 +638,18 @@ class FFBooking_Brevo_Mails {
 		}
 
 		if ( in_array( $key, array( 'confirmation', 'rescheduled' ), true ) ) {
-			$out .= '<p style="' . $p . '">' . esc_html__( 'The appointment is attached as a calendar file so you can add it to your calendar.', 'fines-finest-booking' );
-			// Wie in der Plugin-Mail: Outlook-Link nur in der Bestaetigung.
+			$out .= '<p style="' . $p . '">';
+			// Wie in der Plugin-Mail: Kalender-Links nur in der Bestaetigung.
 			if ( 'confirmation' === $key ) {
-				$out .= '<br>' . $a( '{{ params.OUTLOOK_LINK }}', __( 'Add to Outlook calendar', 'fines-finest-booking' ) );
+				$calendars = array();
+				foreach ( FFBooking_Mailer::CALENDARS as $placeholder => $name ) {
+					$calendars[] = $a( '{{ params.' . strtoupper( $placeholder ) . ' }}', $name );
+				}
+				$out .= esc_html__( 'The appointment is also attached as a calendar file. It works in any calendar.', 'fines-finest-booking' ) . '<br>'
+					/* translators: %s: links with the names of the calendars, e.g. "Google · Apple · Outlook" */
+					. sprintf( esc_html__( 'Add to calendar: %s', 'fines-finest-booking' ), implode( ' · ', $calendars ) );
+			} else {
+				$out .= esc_html__( 'The appointment is attached as a calendar file so you can add it to your calendar.', 'fines-finest-booking' );
 			}
 			$out .= '</p>';
 		}
@@ -667,14 +676,16 @@ class FFBooking_Brevo_Mails {
 		}
 
 		// Fusszeile wie in der Plugin-Mail: eigener Text aus den Einstellungen, sonst der Name der Website als Link.
+		// Steht das Logo unten, ersetzt es den Namen, der eigene Text folgt darunter.
 		$own_footer = FFBooking_Mail_Texts::sanitize_text( (string) ffbooking_get_setting( 'mail_footer', '' ) );
-		$footer     = '' !== $own_footer
-			? FFBooking_Mail_Texts::paragraphs( $own_footer, 'margin:0 0 8px;' )
-			: $a( esc_url( home_url() ), '' !== trim( $site ) ? $site : __( 'Website', 'fines-finest-booking' ) );
+		if ( '' !== $own_footer ) {
+			$footer = FFBooking_Mail_Texts::paragraphs( $own_footer, 'margin:0 0 8px;' );
+			$footer = $bottom ? $logo . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:12px 0 0;">' . $footer . '</td></tr></table>' : $footer;
+		} else {
+			$footer = $bottom ? $logo : $a( esc_url( home_url() ), '' !== trim( $site ) ? $site : __( 'Website', 'fines-finest-booking' ) );
+		}
 
-		$logo_row = '' !== $logo
-			? '<tr><td style="padding:28px 32px 0;"><img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $site ) . '" style="display:block;max-width:200px;max-height:64px;width:auto;height:auto;border:0;"></td></tr>'
-			: '';
+		$logo_row = '' !== $logo && ! $bottom ? '<tr><td style="padding:28px 32px 0;">' . $logo . '</td></tr>' : '';
 
 		return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>'
 			. '<body style="margin:0;padding:0;background:' . esc_attr( $bg ) . ';color:' . esc_attr( $text ) . ';">'

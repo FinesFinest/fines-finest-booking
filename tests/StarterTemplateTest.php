@@ -54,15 +54,16 @@ class StarterTemplateTest extends FFBooking_Brevo_Test_Case {
 	}
 
 	/**
-	 * Zeitzone in Worten, Fusszeile aus den Einstellungen, Outlook-Link nur in der Bestaetigung.
+	 * Zeitzone in Worten, Fusszeile aus den Einstellungen, Kalender-Links nur in der Bestaetigung.
 	 */
 	public function test_inhalt_der_startvorlage() {
 		$html = FFBooking_Brevo_Mails::start_template_html( 'confirmation' );
 		$this->assertStringContainsString( '{{ params.DATUM }}, {{ params.UHRZEIT }} (Berlin time)', $html );
-		$this->assertStringContainsString( '{{ params.OUTLOOK_LINK }}', $html );
+		foreach ( array( 'GOOGLE_LINK' => 'Google', 'APPLE_LINK' => 'Apple', 'OUTLOOK_LINK' => 'Outlook', 'MICROSOFT365_LINK' => 'Microsoft 365' ) as $param => $name ) {
+			$this->assertMatchesRegularExpression( '#<a href="\{\{ params\.' . $param . ' \}\}"[^>]*>' . $name . '</a>#', $html );
+			$this->assertStringNotContainsString( $param, FFBooking_Brevo_Mails::start_template_html( 'rescheduled' ) );
+		}
 		$this->assertStringContainsString( '>Fines Finest</a>', $html, 'Ohne eigene Fusszeile der Name der Website.' );
-
-		$this->assertStringNotContainsString( '{{ params.OUTLOOK_LINK }}', FFBooking_Brevo_Mails::start_template_html( 'rescheduled' ) );
 
 		$GLOBALS['ffbooking_test_settings']['mail_footer'] = "Fines Finest\nMusterstr. 1, Berlin";
 		$html = FFBooking_Brevo_Mails::start_template_html( 'reminder' );

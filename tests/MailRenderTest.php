@@ -50,8 +50,7 @@ class MailRenderTest extends TestCase {
 		$this->assertStringContainsString( '30 minutes', $mail['html'] );
 		$this->assertStringContainsString( 'Join video call', $mail['html'] );
 		$this->assertStringContainsString( 'ffbooking_cancel=' . str_repeat( 'a', 48 ), $mail['html'] );
-		$this->assertStringContainsString( 'Add to Outlook calendar', $mail['html'] );
-		$this->assertStringNotContainsString( 'calendar.google.com', $mail['html'], 'Kein Google-Knopf.' );
+		$this->assertStringContainsString( 'Add to calendar: <a href="https://calendar.google.com/', $mail['html'] );
 		$this->assertStringContainsString( 'See you then.', $mail['html'] );
 
 		// Reihenfolge: Text oben, fester Teil, Text unten.

@@ -60,6 +60,7 @@ require_once FFBOOKING_DIR . 'includes/class-ffb-mailer.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-brevo-mails.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-rest.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-shortcode.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-calendar-file.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-cron.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-privacy.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-admin.php';
@@ -97,6 +98,7 @@ function ffbooking_init() {
 		FFBooking_Brevo_Mails::init();
 	}
 	FFBooking_Shortcode::init();
+	FFBooking_Calendar_File::init();
 	FFBooking_Campaign::init();
 	// Einrichtung per Link: eigene Seite ohne Anmeldung, braucht keine Tabellen.
 	FFBooking_Setup_Page::init();
@@ -231,6 +233,8 @@ function ffbooking_default_settings() {
 		'mail_footer'           => '',
 		'mail_font'             => 'helvetica',
 		'mail_corners'          => 'round',
+		// Logo in den Mails: top (oben, wie bis 1.9) oder bottom (im Fuss, statt des Namens der Website).
+		'mail_logo_position'    => 'top',
 		// Technische Hinweise (Google-Stoerung, Brevo-Fehler) gehen hierhin, nicht an die Betreiber*in.
 		'tech_email'            => get_option( 'admin_email' ),
 	);

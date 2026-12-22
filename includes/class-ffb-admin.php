@@ -544,6 +544,8 @@ class FFBooking_Admin {
 				$clean[ $key ] = array_key_exists( (string) $value, FFBooking_Mailer::fonts() ) ? (string) $value : 'helvetica';
 			} elseif ( 'mail_corners' === $key ) {
 				$clean[ $key ] = 'square' === $value ? 'square' : 'round';
+			} elseif ( 'mail_logo_position' === $key ) {
+				$clean[ $key ] = FFBooking_Mailer::clean_logo_position( $value );
 			} elseif ( in_array( $key, array( 'privacy_url', 'booking_page_url' ), true ) ) {
 				$clean[ $key ] = esc_url_raw( $value );
 			} elseif ( 0 === strpos( $key, 'color_' ) ) {
@@ -2999,7 +3001,7 @@ class FFBooking_Admin {
 				echo wp_kses(
 					sprintf(
 						/* translators: %s: link to the tab "Emails" */
-						__( 'Logo and colours also apply to the emails. Font, corners and footer of the emails are in the tab %s.', 'fines-finest-booking' ),
+						__( 'Logo and colours also apply to the emails. Position of the logo, font, corners and footer of the emails are in the tab %s.', 'fines-finest-booking' ),
 						'<a href="#ffb-tab-mails">' . esc_html__( 'Emails', 'fines-finest-booking' ) . '</a>'
 					),
 					array( 'a' => array( 'href' => array() ) )
@@ -3022,7 +3024,7 @@ class FFBooking_Admin {
 							</div>
 							<button type="button" class="button" id="ffb-logo-choose"><?php esc_html_e( 'Choose logo', 'fines-finest-booking' ); ?></button>
 							<button type="button" class="button-link button-link-delete" id="ffb-logo-remove"<?php echo '' === $ffbooking_logo_url ? ' hidden' : ''; ?>><?php esc_html_e( 'Remove logo', 'fines-finest-booking' ); ?></button>
-							<p class="description"><?php esc_html_e( 'From your media library. It appears at the top of every email: confirmation, reminder, cancellation. A PNG or JPG with a transparent or white background works best, about 400 pixels wide.', 'fines-finest-booking' ); ?></p>
+							<p class="description"><?php esc_html_e( 'From your media library. It appears in every email: confirmation, reminder, cancellation. You choose the position, top or bottom, in the tab Emails. Use a PNG or JPG, many mail programs do not show SVG and WebP. A transparent or white background and a width of about 400 pixels work best.', 'fines-finest-booking' ); ?></p>
 							<p class="description"><?php esc_html_e( 'The logo in the Google Cloud only appears in the Google window where you allow access to your calendar. It does not reach the booking calendar or the emails.', 'fines-finest-booking' ); ?></p>
 						</td>
 					</tr>

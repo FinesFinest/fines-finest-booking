@@ -268,7 +268,7 @@ Bis Version 1.2.6 hieß der Shortcode `[ff_booking]`. Seiten mit dem alten Namen
 
 Logo, Farben und Schriften stellst du unter **Einstellungen → Design** ein. Ab Werk sind die Farben neutral gehalten, damit das Buchungsfeld auf jeder Website erträglich aussieht, bevor du es anpasst. Schriften stehen auf `inherit`, übernehmen also die der Seite. Seit 1.8.0:
 
-- **Logo** aus der Mediathek. Es steht oben in jeder Mail. Mit Haken auch über dem Buchungskalender. Das Logo in der Google Cloud (Branding) gehört nur zum Google-Anmeldefenster und taucht weder im Kalender noch in den Mails auf.
+- **Logo** aus der Mediathek. Es steht oben in jeder Mail, ab 1.10 auf Wunsch unten statt des Website-Namens (**Einstellungen → E-Mails → Logo in den Mails**). Nimm PNG oder JPG, viele Mailprogramme zeigen SVG und WebP nicht. Mit Haken auch über dem Buchungskalender. Das Logo in der Google Cloud (Branding) gehört nur zum Google-Anmeldefenster und taucht weder im Kalender noch in den Mails auf.
 - **Schnellstart**: Hauptfarbe und Seitenhintergrund eintragen, **Alle Farben berechnen** klicken. Das Plugin füllt die neun Farbfelder, danach kannst du jedes einzeln anpassen.
 - Unter jedem Farbfeld steht, wo die Farbe vorkommt.
 - **Vorschau** ganz unten im Reiter: Jede Änderung siehst du sofort. Sie gilt erst nach dem Speichern.

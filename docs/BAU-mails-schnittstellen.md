@@ -77,7 +77,7 @@ Gespeichert werden nur Abweichungen. Leeres Feld heißt Standardtext.
 
 ## FFBooking_Placeholders
 
-Namen ohne Klammern: `vorname`, `name`, `termintyp`, `datum`, `uhrzeit`, `dauer`, `wann`, `ort`, `meet_link`, `absage_link`, `verschieben_link`, `buchungsseite`, `website`. Dazu `outlook_link` (confirmation, rescheduled), `nachricht` (beide Absagen), `alter_termin` (beide Verschoben), `email`, `telefon`, `quelle`, `antworten` (nur Mails an die Betreiber*in).
+Namen ohne Klammern: `vorname`, `name`, `termintyp`, `datum`, `uhrzeit`, `dauer`, `wann`, `ort`, `meet_link`, `absage_link`, `verschieben_link`, `buchungsseite`, `website`. Dazu `google_link`, `apple_link`, `outlook_link`, `microsoft365_link` (nur confirmation, außer `outlook_link` neu seit 1.10), `nachricht` (beide Absagen), `alter_termin` (beide Verschoben), `email`, `telefon`, `quelle`, `antworten` (nur Mails an die Betreiber*in).
 
 - `names( $key )`: Platzhalter einer Mail, in der Reihenfolge für die Leiste. `labels()`: Name => Beschriftung.
 - `values( $booking, $key, $extra )`: rohe Werte. `$extra`: `event`, `message`, `old_booking`, `old_event`, `now`. Filter `ffbooking_placeholder_values`.
@@ -92,8 +92,9 @@ Namen ohne Klammern: `vorname`, `name`, `termintyp`, `datum`, `uhrzeit`, `dauer`
 - `send( $key, $booking, $extra = array() )`: prüft `enabled()`, rendert, verschickt. Rückgabe bool.
 - Wrapper: `send_confirmation( $booking, $event )`, `send_notification( $booking, $event )` (operator_new), `send_reminder( $booking, $event )`, `send_cancellation( $booking, $extra )` mit `by` und `message`, `send_rescheduled( $booking, $old_booking, $extra )`. Beide Absage- und Verschoben-Wrapper schicken auch die Mail an die Betreiber*in, bei `by = operator` keine Absage an sie selbst.
 - `notify_tech( $subject, $message )`: technische Hinweise an `tech_email`, höchstens einmal am Tag je Betreff.
-- Links: `cancel_url()`, `reschedule_url()` (Parameter `ffbooking_reschedule`), `operator_cancel_url()` (Parameter `ffbooking_operator_cancel`, `''` ohne Schlüssel), `outlook_url()`.
-- `ics_content( $booking, $event, $method )`: Kalenderdatei mit SEQUENCE aus `ics_sequence`.
+- Links: `cancel_url()`, `reschedule_url()` (Parameter `ffbooking_reschedule`), `operator_cancel_url()` (Parameter `ffbooking_operator_cancel`, `''` ohne Schlüssel), `outlook_url()`, seit 1.10 `google_url()` und `microsoft365_url()`. Apple: `FFBooking_Calendar_File::url()` (Parameter `ffbooking_ics`).
+- Logo (seit 1.10): `logo_html()` für Plugin-Mail und Startvorlage, `logo_position()` liest `mail_logo_position` (`top` oder `bottom`).
+- `ics_content( $booking, $event, $method )`: Kalenderdatei mit SEQUENCE aus `ics_sequence`. PUBLISH nur beim Abruf über den Link.
 - Gestaltung: `fonts()`, `font_stack()`, `radius( 'card' | 'button' )`, `timezone_label()`.
 
 ### Filter und Aktionen
