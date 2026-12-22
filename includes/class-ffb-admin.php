@@ -386,11 +386,8 @@ class FFBooking_Admin {
 
 				if ( $gesendet ) {
 					update_option( 'ffbooking_mail_tested', time(), false );
-					wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_notice=mail_ok' ) );
-				} else {
-					set_transient( 'ffbooking_admin_error', FFBooking_Mails_Admin::test_mail_failed_text(), 60 );
-					wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_notice=mail_error' ) );
 				}
+				wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-settings&ffbooking_notice=' . self::test_mail_notice( $gesendet ) ) );
 				exit;
 			}
 
@@ -1689,6 +1686,37 @@ class FFBooking_Admin {
 
 
 	/**
+	 * Hinweis nach der Test-Mail: welchen Weg sie genommen hat und was der Versand gemeldet hat.
+	 * Legt die Angaben fuer notices() ab, dort werden sie maskiert.
+	 *
+	 * @param bool $sent Ob wp_mail() den Versand angenommen hat.
+	 * @return string Schluessel des Hinweises.
+	 */
+	protected static function test_mail_notice( $sent ) {
+		$last  = FFBooking_Mailer::last_dispatch();
+		$error = '' !== $last['error']
+			/* translators: %s: error message of the email sending */
+			? sprintf( __( 'Error message: %s', 'fines-finest-booking' ), $last['error'] )
+			: '';
+
+		delete_transient( 'ffbooking_admin_error' );
+
+		if ( ! $sent ) {
+			set_transient( 'ffbooking_admin_error', trim( FFBooking_Mails_Admin::test_mail_failed_text() . ' ' . $error ), 60 );
+			return 'mail_error';
+		}
+
+		if ( 'fallback' === $last['route'] ) {
+			if ( '' !== $error ) {
+				set_transient( 'ffbooking_admin_error', $error, 60 );
+			}
+			return 'mail_ok_fallback';
+		}
+
+		return 'notify' === $last['route'] ? 'mail_ok_notify' : 'mail_ok';
+	}
+
+	/**
 	 * Zeigt Hinweise oben auf der Seite.
 	 */
 	protected static function notices() {
@@ -1712,6 +1740,8 @@ class FFBooking_Admin {
 			'brevo_fields_created' => array( 'success', __( 'Brevo responds. The API key is valid. These missing contact fields were created as text:', 'fines-finest-booking' ) ),
 			'brevo_fields_error' => array( 'warning', __( 'Brevo responds, but the contact fields could not be checked or created. Create them in Brevo under Contacts, Settings, Contact attributes, type Text:', 'fines-finest-booking' ) ),
 			'mail_ok'            => array( 'success', __( 'Test email sent. Check your inbox, including the spam folder.', 'fines-finest-booking' ) ),
+			'mail_ok_notify'     => array( 'success', __( 'Test email sent from your own address. Check your inbox, including the spam folder. The sender there should be your address for notifications. Some email plugins replace it without telling you.', 'fines-finest-booking' ) ),
+			'mail_ok_fallback'   => array( 'warning', __( 'Your own address was rejected. The test email went out the fallback way, from your normal sender address. Check your inbox, including the spam folder.', 'fines-finest-booking' ) ),
 			'mail_error'         => array( 'error', __( 'The test email could not be sent.', 'fines-finest-booking' ) ),
 			'cron_ok'            => array( 'success', __( 'Reminder task has run.', 'fines-finest-booking' ) ),
 			'page_created'       => array( 'success', __( 'Booking page created and saved. Open it from the Pages menu to adjust text and design.', 'fines-finest-booking' ) ),

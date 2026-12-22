@@ -201,18 +201,19 @@ class Pruefrunde191Test extends TestCase {
 		$this->assertContains( 'From: Studio <meldung@example.com>', $mail['headers'] );
 		$this->assertStringContainsString( 'meldung@example.com', $mail['body'] );
 		$this->assertStringNotContainsString( 'termine@example.com', $mail['body'] );
+		$this->assertSame( 'notify', FFBooking_Mailer::last_dispatch()['route'] );
 	}
 
-	public function test_testmail_ohne_eigenen_absender_zeigt_standard() {
+	public function test_testmail_ohne_eigenen_absender_geht_mit_standard_raus() {
 		$this->assertTrue( FFBooking_Mailer::send_test( 'fine@example.com' ) );
 		$mail = end( $GLOBALS['ffbooking_test_mails'] );
 		$this->assertContains( 'From: Studio <termine@example.com>', $mail['headers'] );
-		$this->assertStringContainsString( 'termine@example.com', $mail['body'] );
+		$this->assertSame( 'standard', FFBooking_Mailer::last_dispatch()['route'] );
 
 		$GLOBALS['ffbooking_test_settings']['notify_from_email'] = 'kaputt';
 		FFBooking_Mailer::send_test( 'fine@example.com' );
 		$mail = end( $GLOBALS['ffbooking_test_mails'] );
-		$this->assertStringContainsString( 'termine@example.com', $mail['body'] );
+		$this->assertContains( 'From: Studio <termine@example.com>', $mail['headers'] );
 		$this->assertStringNotContainsString( 'kaputt', $mail['body'] );
 	}
 

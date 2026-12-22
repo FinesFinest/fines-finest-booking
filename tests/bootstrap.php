@@ -467,6 +467,12 @@ function wp_mail( $to, $subject, $message, $headers = '', $attachments = array()
 		foreach ( (array) $headers as $zeile ) {
 			if ( 0 === stripos( (string) $zeile, 'From:' ) && false !== strpos( (string) $zeile, $GLOBALS['ffbooking_test_mail_fail_from'] ) ) {
 				$GLOBALS['ffbooking_test_mail_rejected'][] = $headers;
+				// Wie WordPress: Der Grund geht an den Hook wp_mail_failed.
+				if ( isset( $GLOBALS['ffbooking_test_mail_error'] ) ) {
+					foreach ( (array) ( $GLOBALS['ffbooking_test_hooks']['wp_mail_failed'] ?? array() ) as $hook ) {
+						$hook( new WP_Error( 'wp_mail_failed', $GLOBALS['ffbooking_test_mail_error'] ) );
+					}
+				}
 				return false;
 			}
 		}
