@@ -38,7 +38,7 @@ class NotifyFromTest extends TestCase {
 		$this->assertContains( 'Reply-To: Sophie Beispiel <sophie@example.com>', $mail['headers'] );
 	}
 
-	public function test_mit_einstellung_eigener_absender_und_reply_to_bleibt() {
+	public function test_mit_einstellung_eigener_absender_ohne_fremde_antwortadresse() {
 		$GLOBALS['ffbooking_test_settings']['notify_from_email'] = 'meldung@example.com';
 		$GLOBALS['ffbooking_test_settings']['notify_from_name']  = 'Buchungsmeldung';
 
@@ -47,7 +47,8 @@ class NotifyFromTest extends TestCase {
 			$this->assertSame( 'fine@example.com', $mail['to'], $key );
 			$this->assertContains( 'From: Buchungsmeldung <meldung@example.com>', $mail['headers'], $key );
 			$this->assertNotContains( 'From: Studio <termine@example.com>', $mail['headers'], $key );
-			$this->assertContains( 'Reply-To: Sophie Beispiel <sophie@example.com>', $mail['headers'], $key );
+			$this->assertSame( array(), preg_grep( '/^Reply-To:/i', $mail['headers'] ), $key );
+			$this->assertContains( 'Reply-To: Sophie Beispiel <sophie@example.com>', $mail['fallback']['headers'], $key );
 		}
 	}
 

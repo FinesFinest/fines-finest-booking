@@ -22,6 +22,31 @@ class FFBooking_Mailer {
 	protected static $own_mail = false;
 
 	/**
+	 * Ergebnis des letzten dispatch(), siehe last_dispatch().
+	 *
+	 * @var array
+	 */
+	protected static $last_dispatch = array(
+		'sent'  => false,
+		'route' => '',
+		'error' => '',
+	);
+
+	/**
+	 * Fehlermeldung des letzten gescheiterten wp_mail() waehrend dispatch().
+	 *
+	 * @var string
+	 */
+	protected static $mail_error = '';
+
+	/**
+	 * Vom Plugin gebaute mailto-Links, Link => Adresse. Die Textfassung zeigt dafuer nur die Adresse.
+	 *
+	 * @var array
+	 */
+	protected static $mailto_links = array();
+
+	/**
 	 * Absendername: die Einstellung, sonst der Titel der Website. WordPress liefert den Titel fuer HTML
 	 * maskiert ("Mueller &amp; Co"). In Absender, Kalenderdatei und Betreff steht er als Text, darum zurueckgewandelt.
 	 *
@@ -202,7 +227,10 @@ class FFBooking_Mailer {
 		$label = html_entity_decode( wp_strip_all_tags( $label ), ENT_QUOTES, 'UTF-8' );
 		$label = trim( preg_replace( '/\s+/', ' ', $label ) );
 
-		if ( 0 === stripos( $url, 'mailto:' ) ) {
+		if ( isset( self::$mailto_links[ $url ] ) ) {
+			// Ohne die Kodierung und den Betreff des Links.
+			$url = self::$mailto_links[ $url ];
+		} elseif ( 0 === stripos( $url, 'mailto:' ) ) {
 			$url = substr( $url, 7 );
 		}
 		if ( '' === $label || $label === $url ) {
@@ -216,32 +244,101 @@ class FFBooking_Mailer {
 	 * Verschickt eine eigene HTML-Mail ueber wp_mail().
 	 *
 	 * Die Markierung sorgt dafuer, dass add_plain_text() nur Mails dieses Plugins anfasst.
+	 * Welchen Weg die Mail genommen hat, steht danach in last_dispatch().
 	 *
 	 * @param string     $to          Empfaenger.
 	 * @param string     $subject     Betreff.
 	 * @param string     $html        HTML der Mail.
 	 * @param array      $attachments Anhaenge.
 	 * @param array|null $headers     Header, ohne Angabe die Standard-Header.
+	 * @param array      $fallback    headers und html fuer den Ersatzweg, wenn die eigene Absenderadresse fuer
+	 *                                Benachrichtigungen abgelehnt wird. Ohne Angabe wird nur der Absender getauscht.
 	 * @return bool Ob wp_mail() den Versand angenommen hat.
 	 */
-	public static function dispatch( $to, $subject, $html, $attachments = array(), $headers = null ) {
-		self::$own_mail = true;
-		$headers        = null === $headers ? self::headers() : (array) $headers;
+	public static function dispatch( $to, $subject, $html, $attachments = array(), $headers = null, $fallback = array() ) {
+		self::$own_mail   = true;
+		self::$mail_error = '';
+		$headers          = null === $headers ? self::headers() : (array) $headers;
+
+		// route: notify (eigene Absenderadresse), fallback (Ersatzweg), standard (normaler Absender).
+		$route = self::uses_notify_from( $headers ) ? 'notify' : 'standard';
+		$error = '';
+		$sent  = false;
+
+		add_action( 'wp_mail_failed', array( __CLASS__, 'capture_mail_error' ) );
 
 		try {
 			$sent = (bool) wp_mail( $to, $subject, $html, $headers, $attachments );
 
 			// Mit eigener Absenderadresse fuer Benachrichtigungen abgelehnt (etwa weil das SMTP-Plugin
-			// sie nicht kennt): einmal mit dem normalen Absender, Reply-To und Co. bleiben.
-			$fallback = $sent ? null : self::standard_from_fallback( $headers );
-			if ( null !== $fallback ) {
-				$sent = (bool) wp_mail( $to, $subject, $html, $fallback, $attachments );
+			// sie nicht kennt): einmal mit dem normalen Absender und der Antwortadresse der Person.
+			$retry = $sent ? null : self::standard_from_fallback( $headers );
+			if ( null !== $retry ) {
+				$error            = self::$mail_error;
+				self::$mail_error = '';
+				$route            = 'fallback';
+				$sent             = (bool) wp_mail(
+					$to,
+					$subject,
+					isset( $fallback['html'] ) ? $fallback['html'] : $html,
+					isset( $fallback['headers'] ) ? $fallback['headers'] : $retry,
+					$attachments
+				);
 			}
 
 			return $sent;
 		} finally {
-			self::$own_mail = false;
+			// Bei Erfolg ueber den Ersatzweg zaehlt, warum der erste Versuch scheiterte.
+			self::$last_dispatch = array(
+				'sent'  => $sent,
+				'route' => $route,
+				'error' => $sent ? $error : ( '' !== self::$mail_error ? self::$mail_error : $error ),
+			);
+			self::$own_mail      = false;
+			remove_filter( 'wp_mail_failed', array( __CLASS__, 'capture_mail_error' ) );
 		}
+	}
+
+	/**
+	 * Wie der letzte Versand lief.
+	 *
+	 * @return array sent (bool), route (notify, fallback, standard oder leer), error (Meldung des Versands oder leer).
+	 */
+	public static function last_dispatch() {
+		return self::$last_dispatch;
+	}
+
+	/**
+	 * Merkt sich, was wp_mail() zu einem gescheiterten Versand meldet (Hook wp_mail_failed).
+	 *
+	 * @param WP_Error $error Fehler.
+	 */
+	public static function capture_mail_error( $error ) {
+		if ( self::$own_mail && is_wp_error( $error ) ) {
+			$message          = FFBooking_Mail_Texts::sanitize_line( $error->get_error_message() );
+			self::$mail_error = function_exists( 'mb_substr' ) ? mb_substr( $message, 0, 300 ) : substr( $message, 0, 300 );
+		}
+	}
+
+	/**
+	 * Steht in den Headern die eigene Absenderadresse fuer Benachrichtigungen?
+	 *
+	 * @param array $headers Header.
+	 * @return bool
+	 */
+	protected static function uses_notify_from( array $headers ) {
+		$notify = self::notify_from_email();
+		if ( '' === $notify ) {
+			return false;
+		}
+
+		foreach ( $headers as $line ) {
+			if ( self::from_line_uses( (string) $line, $notify ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -289,29 +386,41 @@ class FFBooking_Mailer {
 	/**
 	 * Testmail aus den Einstellungen.
 	 *
-	 * Gleicher Rahmen wie bei den echten Mails, damit der Spam-Test etwas ueber sie sagt.
-	 * Die Absenderadresse steht drin, weil an ihr die meisten Zustellprobleme haengen.
+	 * Gebaut wie "Neue Buchung" mit den Beispieldaten der Vorschau und ueber denselben Weg verschickt.
+	 * Nur so sagt sie etwas darueber, ob echte Meldungen durch den Spamfilter kommen.
 	 *
 	 * @param string $to Empfaenger.
-	 * @return bool Ob wp_mail() den Versand angenommen hat.
+	 * @return bool Ob wp_mail() den Versand angenommen hat. Den Weg nennt last_dispatch().
 	 */
 	public static function send_test( $to ) {
-		$content  = '<p>' . esc_html__( 'This email comes from the booking plugin. If you can read it, sending works.', 'fines-finest-booking' ) . '</p>';
-		$content .= '<p>' . esc_html__( 'Please also check whether it landed in your spam folder.', 'fines-finest-booking' ) . '</p>';
-		$content .= self::detail_block(
+		self::$last_dispatch = array(
+			'sent'  => false,
+			'route' => '',
+			'error' => '',
+		);
+
+		$event   = array(
+			'id'            => 0,
+			'title'         => __( 'Getting to know each other', 'fines-finest-booking' ),
+			'duration'      => 30,
+			'location'      => 'meet',
+			'location_note' => '',
+			'mail_texts'    => array(),
+			'mail_language' => '',
+		);
+		$booking = FFBooking_Mails_Admin::sample_booking( $event );
+		$mail    = self::render(
+			'operator_new',
+			$booking,
 			array(
-				__( 'Sender address', 'fines-finest-booking' ) => '' !== self::notify_from_email() ? self::notify_from_email() : ffbooking_from_email(),
-				__( 'Sent at', 'fines-finest-booking' )        => self::format_datetime( gmdate( 'Y-m-d H:i:s' ) ) . ' (' . ffbooking_timezone()->getName() . ')',
+				'event' => $event,
+				'to'    => (string) $to,
 			)
 		);
 
-		return self::dispatch(
-			$to,
-			__( 'Test email from Fines Finest Booking', 'fines-finest-booking' ),
-			self::wrap( __( 'Test email', 'fines-finest-booking' ), $content ),
-			array(),
-			self::headers_notify()
-		);
+		$mail['subject'] = '[Test] ' . $mail['subject'];
+
+		return self::deliver( $mail, $booking );
 	}
 
 	/**
@@ -1271,7 +1380,8 @@ class FFBooking_Mailer {
 	 * @param array  $extra    event (Termintyp, sonst gelesen), texts (Felder, die die gespeicherten
 	 *                         Texte ersetzen, fuer die Live-Vorschau), message, old_booking, old_event,
 	 *                         to (anderer Empfaenger, etwa fuer die Test-Mail), now (nur Tests).
-	 * @return array subject, html, text, to, headers, ics (Inhalt oder leer), ics_method, values
+	 * @return array subject, html, text, to, headers, fallback (headers und html fuer den Ersatzweg oder leer),
+	 *               ics (Inhalt oder leer), ics_method, values
 	 *               (rohe Platzhalterwerte fuer Brevo), locale, mail_key.
 	 */
 	public static function render( $mail_key, $booking, $extra = array() ) {
@@ -1309,6 +1419,19 @@ class FFBooking_Mailer {
 
 			$html = self::wrap( $heading, $intro . $parts['block'] . $outro . $parts['actions'] );
 
+			// Mit eigener Absenderadresse steht in Meldungen an die Betreiber*in keine fremde Antwortadresse im
+			// Kopf. Der Ersatzweg hat sie wieder, dort entfaellt darum der Hinweis neben dem Knopf.
+			$operator = FFBooking_Mail_Texts::is_operator( $mail_key );
+			$own_from = $operator && '' !== self::notify_from_email();
+			$fallback = array();
+			if ( $own_from ) {
+				$hint     = self::reply_hint();
+				$fallback = array(
+					'headers' => self::headers_reply_to( $booking ),
+					'html'    => self::wrap( $heading, $intro . str_replace( $hint, '', $parts['block'] ) . $outro . str_replace( $hint, '', $parts['actions'] ) ),
+				);
+			}
+
 			// Bestaetigung und Verschoben tragen den Termin, die Absage nimmt ihn mit METHOD:CANCEL wieder aus dem
 			// Kalender. Wer die Datei der Bestaetigung importiert hat, behielte den Termin sonst.
 			$ics_method = '';
@@ -1325,7 +1448,6 @@ class FFBooking_Mailer {
 			}
 			$ics        = '' !== $ics_method ? self::ics_content( $booking, $ics_event, $ics_method ) : '';
 
-			$operator = FFBooking_Mail_Texts::is_operator( $mail_key );
 			if ( isset( $extra['to'] ) ) {
 				$to = (string) $extra['to'];
 			} else {
@@ -1339,7 +1461,8 @@ class FFBooking_Mailer {
 				'html'       => $html,
 				'text'       => self::html_to_text( $html ),
 				'to'         => $to,
-				'headers'    => $operator ? self::headers_reply_to( $booking, true ) : self::headers(),
+				'headers'    => $own_from ? self::headers_notify() : ( $operator ? self::headers_reply_to( $booking, true ) : self::headers() ),
+				'fallback'   => $fallback,
 				'ics'        => $ics,
 				'ics_method' => $ics_method,
 				'values'     => $values,
@@ -1415,6 +1538,7 @@ class FFBooking_Mailer {
 			case 'operator_new':
 			case 'operator_rescheduled':
 				$block .= self::detail_block( self::operator_rows( $mail_key, $booking, $values ) );
+				$block .= self::reply_block( $booking, $event );
 				$block .= self::button( admin_url( 'admin.php?page=ffbooking-bookings' ), __( 'View bookings', 'fines-finest-booking' ) );
 				$operator_cancel = self::operator_cancel_url( $booking );
 				// Auch in "Verschoben": Wer nach dem Verschieben absagen will, hat sonst nur die alte Mail.
@@ -1425,6 +1549,10 @@ class FFBooking_Mailer {
 						self::link( $operator_cancel, __( 'Cancel appointment', 'fines-finest-booking' ) )
 					) . '</p>';
 				}
+				break;
+
+			case 'operator_cancellation':
+				$block .= self::reply_block( $booking, $event );
 				break;
 		}
 
@@ -1549,7 +1677,7 @@ class FFBooking_Mailer {
 			$rows[] = array( __( 'Previously', 'fines-finest-booking' ), esc_html( $values['alter_termin'] ) );
 		}
 		$rows[] = array( __( 'Name', 'fines-finest-booking' ), esc_html( $values['name'] ) );
-		$rows[] = array( __( 'Email', 'fines-finest-booking' ), '' !== $email ? self::link( 'mailto:' . $email, $email ) : '' );
+		$rows[] = array( __( 'Email', 'fines-finest-booking' ), '' !== $email ? self::link( self::mailto_url( $email ), $email ) : '' );
 		$rows[] = array( __( 'Phone', 'fines-finest-booking' ), esc_html( isset( $booking['phone'] ) ? (string) $booking['phone'] : '' ) );
 		$rows[] = array( __( 'Source', 'fines-finest-booking' ), esc_html( isset( $booking['source'] ) ? (string) $booking['source'] : '' ) );
 
@@ -1567,6 +1695,88 @@ class FFBooking_Mailer {
 		}
 
 		return $rows;
+	}
+
+	/**
+	 * mailto-Link an eine Adresse von Fremden. Adresse und Betreff sind kodiert: ?, &, = und % in der Adresse
+	 * koennen so keine Felder wie cc, bcc oder body anhaengen.
+	 *
+	 * @param string $email   Adresse.
+	 * @param string $subject Betreff oder leer.
+	 * @return string
+	 */
+	public static function mailto_url( $email, $subject = '' ) {
+		$url = 'mailto:' . str_replace( '%40', '@', rawurlencode( (string) $email ) );
+		if ( '' !== $subject ) {
+			$url .= '?subject=' . rawurlencode( FFBooking_Mail_Texts::sanitize_line( $subject ) );
+		}
+
+		self::$mailto_links[ $url ] = (string) $email;
+
+		return $url;
+	}
+
+	/**
+	 * Betreff der Antwort an die buchende Person, in der Sprache ihres Termintyps.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $event   Termintyp.
+	 * @return string
+	 */
+	protected static function reply_subject( $booking, $event ) {
+		$locale   = self::mail_locale( 'confirmation', $event ? $event : null );
+		$switched = false;
+		if ( function_exists( 'switch_to_locale' ) && function_exists( 'determine_locale' ) && determine_locale() !== $locale ) {
+			$switched = switch_to_locale( $locale );
+		}
+
+		try {
+			$title = isset( $event['title'] ) ? trim( wp_specialchars_decode( (string) $event['title'], ENT_QUOTES ) ) : '';
+
+			return sprintf(
+				/* translators: 1: appointment type, 2: date and time. Subject of the reply to the person who booked. */
+				__( 'Appointment: %1$s on %2$s', 'fines-finest-booking' ),
+				'' !== $title ? $title : __( 'Appointment', 'fines-finest-booking' ),
+				self::format_datetime( $booking['start_utc'] )
+			);
+		} finally {
+			if ( $switched && function_exists( 'restore_previous_locale' ) ) {
+				restore_previous_locale();
+			}
+		}
+	}
+
+	/**
+	 * Knopf "Antworten" mit Hinweis fuer die Meldungen an die Betreiber*in. Nur mit eigener Absenderadresse,
+	 * denn nur dann fehlt die Antwortadresse im Kopf.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $event   Termintyp.
+	 * @return string HTML, leer ohne eigene Absenderadresse oder ohne gueltige Adresse der Person.
+	 */
+	protected static function reply_block( $booking, $event ) {
+		$email = isset( $booking['email'] ) ? trim( (string) $booking['email'] ) : '';
+		if ( '' === self::notify_from_email() || ! is_email( $email ) || empty( $booking['start_utc'] ) ) {
+			return '';
+		}
+
+		return self::button( self::mailto_url( $email, self::reply_subject( $booking, $event ) ), __( 'Reply', 'fines-finest-booking' ) )
+			. self::reply_hint();
+	}
+
+	/**
+	 * Hinweis neben dem Knopf "Antworten".
+	 *
+	 * @return string HTML.
+	 */
+	protected static function reply_hint() {
+		return '<p style="font-size:13px;">' . esc_html(
+			sprintf(
+				/* translators: %s: your own sender address for notifications */
+				__( 'The button writes to the person who booked. If you use “Reply” in your email program instead, your answer goes to %s.', 'fines-finest-booking' ),
+				self::notify_from_email()
+			)
+		) . '</p>';
 	}
 
 	/**
@@ -1653,7 +1863,7 @@ class FFBooking_Mailer {
 		}
 
 		$file = '' !== $mail['ics'] ? self::write_ics( $booking, $mail['ics'], $mail['ics_method'] ) : '';
-		$sent = self::dispatch( $mail['to'], $mail['subject'], $mail['html'], $file ? array( $file ) : array(), $mail['headers'] );
+		$sent = self::dispatch( $mail['to'], $mail['subject'], $mail['html'], $file ? array( $file ) : array(), $mail['headers'], isset( $mail['fallback'] ) ? (array) $mail['fallback'] : array() );
 		self::cleanup( $file );
 
 		return $sent;
@@ -1674,7 +1884,7 @@ class FFBooking_Mailer {
 		}
 
 		$file = '' !== $mail['ics'] ? self::write_ics( $booking, $mail['ics'], $mail['ics_method'] ) : '';
-		$sent = self::dispatch( $mail['to'], $mail['subject'], $mail['html'], $file ? array( $file ) : array(), $mail['headers'] );
+		$sent = self::dispatch( $mail['to'], $mail['subject'], $mail['html'], $file ? array( $file ) : array(), $mail['headers'], isset( $mail['fallback'] ) ? (array) $mail['fallback'] : array() );
 		self::cleanup( $file );
 
 		return $sent;
