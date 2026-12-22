@@ -13,6 +13,14 @@ Stand 04.12.2026, Branch `claude/mails-1-fundament-2e2a83`. Pakete 2 bis 4 bauen
 | `operator_new` | Betreiber*in | ja | REQUEST |
 | `operator_rescheduled` | Betreiber*in | ja | REQUEST |
 | `operator_cancellation` | Betreiber*in | ja | CANCEL |
+| `followup` | Endkund*in | ja, ab Werk aus | keine |
+| `request_received` | Endkund*in | nein | keine |
+| `request_declined` | Endkund*in | nein | keine |
+| `request_expired` | Endkund*in | nein | keine |
+| `operator_request` | Betreiber*in | nein | keine |
+| `operator_withdrawn` | Betreiber*in | ja | keine |
+
+`REQUEST_KEYS` (die fünf Anfrage-Mails) gehen nie über Brevo-Vorlagen und zählen nicht in den Einrichtungsstand. `DEFAULT_OFF_KEYS` enthält `followup`. Brevo-Vorlagen gibt es für `FFBooking_Brevo_Mails::KEYS`: `confirmation`, `reminder`, `rescheduled`, `cancellation`, `followup`.
 
 `FFBooking_Mail_Texts::keys()`, `CUSTOMER_KEYS`, `OPERATOR_KEYS`, `SWITCHABLE_KEYS`, `is_operator( $key )`, `is_switchable( $key )`, `label( $key )` (übersetzter Name für die Karte).
 
@@ -186,7 +194,7 @@ Neue Filter und Aktionen:
 |---|---|---|---|
 | `ffbooking_mail_texts_saved` | Aktion | `$event_type_id` (0 global) | Paket 2 löst aus, nachdem die Texte gespeichert sind, im selben Aufruf vor der Weiterleitung. Paket 3 liest dort seine eigenen `$_POST`-Felder aus den Karten und speichert sie. |
 | `ffbooking_reminder_via_brevo` | Filter, Standard `false` | `$via_brevo, $event_type_id` | Paket 3 gibt `true`, wenn die Erinnerung des Termintyps als Brevo-Vorlage rausgeht. Dann fehlt beim Erinnerungsfeld der Hinweis zu WP-Cron. |
-| `ffbooking_mail_brevo_count` | Filter, Standard `0` | `$count` | Paket 3 liefert, wie viele der sieben Mails global als Brevo-Vorlage rausgehen. Der Einrichtungsstand zeigt dann „Brevo-Vorlage für 3 von 7“. |
+| `ffbooking_mail_brevo_count` | Filter, Standard `0` | `$count` | Paket 3 liefert, wie viele Mails global als Brevo-Vorlage rausgehen. Der Einrichtungsstand zeigt dann „Brevo-Vorlage für 3 von 8“ (ohne Anfrage-Mails, mit `followup`). |
 
 Neue Funktionen außerhalb der neuen Klasse:
 
@@ -218,3 +226,16 @@ Neue Klasse `FFBooking_Brevo_Mails` (`includes/class-ffb-brevo-mails.php`), gest
 - Google: `FFBooking_Google::move_event( $booking, $event, $old, $old_event )`, `build_description()`.
 - REST: `GET slots?reschedule=<token>` (ohne Selbstblockade, Antwort mit `reschedule.ask`), `POST reschedule`, `POST operator-cancel`.
 - Filter `ffbooking_reschedule_available` hängt `FFBooking_Shortcode::reschedule_available()` an: true, wenn `allow_reschedule` des Termintyps an ist.
+
+## Ergänzungen aus Version 1.10
+
+Datenbank Version 7. Neue Spalten Termintyp: `requires_approval` (0), `hold_hours` (72, höchstens 720), `followup_minutes` (1440). Neue Spalten Buchung: `hold_until`, `confirmed_at`, `created_by` (Benutzerkonto, 0 = online), `followup_at`, `followup_state` (`''`, `open`, `sent`, `off`). Neue Tabelle `ffbooking_history`. Zustände in `status`: `confirmed`, `cancelled`, `pending`, `declined`, `expired`, `withdrawn`.
+
+Platzhalter: `{frist}` in `request_received` und `operator_request`, `{nachricht}` auch in `request_declined`. Anfrage-Mails und `followup` kennen keinen Meet-Link und keinen Verschieben-Link.
+
+- `FFBooking_Mailer::send_request_mail( $mail_key, $booking, $event )`, `decision_url( $booking )` (enthält den Schlüssel der Betreiber*in, nie an die Person geben).
+- `FFBooking_Mailer::send_followup( $booking, $event )`, `FFBooking_Followup::enabled( $event )`, `sync()`, `set_off()`.
+- `FFBooking_Requests::confirm()`, `decline()`, `withdraw()`, `expire_due()`. Filter `ffbooking_request_rate_limit`.
+- `FFBooking_History::record()`, `record_mail()`, `for_bookings()`, `delete_for()`.
+- Haken in der Buchungsliste: `ffbooking_bookings_above_list` (`$scope`), `ffbooking_bookings_row_actions` (`$row`, `$event`, `$scope`). `$scope` kann auch `requests` sein.
+- Meldungen an die Betreiber*in mit eigener Absenderadresse (`notify_from_email`): keine Antwortadresse der Person im Kopf, dafür Knopf „Antworten“. Auf dem Ersatzweg steht die Antwortadresse wieder im Kopf.

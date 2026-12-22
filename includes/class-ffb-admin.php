@@ -332,7 +332,7 @@ class FFBooking_Admin {
 						_n( 'This appointment type still has %d upcoming appointment.', 'This appointment type still has %d upcoming appointments.', $offen, 'fines-finest-booking' ),
 						$offen
 					);
-					set_transient( 'ffbooking_admin_error', $meldung . ' ' . __( 'Cancel those appointments first, or untick "Bookable" on the appointment type until they are over.', 'fines-finest-booking' ), 60 );
+					set_transient( 'ffbooking_admin_error', $meldung . ' ' . __( 'Cancel those appointments and decide open requests first, or untick "Bookable" on the appointment type until they are over.', 'fines-finest-booking' ), 60 );
 					wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-event-types&ffbooking_notice=not_deleted' ) );
 					exit;
 				}
@@ -2324,7 +2324,7 @@ class FFBooking_Admin {
 						<td data-colname="<?php echo esc_attr( $spalten['action'] ); ?>">
 							<a class="button button-small" href="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . $event['id'] ) ); ?>"><?php esc_html_e( 'Edit', 'fines-finest-booking' ); ?></a>
 							<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-event-types&ffbooking_do=duplicate_event_type&id=' . $event['id'] ), 'ffbooking_duplicate_event_type' ) ); ?>"><?php esc_html_e( 'Duplicate', 'fines-finest-booking' ); ?></a>
-							<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-event-types&ffbooking_do=delete_event_type&id=' . $event['id'] ), 'ffbooking_delete_event_type' ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Delete this appointment type? Past bookings are kept. If it still has upcoming appointments, it will not be deleted.', 'fines-finest-booking' ) ); ?>');"><?php esc_html_e( 'Delete', 'fines-finest-booking' ); ?></a>
+							<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-event-types&ffbooking_do=delete_event_type&id=' . $event['id'] ), 'ffbooking_delete_event_type' ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Delete this appointment type? Past bookings are kept. If it still has upcoming appointments or open requests, it will not be deleted.', 'fines-finest-booking' ) ); ?>');"><?php esc_html_e( 'Delete', 'fines-finest-booking' ); ?></a>
 						</td>
 					</tr>
 				<?php endforeach; ?>
@@ -3205,7 +3205,7 @@ class FFBooking_Admin {
 						<th scope="row"><label for="ffb-notifyfrom"><?php esc_html_e( 'Sender address for notifications', 'fines-finest-booking' ); ?></label></th>
 						<td>
 							<input id="ffb-notifyfrom" name="ffb[notify_from_email]" type="email" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'notify_from_email' ) ); ?>" placeholder="<?php echo esc_attr( ffbooking_from_email() ); ?>">
-							<p class="description"><?php esc_html_e( 'Optional, usually leave empty. Only for emails to you, such as new bookings. Useful if your email plugin (for example Fluent SMTP) sends this address through your own mailbox, so these emails skip the click counting of your newsletter service. Use an address of your website\'s domain, otherwise emails may land in spam. If your email plugin forces one sender for all emails, this field has no effect. Empty means the sender address above.', 'fines-finest-booking' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Optional, usually leave empty. Only for emails to you, such as new bookings. Useful if your email plugin (for example Fluent SMTP) sends this address through your own mailbox, so these emails skip the click counting of your newsletter service. With an address entered here, the emails to you about a booking carry a button “Reply” that writes to the person who booked. Use an address of your website\'s domain, otherwise emails may land in spam. If your email plugin forces one sender for all emails, this field has no effect. Empty means the sender address above.', 'fines-finest-booking' ); ?></p>
 							<p>
 								<label for="ffb-notifyfromname"><?php esc_html_e( 'Sender name for notifications', 'fines-finest-booking' ); ?></label><br>
 								<input id="ffb-notifyfromname" name="ffb[notify_from_name]" type="text" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'notify_from_name' ) ); ?>" placeholder="<?php echo esc_attr( FFBooking_Mailer::from_name() ); ?>">
@@ -3227,8 +3227,8 @@ class FFBooking_Admin {
 				<div class="ffb-panel" data-ffb-panel="brevo">
 				<h2>Brevo</h2>
 				<div class="ffb-infobox">
-					<p><?php esc_html_e( 'Brevo is optional. The plugin sends all booking emails itself, with or without Brevo. If you like, the emails to the person who books go out as your own Brevo templates instead. You choose them in the tab Emails.', 'fines-finest-booking' ); ?></p>
-					<p><?php esc_html_e( 'You do not need a form in Brevo. The booking form passes every contact straight to Brevo and adds it to the list you choose here.', 'fines-finest-booking' ); ?></p>
+					<p><?php esc_html_e( 'Brevo is optional. The plugin sends all booking emails itself, with or without Brevo. If you like, the emails to the person who books go out as your own Brevo templates instead. You choose them in the tab Emails. The emails about requests always come from the plugin.', 'fines-finest-booking' ); ?></p>
+					<p><?php esc_html_e( 'You do not need a form in Brevo. The booking form passes every contact straight to Brevo and adds it to the list you choose here. With requests this happens once you confirm them.', 'fines-finest-booking' ); ?></p>
 					<p><?php esc_html_e( 'Test connection also checks the contact fields in your Brevo account and creates missing ones: first name, last name, appointment type, appointment date, source, date of the next appointment and status.', 'fines-finest-booking' ); ?></p>
 				</div>
 				<table class="form-table" role="presentation">

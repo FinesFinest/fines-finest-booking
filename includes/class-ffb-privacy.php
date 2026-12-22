@@ -96,11 +96,14 @@ class FFBooking_Privacy {
 					'name'  => __( 'Status', 'fines-finest-booking' ),
 					'value' => FFBooking_Bookings::status_label( FFBooking_Bookings::current_state( $row ) ),
 				),
-				array(
+			);
+			// Selbst eingetragene Termine haben keine Einwilligung: dann keine leere Zeile.
+			if ( ! empty( $row['consent_at'] ) ) {
+				$data[] = array(
 					'name'  => __( 'Consent given on', 'fines-finest-booking' ),
 					'value' => (string) $row['consent_at'],
-				),
-			);
+				);
+			}
 
 			// Felder seit 1.6 und 1.9: Quelle, Verschieben, Absage.
 			$more = array();
@@ -122,6 +125,9 @@ class FFBooking_Privacy {
 				$label          = FFBooking_Bookings::STATUS_DECLINED === $row['status'] ? __( 'Message with the decline', 'fines-finest-booking' ) : __( 'Message with the cancellation', 'fines-finest-booking' );
 				$more[ $label ] = (string) $row['cancel_message'];
 			}
+			foreach ( self::fields_since_110( $row ) as $label => $value ) {
+				$more[ $label ] = $value;
+			}
 			foreach ( $more as $label => $value ) {
 				$data[] = array(
 					'name'  => $label,
@@ -130,6 +136,10 @@ class FFBooking_Privacy {
 			}
 
 			foreach ( (array) json_decode( (string) $row['answers'], true ) as $label => $value ) {
+				// Die interne Notiz traegt ein unsichtbares Zeichen vor der Beschriftung.
+				if ( FFBooking_Manual_Admin::is_note( $label ) ) {
+					$label = substr( (string) $label, strlen( FFBooking_Manual_Admin::NOTE_MARK ) );
+				}
 				$data[] = array(
 					'name'  => $label,
 					'value' => $value,
@@ -157,6 +167,44 @@ class FFBooking_Privacy {
 			'data' => $items,
 			'done' => true,
 		);
+	}
+
+	/**
+	 * Felder seit 1.10: Anfrage, selbst eingetragener Termin, E-Mail nach dem Termin. Leere fehlen.
+	 *
+	 * created_by ist die ID eines Benutzerkontos. Die Auskunft nennt nur, dass die Betreiber*in den
+	 * Termin eingetragen hat, nie den Namen des Kontos.
+	 *
+	 * @param array $row Buchung.
+	 * @return array Beschriftung => Wert.
+	 */
+	protected static function fields_since_110( $row ) {
+		$more = array();
+
+		if ( ! empty( $row['hold_until'] ) ) {
+			$more[ __( 'Time held for the request until', 'fines-finest-booking' ) ] = FFBooking_Mailer::format_datetime( (string) $row['hold_until'] );
+		}
+		if ( ! empty( $row['confirmed_at'] ) ) {
+			$more[ __( 'Confirmed on', 'fines-finest-booking' ) ] = FFBooking_Mailer::format_datetime( (string) $row['confirmed_at'] );
+		}
+		if ( ! empty( $row['created_by'] ) ) {
+			$more[ __( 'Entered by', 'fines-finest-booking' ) ] = __( 'the host', 'fines-finest-booking' );
+		}
+
+		$states = array(
+			FFBooking_Followup::STATE_OPEN => _x( 'planned', 'email after the appointment', 'fines-finest-booking' ),
+			FFBooking_Followup::STATE_SENT => _x( 'done', 'email after the appointment', 'fines-finest-booking' ),
+			FFBooking_Followup::STATE_OFF  => _x( 'switched off', 'email after the appointment', 'fines-finest-booking' ),
+		);
+		$state = isset( $row['followup_state'] ) ? (string) $row['followup_state'] : '';
+		if ( isset( $states[ $state ] ) ) {
+			$more[ __( 'Email after the appointment', 'fines-finest-booking' ) ] = $states[ $state ];
+			if ( ! empty( $row['followup_at'] ) ) {
+				$more[ __( 'Planned time of the email after the appointment', 'fines-finest-booking' ) ] = FFBooking_Mailer::format_datetime( (string) $row['followup_at'] );
+			}
+		}
+
+		return $more;
 	}
 
 	/**
@@ -226,7 +274,8 @@ class FFBooking_Privacy {
 	 */
 	public static function policy_text() {
 
-		$days = (int) ffbooking_get_setting( 'retention_days', 730 );
+		$days  = (int) ffbooking_get_setting( 'retention_days', 730 );
+		$types = FFBooking_Install::ready() ? FFBooking_Event_Types::all() : array();
 
 		$content  = '<h3>' . esc_html__( 'Appointment booking', 'fines-finest-booking' ) . '</h3>';
 		$content .= '<p>' . esc_html__( 'When you book an appointment through this website, I store your name, your email address, optionally your phone number, your answers to the questions in the booking form, and the date and time of the appointment. This data is kept in the database of this website.', 'fines-finest-booking' ) . '</p>';
@@ -238,6 +287,16 @@ class FFBooking_Privacy {
 		}
 		if ( FFBooking_Campaign::enabled() ) {
 			$content .= '<p>' . esc_html__( 'If you reach the booking page through a link from an ad or a social media profile, I store the identifier contained in the link (for example the name of the platform and of the ad) together with your booking. This shows me which ad or link led to the appointment. Your browser keeps the identifier only in the open tab until you close it. No cookie is set.', 'fines-finest-booking' ) . '</p>';
+		}
+		$content .= self::policy_requests( $types );
+		$content .= '<p>' . esc_html__( 'For each booking I record what happened to it and when, for example that it was booked, confirmed, moved or cancelled, whether you, I or the website did this and whether an email about it could be sent. This history contains no email texts and is deleted together with the booking.', 'fines-finest-booking' ) . '</p>';
+		$content .= '<p>' . esc_html__( 'If we arrange an appointment by phone, by email or in person, I enter it myself. I then store the same details as for a booking through the form, sometimes with an internal note. No consent is recorded for such an entry, because you did not tick a box on this website. The appointment is added to my Google Calendar like any other.', 'fines-finest-booking' );
+		if ( FFBooking_Brevo::is_configured() ) {
+			$content .= ' ' . esc_html__( 'You are only stored as a contact with Brevo if you agreed to that.', 'fines-finest-booking' );
+		}
+		$content .= '</p>';
+		if ( self::followup_in_use( $types ) ) {
+			$content .= '<p>' . esc_html__( 'After the appointment I may send you an email, for example to thank you or with links to documents. It goes to the email address you gave for the booking. If you do not want it, let me know.', 'fines-finest-booking' ) . '</p>';
 		}
 		if ( $days > 0 ) {
 			$content .= '<p>' . esc_html(
@@ -253,5 +312,44 @@ class FFBooking_Privacy {
 		}
 
 		return $content;
+	}
+
+	/**
+	 * Absatz zu Anfragen, nur wenn ein Termintyp Buchungen erst bestaetigt.
+	 *
+	 * @param array $types Termintypen.
+	 * @return string HTML.
+	 */
+	protected static function policy_requests( $types ) {
+		$used = false;
+		foreach ( (array) $types as $type ) {
+			$used = $used || ! empty( $type['requires_approval'] );
+		}
+		if ( ! $used ) {
+			return '';
+		}
+
+		$text = esc_html__( 'For some appointment types I confirm each booking myself. Your booking is then a request first. I store it like a booking and hold the time for you until a deadline named in the email about your request. Nothing is entered in my Google Calendar before I confirm it.', 'fines-finest-booking' );
+		if ( FFBooking_Brevo::is_configured() ) {
+			$text .= ' ' . esc_html__( 'You are not stored as a contact with Brevo before that either.', 'fines-finest-booking' );
+		}
+
+		return '<p>' . $text . '</p><p>' . esc_html__( 'If I decline the request or do not answer in time, no appointment is made and you get an email. You can withdraw the request with the link in the first email. A message I send with a decline is stored with the request. Declined, expired and withdrawn requests are kept and deleted like bookings.', 'fines-finest-booking' ) . '</p>';
+	}
+
+	/**
+	 * Ist die E-Mail nach dem Termin irgendwo eingeschaltet?
+	 *
+	 * @param array $types Termintypen.
+	 * @return bool
+	 */
+	protected static function followup_in_use( $types ) {
+		foreach ( (array) $types as $type ) {
+			if ( FFBooking_Followup::enabled( $type ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 }
