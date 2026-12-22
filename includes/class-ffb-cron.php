@@ -335,6 +335,9 @@ class FFBooking_Cron {
 			}
 		}
 
+		// Mail nach dem Termin, nach den Erinnerungen, die eiliger sind.
+		FFBooking_Followup::send_due();
+
 		// Nach den Erinnerungen, die eiliger sind: Kalendereintraege, deren Loeschen bei Google gescheitert
 		// ist, noch einmal versuchen. Hoechstens einmal je Stunde, siehe FFBooking_Google::retry_deletes().
 		FFBooking_Google::retry_deletes();

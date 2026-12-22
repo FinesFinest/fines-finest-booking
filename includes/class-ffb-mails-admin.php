@@ -171,6 +171,7 @@ class FFBooking_Mails_Admin {
 		$rest     = $minutes % 60;
 		$move     = ! isset( $event['allow_reschedule'] ) || (int) $event['allow_reschedule'];
 		$switch   = ! isset( $event['allow_switch_to'] ) || (int) $event['allow_switch_to'];
+		$after    = FFBooking_Event_Types::clamp_followup_minutes( isset( $event['followup_minutes'] ) ? $event['followup_minutes'] : 0 );
 		?>
 		<div class="ffb-event-mails" data-ffb-no-slots>
 		<input type="hidden" name="ffb[mail_section]" value="1">
@@ -213,6 +214,19 @@ class FFBooking_Mails_Admin {
 					<?php else : ?>
 						<p class="description"><?php echo esc_html( self::cron_sentence() ); ?></p>
 					<?php endif; ?>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row">
+					<?php esc_html_e( 'Email after the appointment', 'fines-finest-booking' ); ?>
+				</th>
+				<td>
+					<fieldset class="ffb-reminder-time">
+						<legend class="screen-reader-text"><?php esc_html_e( 'Email after the appointment', 'fines-finest-booking' ); ?></legend>
+						<label><input name="ffb[followup_hours]" type="number" min="0" max="720" class="small-text" value="<?php echo (int) intdiv( $after, 60 ); ?>"> <?php esc_html_e( 'hrs.', 'fines-finest-booking' ); ?></label>
+						<label><input name="ffb[followup_mins]" type="number" min="0" max="59" class="small-text" value="<?php echo (int) ( $after % 60 ); ?>"> <?php esc_html_e( 'min. after the appointment ends', 'fines-finest-booking' ); ?></label>
+					</fieldset>
+					<p class="description"><?php esc_html_e( 'Between 5 minutes and 30 days. It only goes out when you switch it on in the card After the appointment below.', 'fines-finest-booking' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -289,6 +303,11 @@ class FFBooking_Mails_Admin {
 			'intro'   => __( 'Text above the details', 'fines-finest-booking' ),
 			'outro'   => __( 'Text below the details', 'fines-finest-booking' ),
 		);
+		// Diese Mail hat keinen Block mit Termindaten.
+		if ( 'followup' === $key ) {
+			$labels['intro'] = __( 'Text', 'fines-finest-booking' );
+			$labels['outro'] = __( 'More text, for example links to documents', 'fines-finest-booking' );
+		}
 		?>
 		<details class="ffb-mail-card" data-ffb-mail="<?php echo esc_attr( $key ); ?>" data-ffb-event="<?php echo (int) $event_id; ?>">
 			<summary>
@@ -311,6 +330,13 @@ class FFBooking_Mails_Admin {
 				// Ausserhalb des Blocks mit den Texten: Der Haken gilt auch, wenn Brevo verschickt.
 				if ( FFBooking_Mail_Texts::is_switchable( $key ) ) {
 					self::render_send_field( $key, $prefix, $own, $is_event, $id_base );
+				}
+				if ( 'followup' === $key ) {
+					echo '<p class="description">' . esc_html__( 'Off until you switch it on. Thanks and documents belong to the appointment. Offers or asking for a review can count as advertising and may need consent.', 'fines-finest-booking' ) . '</p>';
+					if ( ! $is_event ) {
+						echo '<p class="description">' . esc_html__( 'How long after the appointment it goes out is set for each appointment type, in the section Emails.', 'fines-finest-booking' )
+							. ' <a href="' . esc_url( admin_url( 'admin.php?page=ffbooking-event-types' ) ) . '">' . esc_html__( 'Open appointment types', 'fines-finest-booking' ) . '</a></p>';
+					}
 				}
 				// Wann die Erinnerung rausgeht, steht nicht hier, sondern beim Termintyp. Der Link fuehrt direkt dorthin.
 				if ( 'reminder' === $key && ! $is_event ) {
@@ -385,7 +411,7 @@ class FFBooking_Mails_Admin {
 	 */
 	protected static function render_send_field( $key, $prefix, $own, $is_event, $id_base ) {
 		if ( ! $is_event ) {
-			$on = ! isset( $own['send'] ) || (bool) $own['send'];
+			$on = isset( $own['send'] ) ? (bool) $own['send'] : FFBooking_Mail_Texts::default_on( $key );
 			?>
 			<p class="ffb-mail-field ffb-mail-send">
 				<input type="hidden" name="<?php echo esc_attr( $prefix . '[send]' ); ?>" value="0">
@@ -588,6 +614,10 @@ class FFBooking_Mails_Admin {
 				return array( 'off', __( 'Off', 'fines-finest-booking' ) );
 			}
 		}
+		// Ab Werk aus: ohne gespeicherten Haken steht "Aus" im Kopf der globalen Karte.
+		if ( ! $is_event && ! isset( $own['send'] ) && ! FFBooking_Mail_Texts::default_on( $key ) ) {
+			return array( 'off', __( 'Off', 'fines-finest-booking' ) );
+		}
 
 		foreach ( FFBooking_Mail_Texts::FIELDS as $field ) {
 			if ( isset( $own[ $field ] ) && '' !== $own[ $field ] ) {
@@ -604,20 +634,76 @@ class FFBooking_Mails_Admin {
 	 * Felder des Abschnitts E-Mails aus dem Termintyp-Formular fuer FFBooking_Event_Types::save().
 	 *
 	 * @param array $input Rohes Formular-Array ffb, ohne Schraegstriche.
-	 * @return array mail_texts, mail_language, reminder_minutes, allow_reschedule, allow_switch_to.
+	 * @return array mail_texts, mail_language, reminder_minutes, allow_reschedule, allow_switch_to, dazu
+	 *               followup_minutes, wenn die Felder mitgeschickt wurden.
 	 */
 	public static function event_data_from_input( $input ) {
 		$hours   = isset( $input['reminder_hours'] ) ? max( 0, (int) $input['reminder_hours'] ) : 24;
 		$minutes = isset( $input['reminder_mins'] ) ? max( 0, (int) $input['reminder_mins'] ) : 0;
 		$total   = max( FFBooking_Cron::MIN_REMINDER_MINUTES, min( FFBooking_Cron::MAX_REMINDER_MINUTES, $hours * 60 + $minutes ) );
 
-		return array(
+		$data = array(
 			'mail_texts'       => isset( $input['mail_texts'] ) && is_array( $input['mail_texts'] ) ? $input['mail_texts'] : array(),
 			'mail_language'    => FFBooking_Event_Types::clean_language( isset( $input['mail_language'] ) ? $input['mail_language'] : '' ),
 			'reminder_minutes' => $total,
 			'allow_reschedule' => ! empty( $input['allow_reschedule'] ),
 			'allow_switch_to'  => ! empty( $input['allow_switch_to'] ),
 		);
+
+		// Ohne die Felder (alter Aufruf) bleibt die gespeicherte Zeit.
+		if ( isset( $input['followup_hours'] ) || isset( $input['followup_mins'] ) ) {
+			$data['followup_minutes'] = max( self::MIN_FOLLOWUP_MINUTES, min( FFBooking_Event_Types::MAX_FOLLOWUP_MINUTES, self::followup_input( $input ) ) );
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Kuerzeste Zeit zwischen Terminende und Mail.
+	 */
+	const MIN_FOLLOWUP_MINUTES = 5;
+
+	/**
+	 * Eingegebene Zeit nach Terminende in Minuten, ohne Grenzen.
+	 *
+	 * @param array $input Rohes Formular-Array ffb.
+	 * @return int
+	 */
+	protected static function followup_input( $input ) {
+		$hours   = isset( $input['followup_hours'] ) ? max( 0, (int) $input['followup_hours'] ) : 0;
+		$minutes = isset( $input['followup_mins'] ) ? max( 0, (int) $input['followup_mins'] ) : 0;
+
+		return $hours * 60 + $minutes;
+	}
+
+	/**
+	 * Hinweis, wenn die Zeit der Mail nach dem Termin angepasst wurde.
+	 *
+	 * @param array $input Rohes Formular-Array ffb.
+	 * @return string Leer, wenn nichts angepasst wurde.
+	 */
+	public static function followup_note( $input ) {
+		if ( ! isset( $input['followup_hours'] ) && ! isset( $input['followup_mins'] ) ) {
+			return '';
+		}
+		$total = self::followup_input( $input );
+
+		if ( $total < self::MIN_FOLLOWUP_MINUTES ) {
+			return sprintf(
+				/* translators: %d: number of minutes */
+				__( 'The time for the email after the appointment was below the minimum and is now %d minutes after it ends.', 'fines-finest-booking' ),
+				self::MIN_FOLLOWUP_MINUTES
+			);
+		}
+		if ( $total > FFBooking_Event_Types::MAX_FOLLOWUP_MINUTES ) {
+			return sprintf(
+				/* translators: %d: number of days */
+				__( 'The time for the email after the appointment was above the maximum and is now %d days after it ends.', 'fines-finest-booking' ),
+				(int) ( FFBooking_Event_Types::MAX_FOLLOWUP_MINUTES / 1440 )
+			);
+		}
+
+		return '';
 	}
 
 	/**
@@ -628,6 +714,16 @@ class FFBooking_Mails_Admin {
 	 * @return string Leer, wenn nichts angepasst wurde.
 	 */
 	public static function reminder_note( $input ) {
+		return trim( self::reminder_time_note( $input ) . ' ' . self::followup_note( $input ) );
+	}
+
+	/**
+	 * Teil von reminder_note() zur Erinnerung.
+	 *
+	 * @param array $input Rohes Formular-Array ffb.
+	 * @return string
+	 */
+	protected static function reminder_time_note( $input ) {
 		if ( ! isset( $input['reminder_hours'] ) && ! isset( $input['reminder_mins'] ) ) {
 			return '';
 		}
@@ -663,6 +759,7 @@ class FFBooking_Mails_Admin {
 			return;
 		}
 		FFBooking_Cron::recalculate( $event_id );
+		FFBooking_Followup::recalculate( $event_id );
 
 		/**
 		 * Texte einer Mail-Ebene sind gespeichert, im selben Aufruf wie das Formular. Nonce und
@@ -680,12 +777,20 @@ class FFBooking_Mails_Admin {
 	 * @param array $input ffb_mail aus dem Formular, ohne Schraegstriche.
 	 */
 	public static function save_global( $input ) {
-		$before = FFBooking_Mail_Texts::enabled( 'reminder', 0 );
+		$before       = FFBooking_Mail_Texts::enabled( 'reminder', 0 );
+		$after_before = FFBooking_Mail_Texts::enabled( 'followup', 0 );
 		FFBooking_Mail_Texts::save_global( is_array( $input ) ? $input : array() );
 
 		if ( FFBooking_Mail_Texts::enabled( 'reminder', 0 ) !== $before && FFBooking_Install::ready() ) {
 			foreach ( FFBooking_Event_Types::all() as $event ) {
 				FFBooking_Cron::recalculate( (int) $event['id'], $event );
+			}
+		}
+
+		// Ein- oder ausgeschaltet: kuenftige Termine planen oder offene wieder herausnehmen.
+		if ( FFBooking_Mail_Texts::enabled( 'followup', 0 ) !== $after_before && FFBooking_Install::ready() ) {
+			foreach ( FFBooking_Event_Types::all() as $event ) {
+				FFBooking_Followup::recalculate( (int) $event['id'], $event );
 			}
 		}
 
@@ -873,6 +978,12 @@ class FFBooking_Mails_Admin {
 
 		$booking = self::sample_booking( $event );
 		$extra   = array( 'event' => $event );
+		if ( 'followup' === $key ) {
+			// Der Beispieltermin liegt hier in der Vergangenheit.
+			foreach ( array( 'start_utc', 'end_utc' ) as $field ) {
+				$booking[ $field ] = gmdate( 'Y-m-d H:i:s', strtotime( $booking[ $field ] . ' UTC' ) - 2 * DAY_IN_SECONDS );
+			}
+		}
 		if ( in_array( $key, array( 'cancellation', 'operator_cancellation' ), true ) ) {
 			$extra['message'] = __( 'Unfortunately I am ill. Please book a new appointment.', 'fines-finest-booking' );
 		}

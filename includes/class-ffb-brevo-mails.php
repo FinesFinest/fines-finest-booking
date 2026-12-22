@@ -1,6 +1,6 @@
 <?php
 /**
- * Brevo-Vorlagen fuer die vier Mails an die Endkund*in: Auswahl, Versand mit Rueckfall,
+ * Brevo-Vorlagen fuer die fuenf Mails an die Endkund*in: Auswahl, Versand mit Rueckfall,
  * eingeplante Erinnerung und Startvorlagen.
  *
  * @package FinesFinestBooking
@@ -82,7 +82,7 @@ class FFBooking_Brevo_Mails {
 	/**
 	 * Mails, fuer die es eine Brevo-Vorlage geben kann. Die Mails an die Betreiber*in bleiben Plugin-Mails.
 	 */
-	const KEYS = array( 'confirmation', 'reminder', 'rescheduled', 'cancellation' );
+	const KEYS = array( 'confirmation', 'reminder', 'rescheduled', 'cancellation', 'followup' );
 
 	/**
 	 * Diese Vorlagen muessen den Absage-Link enthalten.
@@ -597,8 +597,9 @@ class FFBooking_Brevo_Mails {
 		$p   = 'margin:0 0 16px;';
 		$out = FFBooking_Mail_Texts::paragraphs( esc_html( self::to_params( $texts['intro'] ) ), $p );
 
+		// "Nach dem Termin": nur Text und Knopf zum naechsten Termin, keine Termindaten und keine Links zum Termin.
 		$rows = array();
-		if ( 'cancellation' !== $key ) {
+		if ( 'cancellation' !== $key && 'followup' !== $key ) {
 			$rows[ __( 'Appointment', 'fines-finest-booking' ) ] = '{{ params.TERMINTYP }}';
 			$zone = FFBooking_Mailer::timezone_label();
 			$rows[ __( 'When', 'fines-finest-booking' ) ] = '{{ params.DATUM }}, {{ params.UHRZEIT }}' . ( '' !== $zone ? ' (' . esc_html( $zone ) . ')' : '' );
@@ -632,7 +633,7 @@ class FFBooking_Brevo_Mails {
 		if ( 'cancellation' === $key ) {
 			// Ohne Nachricht kein leerer Absatz.
 			$out .= '{% if params.NACHRICHT %}<p style="' . $p . '">{{ params.NACHRICHT }}</p>{% endif %}';
-		} else {
+		} elseif ( 'followup' !== $key ) {
 			// Nur bei einem Videocall. Bei Telefon oder vor Ort ist der Link leer, der Button fuehrte ins Leere.
 			$out .= '{% if params.MEET_LINK %}' . $button( '{{ params.MEET_LINK }}', __( 'Join video call', 'fines-finest-booking' ) ) . '{% endif %}';
 		}
@@ -674,7 +675,7 @@ class FFBooking_Brevo_Mails {
 
 		$out .= FFBooking_Mail_Texts::paragraphs( esc_html( self::to_params( $texts['outro'] ) ), $p );
 
-		if ( 'cancellation' === $key ) {
+		if ( 'cancellation' === $key || 'followup' === $key ) {
 			$out .= '{% if params.BUCHUNGSSEITE %}' . $button( '{{ params.BUCHUNGSSEITE }}', __( 'Book a new appointment', 'fines-finest-booking' ) ) . '{% endif %}';
 		}
 
