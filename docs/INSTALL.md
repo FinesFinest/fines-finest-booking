@@ -10,7 +10,7 @@ Rechne mit 30 bis 45 Minuten. Der Google-Teil ist der einzige fummelige Schritt.
 
 WordPress-Backend, **Plugins → Installieren → Plugin hochladen**, ZIP wählen, aktivieren.
 
-Beim Aktivieren entstehen zwei Datenbanktabellen und ein Beispiel-Termintyp „Erstgespräch", 30 Minuten, Mo–Do 9–12 und 14–17 Uhr, Fr 9–13 Uhr, zwölf Stunden Vorlauf. Alles änderbar.
+Beim Aktivieren entstehen drei Datenbanktabellen und ein Beispiel-Termintyp „Erstgespräch", 30 Minuten, Mo–Do 9–12 und 14–17 Uhr, Fr 9–13 Uhr, zwölf Stunden Vorlauf. Alles änderbar.
 
 Auf der Einstellungsseite steht oben ein Kasten mit dem Einrichtungsstand. Daran kannst du dich entlanghangeln, er zeigt dir jederzeit, was noch fehlt.
 
@@ -113,8 +113,9 @@ Immer noch unter **Einstellungen**:
 - **Absendername** und **Absenderadresse**: die Adresse muss zu deiner Domain passen, sonst landen die Mails im Spam
 - **Buchungsseite**: die URL der Seite mit dem Shortcode, wird für die Absage-Links gebraucht
 - **Technische Hinweise an**: die Adresse für Störungen, etwa wenn Brevo eine Vorlage ablehnt. Meist die Person, die die Website betreut.
+- **Absenderadresse für Benachrichtigungen** (freiwillig, ab 1.9.1): nur für die E-Mails an dich. Ab 1.10 tragen diese E-Mails mit einer eigenen Adresse den Knopf „Antworten“, der an die Person schreibt, die gebucht hat. Drückst du stattdessen im Mailprogramm auf „Antworten“, geht deine Antwort an diese Absenderadresse. Scheitert der Versand, geht die E-Mail mit der normalen Absenderadresse raus, dann mit der Person als Antwortadresse. Die Test-E-Mail sieht aus wie „Neue Buchung“ und sagt dir, welchen Weg sie genommen hat.
 
-**Reiter E-Mails (ab 1.9.0).** Das Plugin verschickt sieben E-Mails: Bestätigung, Erinnerung, Verschoben und Absage an die Person, die bucht, dazu Neue Buchung, Verschoben und Absage an dich. Klick eine E-Mail an und ändere Betreff, Überschrift und die Texte über und unter den Termindaten. Platzhalter wie `{vorname}` oder `{datum}` fügst du per Klick ein, rechts siehst du die Vorschau, „Test-Mail an mich“ schickt sie dir. Leere Felder nutzen den Standardtext. Ein einzelner Bindestrich im Text über oder unter den Termindaten lässt diesen Text weg. Logo, Termindaten, die Links zum Absagen und Verschieben und die Fußzeile setzt das Plugin selbst. Schrift, Ecken und Fußzeile stellst du oben im Reiter ein. Die Erinnerung und die drei E-Mails an dich lassen sich abschalten.
+**Reiter E-Mails (ab 1.9.0).** Das Plugin kennt dreizehn E-Mails. An die Person, die bucht: Bestätigung, Erinnerung, Verschoben, Absage, Nach dem Termin, Anfrage erhalten, Anfrage abgelehnt und Anfrage verfallen. An dich: Neue Buchung, Verschoben, Absage, Neue Anfrage und Anfrage zurückgezogen. Die Anfrage-Mails gehen nur bei Terminarten raus, deren Buchungen du erst bestätigst (6b). Die Mail nach dem Termin ist ab Werk aus (6d). Klick eine E-Mail an und ändere Betreff, Überschrift und die Texte über und unter den Termindaten. Platzhalter wie `{vorname}` oder `{datum}` fügst du per Klick ein, rechts siehst du die Vorschau, „Test-Mail an mich“ schickt sie dir. Leere Felder nutzen den Standardtext. Ein einzelner Bindestrich im Text über oder unter den Termindaten lässt diesen Text weg. Logo, Termindaten, die Links zum Absagen und Verschieben und die Fußzeile setzt das Plugin selbst. Schrift, Ecken und Fußzeile stellst du oben im Reiter ein. Abschalten lassen sich die Erinnerung, die Mail nach dem Termin und die E-Mails an dich außer „Neue Anfrage“. Ohne sie würden Anfragen ungesehen verfallen.
 
 **Eigene Texte je Termintyp.** Beim Termintyp gibt es denselben Abschnitt „E-Mails“. Dort stehen auch die Sprache der E-Mails, der Zeitpunkt der Erinnerung (5 Minuten bis 30 Tage vorher) und die beiden Haken zum Verschieben.
 
@@ -209,9 +210,9 @@ So baust du die Automation:
 
 ## 5e. Eigene Brevo-Vorlage: Pflicht ist der Absage-Link
 
-Du kannst für die vier E-Mails an die Person, die bucht, eine eigene Brevo-Vorlage wählen: Bestätigung, Erinnerung, Verschoben und Absage. Global im Reiter E-Mails oder je Termintyp. Das Plugin schickt sie dann über Brevo und füllt sie mit den Daten der Buchung. Ist Brevo nicht erreichbar, schickt das Plugin ersatzweise seine eigene Mail. Die E-Mails an dich verschickt immer das Plugin.
+Du kannst für fünf E-Mails an die Person, die bucht, eine eigene Brevo-Vorlage wählen: Bestätigung, Erinnerung, Verschoben und Absage, dazu die Mail nach dem Termin. Die Anfrage-Mails verschickt immer das Plugin. Global im Reiter E-Mails oder je Termintyp. Das Plugin schickt sie dann über Brevo und füllt sie mit den Daten der Buchung. Ist Brevo nicht erreichbar, schickt das Plugin ersatzweise seine eigene Mail. Die E-Mails an dich verschickt immer das Plugin.
 
-Pflicht ist der Absage-Link in Bestätigung, Erinnerung und Verschoben. Das Plugin prüft beim Speichern, ob in der Vorlage `{{ params.ABSAGE_LINK }}` steht, und speichert die Auswahl sonst nicht. Die Absage-Mail braucht keinen.
+Pflicht ist der Absage-Link in Bestätigung, Erinnerung und Verschoben. Das Plugin prüft beim Speichern, ob in der Vorlage `{{ params.ABSAGE_LINK }}` steht, und speichert die Auswahl sonst nicht. Die Absage-Mail und die Mail nach dem Termin brauchen keinen.
 
 1. Im Reiter **E-Mails** in der Karte der E-Mail auf **Startvorlage in Brevo anlegen** klicken und sie in Brevo anpassen. Oder in Brevo unter **Transaktional → E-Mail → Vorlagen** selbst eine anlegen.
 2. Füge im Text einen Link ein, dessen Adresse `{{ params.ABSAGE_LINK }}` ist.
@@ -237,6 +238,46 @@ Das Klick- und Öffnungs-Tracking von Brevo gilt auch für diese Mails. Abschalt
 - **Zusatzfragen**: eine pro Zeile, Format `Label | typ | pflicht`. Typen sind `text`, `textarea`, `tel`, `url`.
 
 Urlaub trägst du nicht hier ein, sondern als ganztägigen Termin im Google-Kalender. Das blockt automatisch.
+
+---
+
+## 6b. Buchungen erst bestätigen (ab 1.10)
+
+Beim Termintyp den Haken **Buchungen erst bestätigen** setzen, darunter die **Frist zum Entscheiden** in Stunden (ab Werk 72, höchstens 720). Eine Buchung ist dann eine Anfrage:
+
+1. Die Zeit ist sofort belegt. Im Google-Kalender steht noch nichts, auch ein Meet-Link und ein Brevo-Kontakt entstehen nicht.
+2. Die Person bekommt „Anfrage erhalten“ mit einem Link zum Zurückziehen, du bekommst „Neue Anfrage“ mit einem Link zur Entscheidung.
+3. Du entscheidest über den Link in der E-Mail oder in der Buchungsliste im Reiter **Anfragen**. Das Öffnen des Links allein ändert nichts.
+4. Nach **Bestätigen** läuft alles wie bei jeder Buchung: Google-Eintrag, Meet-Link, Bestätigung, Erinnerung, Brevo-Kontakt. Liegt inzwischen etwas im Google-Kalender, warnt das Plugin und du kannst **Trotzdem bestätigen**.
+5. Lehnst du ab oder läuft die Frist ab (spätestens zum Terminbeginn), bekommt die Person eine E-Mail und die Zeit ist wieder frei.
+
+Höchstens drei offene Anfragen je E-Mail-Adresse. Termine einer solchen Terminart kann die Person nicht selbst verschieben, nur absagen. Eine Umstellung gilt nur für neue Buchungen.
+
+**Vor einer Rückkehr zu 1.9.x:** Entscheide alle offenen Anfragen. Die alte Version kennt sie nicht und vergibt ihre Zeit ein zweites Mal.
+
+---
+
+## 6c. Termin selbst eintragen (ab 1.10)
+
+Über der Buchungsliste steht **Termin eintragen**, etwa nach einem Telefonat. Wähle Terminart und Datum, klick auf eine freie Zeit oder tippe eine andere ein. Außerhalb deiner Buchungszeiten, unter der Vorlaufzeit, über dem Tageslimit oder auf einem Eintrag im Google-Kalender warnt das Plugin, mit **Trotzdem eintragen** geht es weiter. Eine Überschneidung mit einer anderen Buchung im Plugin geht nie durch.
+
+Die Bestätigung an die Person kannst du abwählen. Als Kontakt in Brevo landet sie nur, wenn du den Haken setzt. Dafür brauchst du ihre Zustimmung. Die **interne Notiz** steht in der Buchungsliste und in der Datenauskunft. Sie geht nicht an die Person und nicht in den Google-Eintrag.
+
+---
+
+## 6d. Mail nach dem Termin (ab 1.10)
+
+Ab Werk aus. Einschalten unter **Einstellungen → E-Mails**, Karte **Nach dem Termin**, für alle Termintypen oder je Termintyp. Wann sie rausgeht, stellst du beim Termintyp ein (ab Werk einen Tag nach Terminende, 5 Minuten bis 30 Tage). Links zu Unterlagen schreibst du in den Text.
+
+Für schon gebuchte künftige Termine plant das Plugin sie beim Einschalten mit, für vergangene nie. In der Buchungsliste stellst du sie je Termin ab, etwa wenn jemand nicht erschienen ist. War der Hintergrunddienst länger aus, holt er nur Mails nach, die höchstens drei Tage überfällig sind.
+
+Dank und Unterlagen gehören zum Termin. Angebote oder die Bitte um eine Bewertung können als Werbung gelten und eine Einwilligung brauchen. Das ist keine Rechtsberatung.
+
+---
+
+## 6e. Verlauf je Buchung (ab 1.10)
+
+In der Buchungsliste klappt **Verlauf** auf, was wann passiert ist und wer es ausgelöst hat. „Verschickt“ heißt: Der Mailserver hat die E-Mail angenommen. Ob sie im Postfach liegt, weiß das Plugin nicht. Zu Buchungen vor 1.10 ist nur ein Teil bekannt. Der Verlauf wird mit der Buchung gelöscht.
 
 ---
 
@@ -320,12 +361,12 @@ Arbeite die Liste durch. Jeder Punkt hat schon mal jemandem den Launch versaut.
 
 **Zeiten verschieben sich um eine Stunde.** Dann steht die Zeitzone der Website auf einem festen Versatz statt auf einer Stadt. Unter Einstellungen, Allgemein eine Stadt wählen. Der Kasten oben auf der Plugin-Seite warnt davor.
 
-**Erinnerungen kommen nicht.** WP-Cron läuft nur, wenn die Seite Besuch bekommt. Bei wenig Traffic richtest du beim Hoster einen echten Cronjob ein, der alle 15 Minuten `wp-cron.php` aufruft (5c), oder du wählst für die Erinnerung eine Brevo-Vorlage (5e). Der Einrichtungsstand oben auf der Einstellungsseite zeigt, wann die Erinnerungsaufgabe zuletzt lief und wann sie als Nächstes dran ist; „Jetzt ausführen“ stößt sie von Hand an.
+**Erinnerungen kommen nicht.** Derselbe Dienst verschickt auch die Mail nach dem Termin und beendet verfallene Anfragen. WP-Cron läuft nur, wenn die Seite Besuch bekommt. Bei wenig Traffic richtest du beim Hoster einen echten Cronjob ein, der alle 15 Minuten `wp-cron.php` aufruft (5c), oder du wählst für die Erinnerung eine Brevo-Vorlage (5e). Der Einrichtungsstand oben auf der Einstellungsseite zeigt, wann die Erinnerungsaufgabe zuletzt lief und wann sie als Nächstes dran ist; „Jetzt ausführen“ stößt sie von Hand an.
 
 ---
 
 ## Was in die Datenschutzerklärung muss
 
-Das Plugin liefert einen fertigen Textbaustein. **Einstellungen → Datenschutz** in WordPress, dort unter „Vorgeschlagener Text" steht der Abschnitt zur Terminbuchung. Übernimm ihn und lass ihn im Zweifel von jemandem gegenlesen, der das darf. Das hier ist keine Rechtsberatung.
+Das Plugin liefert einen fertigen Textbaustein. **Einstellungen → Datenschutz** in WordPress, dort unter „Vorgeschlagener Text" steht der Abschnitt zur Terminbuchung. Ab 1.10 enthält er auch Verlauf und selbst eingetragene Termine, dazu Anfragen und die Mail nach dem Termin, wenn du sie nutzt. Schaltest du eines davon später ein, übernimm den Text neu. Übernimm ihn und lass ihn im Zweifel von jemandem gegenlesen, der das darf. Das hier ist keine Rechtsberatung.
 
 Wenn du Brevo benutzt: Brevo zählt Öffnungen und Klicks, auch in Buchungsmails. Es schreibt dafür die Links auf eigene Trackingdomains um. Abschalten lässt sich das nur im Enterprise-Tarif. Das gehört in deine Datenschutzerklärung, der Textbaustein des Plugins nennt es. Wer das nicht will, lässt die Buchungsmails vom Plugin über ein eigenes Postfach verschicken statt über Brevo.

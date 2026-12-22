@@ -477,6 +477,7 @@ class FFBooking_Mails_Admin {
 	 */
 	protected static function what_the_plugin_sets() {
 		return '<p>' . esc_html__( 'Logo, colour bar, the block with date, time, duration and location, the video call button, the cancel and reschedule links and the footer. The confirmation, the rescheduled and the cancellation email to the person who books also carry a calendar file. So the confirmation, the reminder and the rescheduled email always contain a cancel link.', 'fines-finest-booking' ) . '</p>'
+			. '<p>' . esc_html__( 'The email after the appointment carries the logo, a button to book again and the footer, but no appointment block and no cancel link.', 'fines-finest-booking' ) . '</p>'
 			. '<p>' . esc_html__( 'If emails go out through Brevo (also through an SMTP plugin), Brevo counts opens and clicks. Only the Enterprise plan can switch this off. The cancel link stays safe: nothing is cancelled until the person clicks "Yes, cancel appointment".', 'fines-finest-booking' ) . '</p>';
 	}
 
