@@ -107,7 +107,7 @@ class PruefrundeServerMiscTest extends FFBooking_Brevo_Test_Case {
 		$this->assertSame( array( 'token' => 'r-token' ), $calls[1]['body'], 'Das Token ist bei Google widerrufen.' );
 
 		$this->assertSame( array( 'fremde_option' ), array_keys( $GLOBALS['ffbooking_test_options'] ) );
-		$this->assertCount( 4, preg_grep( '/^DROP TABLE/', $this->db->queries ) );
+		$this->assertCount( 5, preg_grep( '/^DROP TABLE/', $this->db->queries ) );
 
 		$select = key( preg_grep( '/^SELECT id, status, reminder_at/', $this->db->queries ) );
 		$drop   = key( preg_grep( '/^DROP TABLE/', $this->db->queries ) );
@@ -123,7 +123,7 @@ class PruefrundeServerMiscTest extends FFBooking_Brevo_Test_Case {
 		$this->uninstall();
 
 		$this->assertSame( array( 'fremde_option' ), array_keys( $GLOBALS['ffbooking_test_options'] ) );
-		$this->assertCount( 4, preg_grep( '/^DROP TABLE/', $this->db->queries ) );
+		$this->assertCount( 5, preg_grep( '/^DROP TABLE/', $this->db->queries ) );
 	}
 
 	public function test_s2_ohne_haken_geht_nichts_raus() {

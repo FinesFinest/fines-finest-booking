@@ -33,8 +33,8 @@ class FFBooking_Install_Wpdb extends FFBooking_Fake_Wpdb {
 
 	public $lock         = 1;
 	public $query_result = 1;
-	public $types        = array( 'id', 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to' );
-	public $books        = array( 'id', 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id' );
+	public $types        = array( 'id', 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to', 'requires_approval', 'hold_hours', 'followup_minutes' );
+	public $books        = array( 'id', 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id', 'hold_until', 'confirmed_at', 'created_by', 'followup_at', 'followup_state' );
 
 	public function get_var( $query ) {
 		$this->queries[] = $query;
@@ -103,7 +103,7 @@ class RestpunkteServerInstallTest extends TestCase {
 
 		$this->assertTrue( FFBooking_Install::maybe_upgrade( true ) );
 
-		$this->assertCount( 2, $GLOBALS['ffbooking_test_dbdelta'], 'Beide Tabellen gehen durch dbDelta.' );
+		$this->assertCount( 3, $GLOBALS['ffbooking_test_dbdelta'], 'Alle Tabellen gehen durch dbDelta, ab Schema 7 auch der Verlauf.' );
 		$this->assertStringContainsString( "google_calendar_id varchar(255) NOT NULL DEFAULT ''", $GLOBALS['ffbooking_test_dbdelta'][1] );
 		$this->assertSame( FFBooking_Install::SCHEMA_REVISION, get_option( FFBooking_Install::REVISION_OPTION ) );
 		$this->assertSame( 6, get_option( 'ffbooking_db_version' ) );

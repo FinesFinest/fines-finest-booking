@@ -753,13 +753,15 @@ class FFBooking_Rest {
 	 * Nimmt der Mailversand eine der beiden nicht an, steht das im Log-Fenster, so wie bei der Erinnerung.
 	 * Die Buchung bleibt gueltig. Eine abgeschaltete Mail ist kein Fehler.
 	 *
-	 * @param array $payload Buchungsdaten.
-	 * @param array $event   Termintyp.
+	 * @param array $payload  Buchungsdaten.
+	 * @param array $event    Termintyp.
+	 * @param bool  $client   Bestaetigung an die Person schicken.
+	 * @param bool  $operator Meldung an die Betreiber*in schicken.
 	 */
-	public static function send_booking_mails( $payload, $event ) {
+	public static function send_booking_mails( $payload, $event, $client = true, $operator = true ) {
 		$id = isset( $payload['id'] ) ? (int) $payload['id'] : 0;
 
-		if ( ! FFBooking_Mailer::send_confirmation( $payload, $event ) && FFBooking_Mail_Texts::enabled( 'confirmation', $event ) ) {
+		if ( $client && ! FFBooking_Mailer::send_confirmation( $payload, $event ) && FFBooking_Mail_Texts::enabled( 'confirmation', $event ) ) {
 			FFBooking_Google::log(
 				sprintf(
 					/* translators: %d: booking ID */
@@ -768,7 +770,7 @@ class FFBooking_Rest {
 				)
 			);
 		}
-		if ( ! FFBooking_Mailer::send_notification( $payload, $event ) && FFBooking_Mail_Texts::enabled( 'operator_new', $event ) ) {
+		if ( $operator && ! FFBooking_Mailer::send_notification( $payload, $event ) && FFBooking_Mail_Texts::enabled( 'operator_new', $event ) ) {
 			FFBooking_Google::log(
 				sprintf(
 					/* translators: %d: booking ID */
@@ -871,6 +873,7 @@ class FFBooking_Rest {
 				'phone'   => $phone,
 				'source'  => $source,
 				'answers' => $answers,
+				'consent' => true, // Oben geprueft.
 			)
 		);
 
@@ -879,83 +882,13 @@ class FFBooking_Rest {
 		}
 
 		$booking = FFBooking_Bookings::get( $booking_id );
-		$tz      = ffbooking_timezone();
-		$local_s = ( new DateTimeImmutable( $booking['start_utc'], new DateTimeZone( 'UTC' ) ) )->setTimezone( $tz );
-		$local_e = ( new DateTimeImmutable( $booking['end_utc'], new DateTimeZone( 'UTC' ) ) )->setTimezone( $tz );
-
-		$payload = array(
-			'id'               => (int) $booking_id,
-			'name'             => $name,
-			'email'            => $email,
-			'phone'            => $phone,
-			'source'           => $source,
-			'answers'          => $answers,
-			'token'            => $booking['token'],
-			'operator_token'   => isset( $booking['operator_token'] ) ? $booking['operator_token'] : '',
-			'event_type_id'    => (int) $booking['event_type_id'],
-			'start_utc'        => $booking['start_utc'],
-			'end_utc'          => $booking['end_utc'],
-			'start_local'      => $local_s->format( 'Y-m-d\TH:i:s' ),
-			'end_local'        => $local_e->format( 'Y-m-d\TH:i:s' ),
-			'start_local_date' => $local_s->format( 'Y-m-d' ),
-			'meet_url'         => '',
-		);
-
-		$google_error = '';
-		if ( FFBooking_Google::is_connected() ) {
-			$google = FFBooking_Google::create_event( $payload, $event );
-			if ( is_wp_error( $google ) ) {
-				$google_error = $google->get_error_message();
-			} else {
-				$payload['meet_url'] = $google['meet_url'];
-
-				// Sperrzeiten nur, wenn der Termin selbst im Kalender steht. Scheitert eine, bleibt die Buchung gueltig.
-				$buffers = ! empty( $event['calendar_buffers'] )
-					? FFBooking_Google::create_buffer_events( $payload, $event )
-					: array(
-						'before_id' => '',
-						'after_id'  => '',
-					);
-
-				FFBooking_Bookings::set_google( $booking_id, $google['id'], $google['meet_url'], $buffers['before_id'], $buffers['after_id'], isset( $google['calendar_id'] ) ? (string) $google['calendar_id'] : null );
-				// Die Bestaetigung laesst bei Gmail-Adressen den Google-Link weg, wenn der Termin im Google Kalender steht.
-				$payload['google_event_id'] = (string) $google['id'];
-			}
-		}
-
-		self::send_booking_mails( $payload, $event );
-
-		if ( FFBooking_Brevo::is_configured() ) {
-			FFBooking_Brevo::upsert_contact( $payload, $event );
-		}
-
-		FFBooking_Bookings::announce_created( $booking_id, $event );
-
-		if ( $google_error ) {
-			FFBooking_Google::log(
-				sprintf(
-					/* translators: 1: booking ID, 2: error message from Google */
-					__( 'Booking #%1$d saved without a calendar entry: %2$s', 'fines-finest-booking' ),
-					(int) $booking_id,
-					$google_error
-				)
-			);
-		}
-
-		/**
-		 * Nach erfolgreicher Buchung, mit den Buchungsdaten wie seit 1.x. Wer die Datenbankzeile braucht,
-		 * nimmt ffbooking_booking_ready.
-		 *
-		 * @param array $payload Buchungsdaten.
-		 * @param array $event   Termintyp.
-		 */
-		do_action( 'ffbooking_booking_created', $payload, $event );
+		$payload = FFBooking_Bookings::complete( $booking, $event );
 
 		return new WP_REST_Response(
 			array(
 				'ok'       => true,
 				'when'     => FFBooking_Mailer::format_datetime( $booking['start_utc'] ),
-				'meet_url' => $payload['meet_url'],
+				'meet_url' => isset( $payload['meet_url'] ) ? $payload['meet_url'] : '',
 				'email'    => $email,
 				'location' => $event['location'],
 			),

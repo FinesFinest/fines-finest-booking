@@ -21,6 +21,18 @@ class FFBooking_Event_Types {
 	const ALIAS_OPTION = 'ffbooking_slug_aliases';
 
 	/**
+	 * Frist einer Anfrage in Stunden, ab Werk und hoechstens (30 Tage).
+	 */
+	const DEFAULT_HOLD_HOURS = 72;
+	const MAX_HOLD_HOURS     = 720;
+
+	/**
+	 * Mail nach dem Termin: Minuten nach Terminende, ab Werk (ein Tag) und hoechstens (30 Tage).
+	 */
+	const DEFAULT_FOLLOWUP_MINUTES = 1440;
+	const MAX_FOLLOWUP_MINUTES     = 43200;
+
+	/**
 	 * Beim letzten save(): frueherer Slug eines anderen Termintyps, den der gespeicherte jetzt traegt.
 	 *
 	 * @var array|null array( 'slug' => Slug, 'from' => ID des anderen Termintyps ) oder null.
@@ -300,7 +312,36 @@ class FFBooking_Event_Types {
 		$row['allow_reschedule'] = isset( $row['allow_reschedule'] ) ? (int) $row['allow_reschedule'] : 1;
 		$row['allow_switch_to']  = isset( $row['allow_switch_to'] ) ? (int) $row['allow_switch_to'] : 1;
 
+		// Ab Schema 7.
+		$row['requires_approval'] = isset( $row['requires_approval'] ) ? (int) $row['requires_approval'] : 0;
+		$row['hold_hours']        = self::clamp_hold_hours( isset( $row['hold_hours'] ) ? $row['hold_hours'] : 0 );
+		$row['followup_minutes']  = self::clamp_followup_minutes( isset( $row['followup_minutes'] ) ? $row['followup_minutes'] : 0 );
+
 		return $row;
+	}
+
+	/**
+	 * Bringt die Frist einer Anfrage in die erlaubten Grenzen.
+	 *
+	 * @param mixed $hours Stunden, 0 oder leer heisst ab Werk.
+	 * @return int
+	 */
+	public static function clamp_hold_hours( $hours ) {
+		$hours = (int) $hours;
+
+		return $hours <= 0 ? self::DEFAULT_HOLD_HOURS : min( self::MAX_HOLD_HOURS, $hours );
+	}
+
+	/**
+	 * Bringt die Zeit der Mail nach dem Termin in die erlaubten Grenzen.
+	 *
+	 * @param mixed $minutes Minuten nach Terminende, 0 oder leer heisst ab Werk.
+	 * @return int
+	 */
+	public static function clamp_followup_minutes( $minutes ) {
+		$minutes = (int) $minutes;
+
+		return $minutes <= 0 ? self::DEFAULT_FOLLOWUP_MINUTES : min( self::MAX_FOLLOWUP_MINUTES, $minutes );
 	}
 
 	/**
@@ -461,7 +502,7 @@ class FFBooking_Event_Types {
 	}
 
 	/**
-	 * Gesaeuberte Werte der Mail-Spalten (ab Schema 6), nur fuer die Schluessel, die in $data stehen.
+	 * Gesaeuberte Werte der Spalten ab Schema 6 (Mails, Verschieben, Anfrage), nur fuer die Schluessel, die in $data stehen.
 	 *
 	 * @param array $data Daten aus dem Formular oder einem anderen Termintyp (Duplizieren).
 	 * @return array Spalte => Wert.
@@ -482,10 +523,16 @@ class FFBooking_Event_Types {
 		if ( array_key_exists( 'reminder_minutes', $data ) ) {
 			$out['reminder_minutes'] = (int) FFBooking_Cron::clamp_minutes( $data['reminder_minutes'] );
 		}
-		foreach ( array( 'allow_reschedule', 'allow_switch_to' ) as $key ) {
+		foreach ( array( 'allow_reschedule', 'allow_switch_to', 'requires_approval' ) as $key ) {
 			if ( array_key_exists( $key, $data ) ) {
 				$out[ $key ] = empty( $data[ $key ] ) ? 0 : 1;
 			}
+		}
+		if ( array_key_exists( 'hold_hours', $data ) ) {
+			$out['hold_hours'] = self::clamp_hold_hours( $data['hold_hours'] );
+		}
+		if ( array_key_exists( 'followup_minutes', $data ) ) {
+			$out['followup_minutes'] = self::clamp_followup_minutes( $data['followup_minutes'] );
 		}
 
 		return $out;

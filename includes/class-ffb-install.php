@@ -75,6 +75,16 @@ class FFBooking_Install {
 	}
 
 	/**
+	 * Tabellenname des Verlaufs (ab Schema 7).
+	 *
+	 * @return string
+	 */
+	public static function table_history() {
+		global $wpdb;
+		return $wpdb->prefix . 'ffbooking_history';
+	}
+
+	/**
 	 * Aktivierung.
 	 */
 	public static function activate() {
@@ -593,7 +603,7 @@ class FFBooking_Install {
 	}
 
 	/**
-	 * Spalten, die Schema 6 (Version 1.9.0) braucht und die nach dem Update fehlen.
+	 * Spalten, die Schema 6 (Version 1.9.0) und Schema 7 (Version 1.10) brauchen und die nach dem Update fehlen.
 	 *
 	 * @return string[] Eintraege der Form tabelle.spalte, leer, wenn alles da ist.
 	 */
@@ -601,8 +611,8 @@ class FFBooking_Install {
 		global $wpdb;
 
 		$needed = array(
-			self::table_event_types() => array( 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to' ),
-			self::table_bookings()    => array( 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id' ),
+			self::table_event_types() => array( 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to', 'requires_approval', 'hold_hours', 'followup_minutes' ),
+			self::table_bookings()    => array( 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id', 'hold_until', 'confirmed_at', 'created_by', 'followup_at', 'followup_state' ),
 		);
 		$suppress = method_exists( $wpdb, 'suppress_errors' ) ? $wpdb->suppress_errors() : null;
 		$have     = array(
@@ -760,7 +770,7 @@ class FFBooking_Install {
 	}
 
 	/**
-	 * Legt die Tabellen an bzw. aktualisiert sie und prueft danach, ob beide da sind.
+	 * Legt die Tabellen an bzw. aktualisiert sie und prueft danach, ob Termintypen und Buchungen da sind.
 	 *
 	 * Datenbankfehler werden hier nicht ausgegeben, auch nicht mit WP_DEBUG. Eine Ausgabe
 	 * waehrend der Aktivierung meldet WordPress als unerwartete Ausgabe. Der Fehler steht
@@ -778,6 +788,7 @@ class FFBooking_Install {
 		$charset = $wpdb->get_charset_collate();
 		$types   = self::table_event_types();
 		$books   = self::table_bookings();
+		$history = self::table_history();
 
 		$sql_types = "CREATE TABLE {$types} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -803,6 +814,9 @@ class FFBooking_Install {
 			reminder_minutes int(10) unsigned NOT NULL DEFAULT 1440,
 			allow_reschedule tinyint(1) NOT NULL DEFAULT 1,
 			allow_switch_to tinyint(1) NOT NULL DEFAULT 1,
+			requires_approval tinyint(1) NOT NULL DEFAULT 0,
+			hold_hours smallint(5) unsigned NOT NULL DEFAULT 72,
+			followup_minutes int(10) unsigned NOT NULL DEFAULT 1440,
 			active tinyint(1) NOT NULL DEFAULT 1,
 			sort_order smallint(5) NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
@@ -839,6 +853,11 @@ class FFBooking_Install {
 			cancel_message text NULL,
 			cancelled_by varchar(20) NOT NULL DEFAULT '',
 			operator_token varchar(64) NOT NULL DEFAULT '',
+			hold_until datetime NULL,
+			confirmed_at datetime NULL,
+			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			followup_at datetime NULL,
+			followup_state varchar(20) NOT NULL DEFAULT '',
 			created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			PRIMARY KEY  (id),
 			KEY start_utc (start_utc),
@@ -847,7 +866,20 @@ class FFBooking_Install {
 			KEY token (token),
 			KEY event_type_id (event_type_id),
 			KEY reminder (reminder_state,reminder_at),
-			KEY operator_token (operator_token)
+			KEY operator_token (operator_token),
+			KEY hold (status,hold_until),
+			KEY followup (followup_state,followup_at)
+		) {$charset};";
+
+		$sql_history = "CREATE TABLE {$history} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			booking_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+			event varchar(40) NOT NULL DEFAULT '',
+			actor varchar(20) NOT NULL DEFAULT '',
+			detail text NULL,
+			PRIMARY KEY  (id),
+			KEY booking_id (booking_id)
 		) {$charset};";
 
 		$suppress = $wpdb->suppress_errors();
@@ -866,6 +898,10 @@ class FFBooking_Install {
 				}
 			}
 		}
+
+		// Der Verlauf ist Beiwerk: Laesst sich seine Tabelle nicht anlegen, laufen die Buchungen trotzdem.
+		// Darum steht sie nicht in $missing. Wer in den Verlauf schreibt, muss mit einer fehlenden Tabelle rechnen.
+		dbDelta( $sql_history );
 
 		$wpdb->suppress_errors( $suppress );
 

@@ -124,8 +124,8 @@ class ReminderStateTest extends TestCase {
 	 * dbDelta kann teilweise scheitern: Tabelle da, neue Spalten nicht.
 	 */
 	public function test_fehlende_spalten_werden_erkannt() {
-		$types = array( 'id', 'slug', 'title', 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to' );
-		$books = array( 'id', 'start_utc', 'reminder_sent', 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id' );
+		$types = array( 'id', 'slug', 'title', 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to', 'requires_approval', 'hold_hours', 'followup_minutes' );
+		$books = array( 'id', 'start_utc', 'reminder_sent', 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id', 'hold_until', 'confirmed_at', 'created_by', 'followup_at', 'followup_state' );
 
 		$this->db->cols = array( $types, $books );
 		$this->assertSame( array(), FFBooking_Install::missing_columns() );
@@ -137,7 +137,7 @@ class ReminderStateTest extends TestCase {
 		$this->assertContains( 'wp_ffbooking_bookings.reminder_state', $missing );
 		$this->assertContains( 'wp_ffbooking_bookings.operator_token', $missing );
 		$this->assertContains( 'wp_ffbooking_bookings.google_calendar_id', $missing, 'Restpunkte R2b: Kalender je Buchung.' );
-		$this->assertCount( 10, $missing );
+		$this->assertCount( 15, $missing, 'Zehn aus Schema 6, fuenf aus Schema 7.' );
 
 		$this->db->cols = array( array( 'id', 'slug', 'title' ), $books );
 		$this->assertSame(
@@ -147,6 +147,9 @@ class ReminderStateTest extends TestCase {
 				'wp_ffbooking_event_types.reminder_minutes',
 				'wp_ffbooking_event_types.allow_reschedule',
 				'wp_ffbooking_event_types.allow_switch_to',
+				'wp_ffbooking_event_types.requires_approval',
+				'wp_ffbooking_event_types.hold_hours',
+				'wp_ffbooking_event_types.followup_minutes',
 			),
 			FFBooking_Install::missing_columns()
 		);

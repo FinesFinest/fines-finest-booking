@@ -22,7 +22,7 @@ define( 'FFBOOKING_VERSION', '1.9.1' );
 define( 'FFBOOKING_FILE', __FILE__ );
 define( 'FFBOOKING_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FFBOOKING_URL', plugin_dir_url( __FILE__ ) );
-define( 'FFBOOKING_DB_VERSION', 6 );
+define( 'FFBOOKING_DB_VERSION', 7 );
 
 // Kaffeekasse: Adresse fuer ein Dankeschoen an Fine (PayPal.Me). Leer = keine Zeile in den Einstellungen.
 // Fuer Tests laesst sie sich in der wp-config.php vorbelegen.
@@ -71,6 +71,10 @@ require_once FFBOOKING_DIR . 'includes/class-ffb-secrets.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-invites.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-invites-admin.php';
 require_once FFBOOKING_DIR . 'includes/class-ffb-setup-page.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-history.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-requests.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-manual-admin.php';
+require_once FFBOOKING_DIR . 'includes/class-ffb-followup.php';
 
 // Der Updater der selbst gehosteten Fassung fehlt in der Fassung fuer das WordPress-Verzeichnis,
 // dort liefert wordpress.org die Updates. Seine Oberflaeche bringt er ueber die ffbooking_-Hooks selbst mit.
@@ -96,6 +100,12 @@ function ffbooking_init() {
 		FFBooking_Google_Alert::init();
 		FFBooking_Privacy::init();
 		FFBooking_Brevo_Mails::init();
+		FFBooking_History::init();
+		FFBooking_Requests::init();
+		FFBooking_Followup::init();
+		if ( is_admin() ) {
+			FFBooking_Manual_Admin::init();
+		}
 	}
 	FFBooking_Shortcode::init();
 	FFBooking_Calendar_File::init();

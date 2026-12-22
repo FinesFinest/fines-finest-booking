@@ -15,7 +15,83 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FFBooking_Bookings {
 
 	/**
-	 * Bestaetigte Buchungen in einem Zeitraum.
+	 * Zustaende einer Buchung (Spalte status). Bis 1.9 gab es nur confirmed und cancelled.
+	 *
+	 * pending: offene Anfrage. declined: Anfrage abgelehnt. expired: Anfrage verfallen, niemand hat geantwortet.
+	 * withdrawn: Anfrage von der Person zurueckgezogen. cancelled gibt es nur fuer Termine, die bestaetigt waren.
+	 */
+	const STATUS_CONFIRMED = 'confirmed';
+	const STATUS_CANCELLED = 'cancelled';
+	const STATUS_PENDING   = 'pending';
+	const STATUS_DECLINED  = 'declined';
+	const STATUS_EXPIRED   = 'expired';
+	const STATUS_WITHDRAWN = 'withdrawn';
+
+	/**
+	 * Zustaende, die eine Zeit nur auf Frist blockieren: solange hold_until in der Zukunft liegt.
+	 *
+	 * Das ist die eine Stelle fuer blockierende Zustaende. Zusammen mit confirmed (blockiert immer) lesen sie
+	 * alle Abfragen und blocks() von hier. Fuer das Bezahlen (BP-77) kommt hier pending_payment dazu.
+	 */
+	const HELD_STATES = array( self::STATUS_PENDING );
+
+	/**
+	 * Ist die Buchung ein bestaetigter Termin?
+	 *
+	 * @param array $booking Buchung.
+	 * @return bool
+	 */
+	public static function is_confirmed( $booking ) {
+		return isset( $booking['status'] ) && self::STATUS_CONFIRMED === $booking['status'];
+	}
+
+	/**
+	 * Blockiert die Buchung ihre Zeit? Bestaetigt immer, eine Anfrage nur bis hold_until.
+	 *
+	 * Rechnet wie die Abfragen in in_range(), create(), reschedule() und count_upcoming(). Die Zeit wird damit
+	 * puenktlich frei, auch wenn der Cron die Anfrage noch nicht auf expired gesetzt hat.
+	 *
+	 * @param array    $booking Buchung mit status und hold_until.
+	 * @param int|null $now     Jetzt als Zeitstempel, nur fuer Tests.
+	 * @return bool
+	 */
+	public static function blocks( $booking, $now = null ) {
+		if ( self::is_confirmed( $booking ) ) {
+			return true;
+		}
+		if ( ! isset( $booking['status'] ) || ! in_array( $booking['status'], self::HELD_STATES, true ) || empty( $booking['hold_until'] ) ) {
+			return false;
+		}
+		$now = null === $now ? ffbooking_now_utc()->getTimestamp() : (int) $now;
+
+		return strtotime( $booking['hold_until'] . ' UTC' ) > $now;
+	}
+
+	/**
+	 * HELD_STATES als Liste fuer FIND_IN_SET() in den Abfragen.
+	 *
+	 * @return string
+	 */
+	protected static function held_list() {
+		return implode( ',', self::HELD_STATES );
+	}
+
+	/**
+	 * Bis wann blockiert eine neue Anfrage ihre Zeit? Frist des Termintyps, spaetestens bis zum Terminbeginn.
+	 *
+	 * @param array             $event Termintyp mit hold_hours.
+	 * @param DateTimeInterface $start Start (UTC).
+	 * @return string UTC, Y-m-d H:i:s.
+	 */
+	public static function hold_until( $event, $start ) {
+		$hours = FFBooking_Event_Types::clamp_hold_hours( isset( $event['hold_hours'] ) ? $event['hold_hours'] : 0 );
+		$until = min( ffbooking_now_utc()->getTimestamp() + $hours * HOUR_IN_SECONDS, $start->getTimestamp() );
+
+		return gmdate( 'Y-m-d H:i:s', $until );
+	}
+
+	/**
+	 * Buchungen in einem Zeitraum, die ihre Zeit blockieren: bestaetigte und offene Anfragen vor Ablauf der Frist.
 	 *
 	 * @param DateTimeInterface $from          Start (UTC).
 	 * @param DateTimeInterface $to            Ende (UTC).
@@ -24,11 +100,17 @@ class FFBooking_Bookings {
 	 */
 	public static function in_range( $from, $to, $event_type_id = 0 ) {
 		global $wpdb;
+		$now = ffbooking_now_utc()->format( 'Y-m-d H:i:s' );
 
 		if ( $event_type_id > 0 ) {
 			$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 				$wpdb->prepare(
-					"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND event_type_id = %d AND end_utc > %s AND start_utc < %s ORDER BY start_utc ASC",
+					"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE ( status = 'confirmed' AND event_type_id = %d AND end_utc > %s AND start_utc < %s ) OR ( FIND_IN_SET( status, %s ) AND hold_until > %s AND event_type_id = %d AND end_utc > %s AND start_utc < %s ) ORDER BY start_utc ASC",
+					(int) $event_type_id,
+					$from->format( 'Y-m-d H:i:s' ),
+					$to->format( 'Y-m-d H:i:s' ),
+					self::held_list(),
+					$now,
 					(int) $event_type_id,
 					$from->format( 'Y-m-d H:i:s' ),
 					$to->format( 'Y-m-d H:i:s' )
@@ -38,7 +120,9 @@ class FFBooking_Bookings {
 		} else {
 			$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 				$wpdb->prepare(
-					"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND end_utc > %s AND start_utc < %s ORDER BY start_utc ASC",
+					"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE ( status = 'confirmed' OR ( FIND_IN_SET( status, %s ) AND hold_until > %s ) ) AND end_utc > %s AND start_utc < %s ORDER BY start_utc ASC",
+					self::held_list(),
+					$now,
 					$from->format( 'Y-m-d H:i:s' ),
 					$to->format( 'Y-m-d H:i:s' )
 				),
@@ -84,12 +168,31 @@ class FFBooking_Bookings {
 	 *
 	 * @param array             $event Termintyp.
 	 * @param DateTimeImmutable $start Start (UTC).
-	 * @param array             $data  Formulardaten.
+	 * @param array             $data  Formulardaten: name, email, phone, source, answers. consent nur dann wahr,
+	 *                                 wenn die Person zugestimmt hat, sonst bleibt consent_at leer.
+	 * @param array             $args  status: confirmed (ab Werk) oder ein Zustand aus HELD_STATES.
+	 *                                 skip_limits: Puffer und Tageslimit uebergehen (eigener Eintrag im Backend).
+	 *                                 Eine Ueberschneidung mit einer anderen Buchung geht nie.
+	 *                                 created_by: Benutzer-ID bei einem Eintrag im Backend, 0 fuer online.
 	 * @return int|WP_Error
 	 */
-	public static function create( $event, $start, $data ) {
+	public static function create( $event, $start, $data, $args = array() ) {
 		global $wpdb;
 		$table = FFBooking_Install::table_bookings();
+		$args  = array_merge(
+			array(
+				'status'      => self::STATUS_CONFIRMED,
+				'skip_limits' => false,
+				'created_by'  => 0,
+			),
+			$args
+		);
+		$held  = in_array( $args['status'], self::HELD_STATES, true );
+
+		if ( ! $held && self::STATUS_CONFIRMED !== $args['status'] ) {
+			// Als abgesagt oder abgelehnt faengt keine Buchung an.
+			return new WP_Error( 'ffbooking_db', __( 'The booking could not be saved.', 'fines-finest-booking' ) );
+		}
 
 		$lock = self::acquire_lock();
 		if ( is_wp_error( $lock ) ) {
@@ -100,21 +203,23 @@ class FFBooking_Bookings {
 
 		$conflict = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle, unter der Buchungssperre.
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND start_utc < %s AND end_utc > %s",
+				"SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE ( status = 'confirmed' OR ( FIND_IN_SET( status, %s ) AND hold_until > %s ) ) AND start_utc < %s AND end_utc > %s",
+				self::held_list(),
+				ffbooking_now_utc()->format( 'Y-m-d H:i:s' ),
 				$end->format( 'Y-m-d H:i:s' ),
 				$start->format( 'Y-m-d H:i:s' )
 			)
 		);
 
 		// Erst die reine Ueberschneidung, dann der Abstand samt Puffer beider Seiten.
-		if ( $conflict > 0 || FFBooking_Availability::conflicts_with_bookings( $event, $start, $end ) ) {
+		if ( $conflict > 0 || ( ! $args['skip_limits'] && FFBooking_Availability::conflicts_with_bookings( $event, $start, $end ) ) ) {
 			self::release_lock();
 			return new WP_Error( 'ffbooking_taken', __( 'This slot has just been taken. Please pick another one.', 'fines-finest-booking' ) );
 		}
 
 		// Das Tageslimit noch einmal unter der Sperre: Zwei gleichzeitige Buchungen auf verschiedene Zeiten
 		// desselben Tages bestehen sonst beide die Pruefung davor.
-		if ( self::daily_limit_reached( $event, $start ) ) {
+		if ( ! $args['skip_limits'] && self::daily_limit_reached( $event, $start ) ) {
 			self::release_lock();
 			return new WP_Error( 'ffbooking_slot_gone', __( 'This slot is no longer available. Please pick another one.', 'fines-finest-booking' ) );
 		}
@@ -124,7 +229,12 @@ class FFBooking_Bookings {
 
 		// Erinnerung: Zeitpunkt nach dem Termintyp. Wer kurzfristig bucht, hat die Bestaetigung gerade
 		// erst bekommen und braucht keine Erinnerung mehr (Zustand aus, siehe FFBooking_Cron::initial_fields()).
-		$reminder = FFBooking_Cron::initial_fields( $event, $start );
+		$reminder = FFBooking_Cron::initial_fields( $event, $start, ffbooking_now_utc()->getTimestamp() );
+		if ( $held ) {
+			// Eine Anfrage bekommt keine Erinnerung. confirm_pending() rechnet sie bei der Bestaetigung aus.
+			$reminder['reminder_state'] = FFBooking_Cron::STATE_OFF;
+		}
+		$created_at = current_time( 'mysql', true );
 
 		$inserted = $wpdb->insert( // phpcs:ignore WordPress.DB
 			$table,
@@ -136,18 +246,21 @@ class FFBooking_Bookings {
 				'email'          => $data['email'],
 				'phone'          => $data['phone'],
 				'answers'        => wp_json_encode( $data['answers'] ),
-				'status'         => 'confirmed',
+				'status'         => $args['status'],
 				'token'          => $token,
 				'source'         => isset( $data['source'] ) ? $data['source'] : '',
-				'consent_at'     => current_time( 'mysql', true ),
+				'consent_at'     => empty( $data['consent'] ) ? null : $created_at,
 				// Altes Feld, weiter gepflegt, falls jemand auf 1.8 zurueckgeht.
 				'reminder_sent'  => FFBooking_Cron::STATE_OPEN === $reminder['reminder_state'] ? 0 : 1,
 				'reminder_at'    => $reminder['reminder_at'],
 				'reminder_state' => $reminder['reminder_state'],
 				'operator_token' => $operator_token,
-				'created_at'     => current_time( 'mysql', true ),
+				'created_at'     => $created_at,
+				'hold_until'     => $held ? self::hold_until( $event, $start ) : null,
+				'confirmed_at'   => $held ? null : $created_at,
+				'created_by'     => max( 0, (int) $args['created_by'] ),
 			),
-			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s' )
+			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d' )
 		);
 
 		self::release_lock();
@@ -160,9 +273,185 @@ class FFBooking_Bookings {
 	}
 
 	/**
+	 * Macht aus einer offenen Anfrage einen bestaetigten Termin.
+	 *
+	 * Aendert nur eine Zeile, die noch pending und nicht abgelaufen ist. Bei zwei Klicks gewinnt der erste, der
+	 * zweite bekommt einen Fehler. Rechnet die Erinnerung ab jetzt aus. Google, Mails und Brevo erledigt danach
+	 * complete(), und nur, wenn hier die Buchung zurueckkommt:
+	 *
+	 *     $booking = FFBooking_Bookings::confirm_pending( $id );
+	 *     if ( ! is_wp_error( $booking ) ) { FFBooking_Bookings::complete( $booking, $event ); }
+	 *
+	 * @param int $id Buchungs-ID.
+	 * @return array|WP_Error Buchung nach der Bestaetigung. Fehler ohne Text, nur mit Code (dazu status in den
+	 *                        Daten, wenn es die Buchung gibt): ffbooking_not_found, ffbooking_not_pending (schon
+	 *                        entschieden), ffbooking_expired (Frist vorbei), ffbooking_unknown_event, ffbooking_db.
+	 *                        ffbooking_locked kommt mit Text aus der Sperre.
+	 */
+	public static function confirm_pending( $id ) {
+		global $wpdb;
+
+		$lock = self::acquire_lock();
+		if ( is_wp_error( $lock ) ) {
+			return $lock;
+		}
+
+		try {
+			$booking = self::get( $id );
+			if ( ! $booking ) {
+				return new WP_Error( 'ffbooking_not_found' );
+			}
+			$state = array( 'status' => (string) $booking['status'] );
+			if ( self::STATUS_PENDING !== $booking['status'] ) {
+				return new WP_Error( 'ffbooking_not_pending', '', $state );
+			}
+			if ( ! self::blocks( $booking ) ) {
+				return new WP_Error( 'ffbooking_expired', '', $state );
+			}
+			$event = FFBooking_Event_Types::get( (int) $booking['event_type_id'] );
+			if ( ! $event ) {
+				return new WP_Error( 'ffbooking_unknown_event', '', $state );
+			}
+
+			$now      = ffbooking_now_utc();
+			$start    = new DateTimeImmutable( $booking['start_utc'], new DateTimeZone( 'UTC' ) );
+			$reminder = FFBooking_Cron::initial_fields( $event, $start, $now->getTimestamp() );
+
+			// Zustand und Frist stehen noch einmal in der Bedingung: Kennt die Datenbank keine Sperren, entscheidet sie.
+			$changed = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle, unter der Buchungssperre.
+				$wpdb->prepare(
+					"UPDATE {$wpdb->prefix}ffbooking_bookings SET status = 'confirmed', confirmed_at = %s, reminder_at = %s, reminder_state = %s, reminder_sent = %d WHERE id = %d AND status = 'pending' AND hold_until > %s",
+					$now->format( 'Y-m-d H:i:s' ),
+					$reminder['reminder_at'],
+					$reminder['reminder_state'],
+					FFBooking_Cron::STATE_OPEN === $reminder['reminder_state'] ? 0 : 1,
+					(int) $id,
+					$now->format( 'Y-m-d H:i:s' )
+				)
+			);
+			if ( false === $changed ) {
+				return new WP_Error( 'ffbooking_db', '', $state );
+			}
+
+			$fresh = self::get( $id );
+			if ( 1 !== (int) $changed || ! $fresh ) {
+				// Ohne Sperre war ein anderer Aufruf schneller.
+				return new WP_Error( 'ffbooking_not_pending', '', $fresh ? array( 'status' => (string) $fresh['status'] ) : $state );
+			}
+
+			return $fresh;
+		} finally {
+			self::release_lock();
+		}
+	}
+
+	/**
+	 * Alles, was nach der Bestaetigung eines Termins passiert: Google-Eintrag mit Meet-Link, Mails,
+	 * Brevo-Kontakt, dann die Aktionen ffbooking_booking_ready und ffbooking_booking_created.
+	 *
+	 * Gemeinsam fuer Online-Buchung, bestaetigte Anfrage und eigenen Eintrag im Backend. Je Termin genau einmal
+	 * aufrufen, direkt nach create() mit Zustand confirmed oder nach confirm_pending(). Scheitert Google, eine
+	 * Mail oder Brevo, bleibt der Termin gueltig, der Grund steht im Log.
+	 *
+	 * @param array $booking Bestaetigte Buchung als Datenbankzeile.
+	 * @param array $event   Termintyp.
+	 * @param array $args    mail_client: Bestaetigung an die Person (ab Werk ja).
+	 *                       mail_operator: Meldung "Neue Buchung" (ab Werk ja).
+	 *                       brevo_contact: Kontakt in Brevo anlegen (ab Werk ja).
+	 * @return array Buchungsdaten, wie sie Google, Mails und Brevo bekommen, mit meet_url. Leer, wenn die Buchung
+	 *               nicht bestaetigt ist, dann passiert nichts.
+	 */
+	public static function complete( $booking, $event, $args = array() ) {
+		if ( ! self::is_confirmed( $booking ) ) {
+			return array();
+		}
+		$args = array_merge(
+			array(
+				'mail_client'   => true,
+				'mail_operator' => true,
+				'brevo_contact' => true,
+			),
+			$args
+		);
+
+		$booking_id = (int) $booking['id'];
+		$data       = self::payload( $booking );
+		// Nur diese Felder, in dieser Form: So bekommt sie ffbooking_booking_created seit 1.x.
+		$payload = array(
+			'id'               => $booking_id,
+			'name'             => $data['name'],
+			'email'            => $data['email'],
+			'phone'            => $data['phone'],
+			'source'           => $data['source'],
+			'answers'          => $data['answers'],
+			'token'            => $data['token'],
+			'operator_token'   => isset( $data['operator_token'] ) ? $data['operator_token'] : '',
+			'event_type_id'    => $data['event_type_id'],
+			'start_utc'        => $data['start_utc'],
+			'end_utc'          => $data['end_utc'],
+			'start_local'      => $data['start_local'],
+			'end_local'        => $data['end_local'],
+			'start_local_date' => $data['start_local_date'],
+			'meet_url'         => '',
+		);
+
+		$google_error = '';
+		if ( FFBooking_Google::is_connected() ) {
+			$google = FFBooking_Google::create_event( $payload, $event );
+			if ( is_wp_error( $google ) ) {
+				$google_error = $google->get_error_message();
+			} else {
+				$payload['meet_url'] = $google['meet_url'];
+
+				// Sperrzeiten nur, wenn der Termin selbst im Kalender steht. Scheitert eine, bleibt die Buchung gueltig.
+				$buffers = ! empty( $event['calendar_buffers'] )
+					? FFBooking_Google::create_buffer_events( $payload, $event )
+					: array(
+						'before_id' => '',
+						'after_id'  => '',
+					);
+
+				self::set_google( $booking_id, $google['id'], $google['meet_url'], $buffers['before_id'], $buffers['after_id'], isset( $google['calendar_id'] ) ? (string) $google['calendar_id'] : null );
+				// Die Bestaetigung laesst bei Gmail-Adressen den Google-Link weg, wenn der Termin im Google Kalender steht.
+				$payload['google_event_id'] = (string) $google['id'];
+			}
+		}
+
+		FFBooking_Rest::send_booking_mails( $payload, $event, (bool) $args['mail_client'], (bool) $args['mail_operator'] );
+
+		if ( $args['brevo_contact'] && FFBooking_Brevo::is_configured() ) {
+			FFBooking_Brevo::upsert_contact( $payload, $event );
+		}
+
+		self::announce_created( $booking_id, $event );
+
+		if ( $google_error ) {
+			FFBooking_Google::log(
+				sprintf(
+					/* translators: 1: booking ID, 2: error message from Google */
+					__( 'Booking #%1$d saved without a calendar entry: %2$s', 'fines-finest-booking' ),
+					$booking_id,
+					$google_error
+				)
+			);
+		}
+
+		/**
+		 * Nach erfolgreicher Buchung, mit den Buchungsdaten wie seit 1.x. Wer die Datenbankzeile braucht,
+		 * nimmt ffbooking_booking_ready.
+		 *
+		 * @param array $payload Buchungsdaten.
+		 * @param array $event   Termintyp.
+		 */
+		do_action( 'ffbooking_booking_created', $payload, $event );
+
+		return $payload;
+	}
+
+	/**
 	 * Ist das Tageslimit des Termintyps am Tag dieses Starts schon erreicht?
 	 *
-	 * Zaehlt wie FFBooking_Availability::count_per_day(): bestaetigte Buchungen dieses Termintyps, nach dem
+	 * Zaehlt wie FFBooking_Availability::count_per_day(): blockierende Buchungen dieses Termintyps, nach dem
 	 * Kalendertag ihres Starts in der Zeitzone der Website. Gedacht fuer den Aufruf unter der Buchungssperre.
 	 *
 	 * @param array             $event     Termintyp mit id und daily_limit.
@@ -201,7 +490,7 @@ class FFBooking_Bookings {
 	 * Loest die Aktion ffbooking_booking_ready aus. Darauf hoert das Brevo-Paket, um die Erinnerung
 	 * einzuplanen. Absichtlich nicht in create(): Dort fehlen Meet-Link und Google-IDs noch.
 	 * Die aeltere Aktion ffbooking_booking_created (seit 1.x, mit den Buchungsdaten als $payload) feuert
-	 * weiter einmal je Buchung aus dem REST-Weg. Bis zur Pruefung von 1.9.0 trugen beide denselben Namen.
+	 * weiter einmal je Buchung aus complete(). Bis zur Pruefung von 1.9.0 trugen beide denselben Namen.
 	 *
 	 * @param int        $id    Buchungs-ID.
 	 * @param array|null $event Termintyp, sonst wird er gelesen.
@@ -722,7 +1011,9 @@ class FFBooking_Bookings {
 
 		$conflict = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle, unter der Buchungssperre.
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND id <> %d AND start_utc < %s AND end_utc > %s",
+				"SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE ( status = 'confirmed' OR ( FIND_IN_SET( status, %s ) AND hold_until > %s ) ) AND id <> %d AND start_utc < %s AND end_utc > %s",
+				self::held_list(),
+				ffbooking_now_utc()->format( 'Y-m-d H:i:s' ),
 				(int) $old['id'],
 				$end->format( 'Y-m-d H:i:s' ),
 				$start->format( 'Y-m-d H:i:s' )
@@ -838,19 +1129,22 @@ class FFBooking_Bookings {
 	}
 
 	/**
-	 * Zaehlt bestaetigte, kuenftige Buchungen eines Termintyps.
+	 * Zaehlt kuenftige Buchungen eines Termintyps, die ihre Zeit blockieren: bestaetigte und offene Anfragen.
 	 *
 	 * @param int $event_type_id Termintyp-ID.
 	 * @return int
 	 */
 	public static function count_upcoming( $event_type_id ) {
 		global $wpdb;
+		$now = ffbooking_now_utc()->format( 'Y-m-d H:i:s' );
 
 		return (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND event_type_id = %d AND start_utc > %s",
+				"SELECT COUNT(*) FROM {$wpdb->prefix}ffbooking_bookings WHERE ( status = 'confirmed' OR ( FIND_IN_SET( status, %s ) AND hold_until > %s ) ) AND event_type_id = %d AND start_utc > %s",
+				self::held_list(),
+				$now,
 				(int) $event_type_id,
-				ffbooking_now_utc()->format( 'Y-m-d H:i:s' )
+				$now
 			)
 		);
 	}

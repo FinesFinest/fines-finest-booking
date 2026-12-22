@@ -1384,13 +1384,15 @@ class FFBooking_Brevo_Mails {
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 			$wpdb->prepare(
-				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_sent = 0 AND reminder_at > %s AND reminder_at <= %s AND ( brevo_reminder_id IS NULL OR brevo_reminder_id <> %s ) AND created_at <= %s AND ( rescheduled_at IS NULL OR rescheduled_at <= %s ) ORDER BY reminder_at ASC LIMIT %d",
+				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'confirmed' AND reminder_state = %s AND reminder_sent = 0 AND reminder_at > %s AND reminder_at <= %s AND ( brevo_reminder_id IS NULL OR brevo_reminder_id <> %s ) AND created_at <= %s AND ( confirmed_at IS NULL OR confirmed_at <= %s ) AND ( rescheduled_at IS NULL OR rescheduled_at <= %s ) ORDER BY reminder_at ASC LIMIT %d",
 				FFBooking_Cron::STATE_OPEN,
 				$now->format( 'Y-m-d H:i:s' ),
 				$now->modify( '+' . ( self::SCHEDULE_WINDOW / HOUR_IN_SECONDS ) . ' hours' )->format( 'Y-m-d H:i:s' ),
 				self::REJECTED,
-				// Frisch gebucht oder verschoben: Die Anfrage laeuft womoeglich noch (Meet-Link, neue Zeit).
+				// Frisch gebucht, bestaetigt oder verschoben: Der Aufruf laeuft womoeglich noch (Meet-Link, neue Zeit).
 				// Neue Buchungen und das Verschieben planen selbst ein, der Cron ist nur das Netz dahinter.
+				// confirmed_at ist bei Buchungen aus der Zeit vor 1.10 leer.
+				$now->modify( '-2 minutes' )->format( 'Y-m-d H:i:s' ),
 				$now->modify( '-2 minutes' )->format( 'Y-m-d H:i:s' ),
 				$now->modify( '-2 minutes' )->format( 'Y-m-d H:i:s' ),
 				FFBooking_Cron::BATCH

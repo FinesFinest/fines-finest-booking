@@ -90,6 +90,7 @@ if ( ! function_exists( 'ffbooking_uninstall_site' ) ) {
 
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}ffbooking_bookings" ); // phpcs:ignore WordPress.DB
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}ffbooking_event_types" ); // phpcs:ignore WordPress.DB
+		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}ffbooking_history" ); // phpcs:ignore WordPress.DB
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}ffb_bookings" ); // phpcs:ignore WordPress.DB
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}ffb_event_types" ); // phpcs:ignore WordPress.DB
 

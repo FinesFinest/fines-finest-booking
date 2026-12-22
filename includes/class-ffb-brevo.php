@@ -183,7 +183,8 @@ class FFBooking_Brevo {
 	 * FFB_TERMIN_DATUM und FFB_STATUS fuer einen Kontakt, bezogen auf seinen naechsten offenen Termin.
 	 *
 	 * Gibt es einen, zaehlt dessen Tag, Status gebucht oder verschoben. Gibt es keinen mehr (alle
-	 * abgesagt oder vorbei), steht abgesagt und der Tag der zuletzt betroffenen Buchung.
+	 * abgesagt oder vorbei), steht abgesagt und der Tag der zuletzt betroffenen Buchung. Eine Anfrage, die nie
+	 * bestaetigt wurde, schreibt nichts.
 	 *
 	 * @param string     $email   Mailadresse des Kontakts.
 	 * @param array|null $booking Zuletzt betroffene Buchung, als Rueckfall.
@@ -206,13 +207,18 @@ class FFBooking_Brevo {
 			return array();
 		}
 
-		$cancelled = isset( $booking['status'] ) && 'cancelled' === $booking['status'];
-		if ( ! $cancelled ) {
-			// Die Buchung laeuft noch, steht aber (noch) nicht in der Datenbank, etwa direkt beim Anlegen.
+		// Ohne Zustand sind es die Buchungsdaten direkt beim Anlegen (FFBooking_Bookings::complete()), also bestaetigt.
+		$status = isset( $booking['status'] ) ? (string) $booking['status'] : FFBooking_Bookings::STATUS_CONFIRMED;
+		if ( FFBooking_Bookings::STATUS_CONFIRMED === $status ) {
+			// Die Buchung laeuft noch, next_open() hat sie aber nicht gefunden.
 			return array(
 				'FFB_TERMIN_DATUM' => self::local_date( $booking['start_utc'] ),
 				'FFB_STATUS'       => ! empty( $booking['rescheduled_at'] ) ? self::STATUS_RESCHEDULED : self::STATUS_BOOKED,
 			);
+		}
+		if ( FFBooking_Bookings::STATUS_CANCELLED !== $status ) {
+			// Offene, abgelehnte, verfallene oder zurueckgezogene Anfrage: Es gab nie einen Termin.
+			return array();
 		}
 
 		return array(

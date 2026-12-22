@@ -516,7 +516,7 @@ class FFBooking_Availability {
 	}
 
 	/**
-	 * Zaehlt bestaetigte Buchungen eines Termintyps pro Kalendertag.
+	 * Zaehlt Buchungen eines Termintyps pro Kalendertag, bestaetigte und offene Anfragen.
 	 *
 	 * Das Tageslimit wird pro Termintyp eingestellt, also zaehlen hier auch nur
 	 * Buchungen dieses Typs. Buchungen anderer Typen blocken ueber die belegten Zeiten.

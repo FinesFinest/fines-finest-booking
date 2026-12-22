@@ -98,7 +98,8 @@ class UninstallTest extends TestCase {
 		$this->assertContains( 'ffbooking_send_reminders', $GLOBALS['ffbooking_test_cleared_hooks'] );
 
 		$drops = array_filter( $GLOBALS['wpdb']->queries, function ( $q ) { return 0 === strpos( $q, 'DROP TABLE' ); } );
-		$this->assertCount( 4, $drops );
+		$this->assertCount( 5, $drops );
+		$this->assertContains( 'DROP TABLE IF EXISTS wp_ffbooking_history', $drops, 'Der Verlauf geht mit (ab Schema 7).' );
 	}
 
 	public function test_ohne_haken_bleibt_alles() {
