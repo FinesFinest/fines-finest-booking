@@ -396,7 +396,8 @@ class FFBooking_Mails_Admin {
 					</div>
 					<?php
 					// allow-same-origin nur fuer das Logo: Ohne es gilt die Vorschau als fremde Seite und Server, die Bilder
-					// nur der eigenen Website geben (Cross-Origin-Resource-Policy), sperren es. Skripte bleiben gesperrt.
+					// nur der eigenen Website geben (Cross-Origin-Resource-Policy), sperren es. Skripte bleiben gesperrt und duerfen es
+					// auch nie sein: Beides zusammen machte die Sandbox wirkungslos.
 					?>
 					<div class="ffb-mail-preview">
 						<p class="ffb-mail-preview__subject" data-ffb-mail-subject></p>

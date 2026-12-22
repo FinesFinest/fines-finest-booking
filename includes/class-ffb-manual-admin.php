@@ -812,7 +812,7 @@ class FFBooking_Manual_Admin {
 						<p class="description"><?php esc_html_e( 'The reminder before the appointment goes out as usual, also without this box.', 'fines-finest-booking' ); ?></p>
 						<?php if ( FFBooking_Brevo::is_configured() ) : ?>
 							<p><label><input type="checkbox" name="ffb_brevo" value="1" <?php checked( ! empty( $values['brevo'] ) ); ?>> <?php esc_html_e( 'Create as a contact in Brevo', 'fines-finest-booking' ); ?></label></p>
-							<p class="description"><?php esc_html_e( 'Only tick this if the person has agreed to it.', 'fines-finest-booking' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Only tick this if the person has agreed to it.', 'fines-finest-booking' ); ?> <?php esc_html_e( 'Emails that use one of your Brevo templates are sent through Brevo either way.', 'fines-finest-booking' ); ?></p>
 						<?php endif; ?>
 					</td>
 				</tr>

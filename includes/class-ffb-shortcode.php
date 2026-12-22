@@ -1230,6 +1230,8 @@ class FFBooking_Shortcode {
 		$title = $event ? $event['title'] : __( 'Appointment', 'fines-finest-booking' );
 		$first = FFBooking_Placeholders::first_name( (string) $booking['name'] );
 		$past  = strtotime( $booking['start_utc'] . ' UTC' ) < time();
+		// Der Name nur, solange es etwas abzusagen gibt. Dieselbe Regel wie auf der Entscheidungsseite, der Schluessel ist derselbe.
+		$open  = 'cancelled' !== $booking['status'] && ! $past;
 		$field = 'ffb-op-message-' . substr( md5( (string) $booking['operator_token'] ), 0, 8 );
 
 		if ( self::is_request( $booking ) ) {
@@ -1249,7 +1251,7 @@ class FFBooking_Shortcode {
 		<div class="ffb">
 			<div class="ffb-cancel" data-ffb-operator-cancel data-token="<?php echo esc_attr( $booking['operator_token'] ); ?>">
 				<h2 class="ffb-cancel__title"><?php esc_html_e( 'Cancel appointment', 'fines-finest-booking' ); ?></h2>
-				<p class="ffb-cancel__meta"><strong><?php echo esc_html( $title ); ?></strong><br><?php echo esc_html( FFBooking_Mailer::format_datetime( $booking['start_utc'] ) ); ?><br><?php echo esc_html( (string) $booking['name'] ); ?></p>
+				<p class="ffb-cancel__meta"><strong><?php echo esc_html( $title ); ?></strong><br><?php echo esc_html( FFBooking_Mailer::format_datetime( $booking['start_utc'] ) ); ?><?php echo $open ? '<br>' . esc_html( (string) $booking['name'] ) : ''; ?></p>
 
 				<?php if ( 'cancelled' === $booking['status'] ) : ?>
 					<p class="ffb-note"><?php esc_html_e( 'This appointment has already been cancelled.', 'fines-finest-booking' ); ?></p>

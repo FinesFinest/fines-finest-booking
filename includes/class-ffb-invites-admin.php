@@ -565,6 +565,7 @@ class FFBooking_Invites_Admin {
 			echo esc_html( sprintf( __( 'Subject: %s', 'fines-finest-booking' ), $vorschau['subject'] ) );
 			?>
 			</p>
+			<?php // Skripte hier nie erlauben: Zusammen mit allow-same-origin waere die Sandbox wirkungslos. ?>
 			<iframe title="<?php esc_attr_e( 'Preview of the email', 'fines-finest-booking' ); ?>" sandbox="allow-same-origin" srcdoc="<?php echo esc_attr( $vorschau['html'] ); ?>" style="width:100%;max-width:640px;height:620px;border:1px solid #c3c4c7;background:#fff;"></iframe>
 			<p class="description"><?php esc_html_e( 'The email comes from your website. Replies go to your own email address. The preview shows the last saved addition.', 'fines-finest-booking' ); ?></p>
 		</details>

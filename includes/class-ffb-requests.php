@@ -374,6 +374,7 @@ class FFBooking_Requests {
 			 *
 			 * Ein richtiger Schluessel zaehlt nicht und geht immer durch: Hinter einem Proxy oder CDN teilen sich
 			 * alle Besucher*innen eine Adresse, Fremde koennten die Betreiber*in sonst aussperren.
+			 * Vor dem Raten schuetzt der Schluessel selbst (192 Bit Zufall), das Limit haelt nur Last fern.
 			 *
 			 * @param int $limit Fehlversuche, 0 schaltet das Limit ab.
 			 */

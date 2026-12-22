@@ -733,6 +733,31 @@ class RequestsTest extends FFBooking_Nachpruefung_Test_Case {
 		$this->assertSame( $row, $this->booking_row() );
 	}
 
+	/**
+	 * Entscheidungslink und Absage-Link der Betreiber*in tragen denselben Schluessel. Darum gilt auch hier:
+	 * Der Name steht nur da, solange es etwas abzusagen gibt.
+	 */
+	public function test_absage_seite_der_betreiberin_zeigt_den_namen_nur_bei_kommenden_terminen() {
+		$this->ask();
+		$row = $this->booking_row();
+		$id  = (int) $row['id'];
+		$key = $row['operator_token'];
+
+		$this->db->rows[ $id ]['status']    = 'confirmed';
+		$this->db->rows[ $id ]['start_utc'] = gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS );
+		$this->assertStringContainsString( $row['name'], FFBooking_Shortcode::render_operator_cancel( $key ) );
+
+		$this->db->rows[ $id ]['start_utc'] = '2020-01-01 09:00:00';
+		$html = FFBooking_Shortcode::render_operator_cancel( $key );
+		$this->assertStringContainsString( 'This appointment is in the past.', $html );
+		$this->assertStringNotContainsString( $row['name'], $html );
+
+		$this->db->rows[ $id ]['status'] = 'cancelled';
+		$html = FFBooking_Shortcode::render_operator_cancel( $key );
+		$this->assertStringContainsString( 'This appointment has already been cancelled.', $html );
+		$this->assertStringNotContainsString( $row['name'], $html );
+	}
+
 	public function test_absage_seite_eines_termins_bleibt_wie_sie_war() {
 		$this->type();
 		$this->db->put( $this->row() );
