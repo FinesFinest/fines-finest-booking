@@ -153,6 +153,7 @@ class FollowupTest extends FFBooking_Nachpruefung_Test_Case {
 			$this->assertTrue( FFBooking_Mail_Texts::enabled( $key ), $key . ' bleibt ab Werk an.' );
 		}
 		$this->assertSame( 'off', FFBooking_Mails_Admin::card_state( 'followup', array(), false )[0] );
+		$this->assertSame( array( 'on', 'On' ), FFBooking_Mails_Admin::card_state( 'followup', array( 'send' => true, 'intro' => 'Danke' ), false ) );
 		$this->assertSame( 'inherit', FFBooking_Mails_Admin::card_state( 'followup', array(), true )[0] );
 		$this->assertSame( 'standard', FFBooking_Mails_Admin::card_state( 'reminder', array(), false )[0] );
 
@@ -236,6 +237,26 @@ class FollowupTest extends FFBooking_Nachpruefung_Test_Case {
 		$this->assertStringContainsString( 'Thank you: Erstgespräch', $this->mails()[0]['subject'] );
 		$this->assertSame( 'sent', $this->state( $id ) );
 		$this->assertSame( 'followup', json_decode( end( $this->db->history )['detail'], true )['mail'] );
+	}
+
+	/**
+	 * B1: Steht die Sendezeit aus irgendeinem Grund vor dem Ende, geht nichts raus. Der Dienst plant neu.
+	 */
+	public function test_nie_solange_der_termin_nicht_vorbei_ist() {
+		$this->on();
+		$id   = $this->book();
+		$want = $this->due( $id );
+
+		foreach ( array( 60, 5 * DAY_IN_SECONDS ) as $late ) {
+			$this->db->rows[ $id ]['followup_at'] = gmdate( 'Y-m-d H:i:s', time() - $late );
+			FFBooking_Followup::send_due();
+			$this->assertSame( array(), $this->mails() );
+			$this->assertSame( array( 'open', $want ), array( $this->state( $id ), $this->at( $id ) ), 'Neu geplant, nicht erledigt.' );
+		}
+
+		$this->jump( $id );
+		FFBooking_Followup::send_due();
+		$this->assertCount( 1, $this->mails() );
 	}
 
 	public function test_zwei_gleichzeitige_laeufe_schicken_eine_mail() {

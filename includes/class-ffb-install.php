@@ -42,10 +42,10 @@ class FFBooking_Install {
 	 * Installation, die schon auf Schema 6 stand (Testseiten mit einer Vorabfassung), haette sie nie
 	 * bekommen, weil das Upgrade nur bei einer anderen Schemaversion laeuft. Darum zaehlt zusaetzlich
 	 * dieser Stand: Ist er aelter als SCHEMA_REVISION, laeuft dbDelta noch einmal. Kommt innerhalb einer
-	 * Schemaversion wieder eine Spalte dazu, hier um eins erhoehen.
+	 * Schemaversion wieder eine Spalte dazu, hier um eins erhoehen. Stand 3: brevo_off in Schema 7.
 	 */
 	const REVISION_OPTION = 'ffbooking_db_revision';
-	const SCHEMA_REVISION = 2;
+	const SCHEMA_REVISION = 3;
 
 	/**
 	 * Ergebnis von maybe_upgrade() in diesem Aufruf. Null heisst: noch nicht gelaufen.
@@ -612,7 +612,7 @@ class FFBooking_Install {
 
 		$needed = array(
 			self::table_event_types() => array( 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to', 'requires_approval', 'hold_hours', 'followup_minutes' ),
-			self::table_bookings()    => array( 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id', 'hold_until', 'confirmed_at', 'created_by', 'followup_at', 'followup_state' ),
+			self::table_bookings()    => array( 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id', 'hold_until', 'confirmed_at', 'created_by', 'followup_at', 'followup_state', 'brevo_off' ),
 		);
 		$suppress = method_exists( $wpdb, 'suppress_errors' ) ? $wpdb->suppress_errors() : null;
 		$have     = array(
@@ -858,6 +858,7 @@ class FFBooking_Install {
 			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
 			followup_at datetime NULL,
 			followup_state varchar(20) NOT NULL DEFAULT '',
+			brevo_off tinyint(1) NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			PRIMARY KEY  (id),
 			KEY start_utc (start_utc),

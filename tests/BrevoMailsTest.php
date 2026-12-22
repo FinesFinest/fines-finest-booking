@@ -663,7 +663,6 @@ class BrevoMailsTest extends TestCase {
 		$this->db->row = null;                       // Kein weiterer offener Termin in der Datenbank.
 		$GLOBALS['ffbooking_test_http'] = array(
 			array( 204, null ), // Alte Erinnerung loeschen.
-			array( 204, null ), // Kontakt.
 		);
 
 		FFBooking_Brevo_Mails::on_rescheduled( $moved, $old );
@@ -677,8 +676,7 @@ class BrevoMailsTest extends TestCase {
 		$this->assertSame( '2026-03-01 10:00:00', $fields['reminder_at'] );
 		$this->assertSame( 'off', $fields['reminder_state'] );
 		$this->assertSame( '', $fields['brevo_reminder_id'] );
-		$this->assertSame( 'PUT', $this->calls()[1]['method'], 'Kein Einplanen, gleich die Kontaktattribute.' );
-		$this->assertSame( 'verschoben', $this->calls()[1]['body']['attributes']['FFB_STATUS'] );
+		$this->assertCount( 1, $this->calls(), 'Kein Einplanen. Den Kontakt zieht FFBooking_Bookings::reschedule() nach, nicht ein zweites Mal hier.' );
 	}
 
 	public function test_verschieben_mit_neuer_erinnerung_im_fenster() {

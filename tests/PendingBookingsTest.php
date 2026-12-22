@@ -78,12 +78,60 @@ class PendingBookingsTest extends FFBooking_Nachpruefung_Test_Case {
 		$this->assertSame( array(), $GLOBALS['ffbooking_test_mails'] );
 	}
 
-	public function test_frist_folgt_dem_termintyp_und_endet_spaetestens_zum_terminbeginn() {
+	public function test_frist_folgt_dem_termintyp_und_endet_spaetestens_zwoelf_stunden_vor_beginn() {
 		$id = $this->ask( '2026-11-20 09:00:00', array( 'hold_hours' => '24' ) );
 		$this->assertSame( '2026-11-03 08:00:00', $this->db->rows[ $id ]['hold_until'] );
 
 		$id = $this->ask( '2026-11-03 13:00:00' );
-		$this->assertSame( '2026-11-03 13:00:00', $this->db->rows[ $id ]['hold_until'] );
+		$this->assertSame( '2026-11-03 01:00:00', $this->db->rows[ $id ]['hold_until'] );
+	}
+
+	/**
+	 * C3: Frist je nach Abstand zum Termin. Jetzt, Beginn, erwartete Frist (alles UTC).
+	 */
+	public function test_frist_bei_nahem_termin() {
+		$cases = array(
+			'fern: volle 72 Stunden, auf die Stunde abgerundet' => array( '2026-11-02 08:20:00', '2026-11-20 09:00:00', '2026-11-05 08:00:00' ),
+			'30 Stunden: 12 Stunden vor Beginn'                 => array( '2026-11-02 08:00:00', '2026-11-03 14:00:00', '2026-11-03 02:00:00' ),
+			'genau 24 Stunden: beide Regeln gleich'             => array( '2026-11-02 08:00:00', '2026-11-03 08:00:00', '2026-11-02 20:00:00' ),
+			'13 Stunden: Haelfte der Zeit'                      => array( '2026-11-02 08:00:00', '2026-11-02 21:00:00', '2026-11-02 14:00:00' ),
+			'2 Stunden: Haelfte, volle Stunde'                  => array( '2026-11-02 08:00:00', '2026-11-02 10:00:00', '2026-11-02 09:00:00' ),
+			'90 Minuten: volle Stunde waere sofort vorbei'      => array( '2026-11-02 08:00:00', '2026-11-02 09:30:00', '2026-11-02 08:45:00' ),
+			'20 Minuten: Beginn als Grenze'                     => array( '2026-11-02 08:00:00', '2026-11-02 08:20:00', '2026-11-02 08:20:00' ),
+		);
+		foreach ( $cases as $name => list( $now, $start, $want ) ) {
+			$GLOBALS['ffbooking_test_now'] = $this->at( $now )->getTimestamp();
+			$this->assertSame( $want, FFBooking_Bookings::hold_until( array( 'hold_hours' => 72 ), $this->at( $start ) ), $name );
+		}
+	}
+
+	/**
+	 * C3: Ueber einen ganzen Tag und die Umstellung der Uhr hinweg nie sofort vorbei und nie nach Beginn.
+	 */
+	public function test_frist_bleibt_immer_in_den_grenzen() {
+		foreach ( array( '2026-03-28 20:07:00', '2026-10-24 21:07:00', '2026-11-02 08:59:00' ) as $now ) {
+			$GLOBALS['ffbooking_test_now'] = $this->at( $now )->getTimestamp();
+			for ( $minutes = 1; $minutes <= 3000; $minutes += 13 ) {
+				$start = $this->at( $now )->modify( '+' . $minutes . ' minutes' );
+				$until = $this->at( FFBooking_Bookings::hold_until( array( 'hold_hours' => 72 ), $start ) );
+				$left  = ( $until->getTimestamp() - $this->at( $now )->getTimestamp() ) / 60;
+				$this->assertLessThanOrEqual( $start->getTimestamp(), $until->getTimestamp(), $now . ' +' . $minutes );
+				if ( $minutes >= 30 ) {
+					$this->assertGreaterThanOrEqual( 15, $left, $now . ' +' . $minutes );
+				}
+				if ( $minutes >= 24 * 60 ) {
+					$this->assertGreaterThanOrEqual( 12 * 3600, $start->getTimestamp() - $until->getTimestamp(), $now . ' +' . $minutes );
+				}
+				if ( $minutes >= 240 ) {
+					$this->assertSame( '00', $until->setTimezone( ffbooking_timezone() )->format( 'i' ), $now . ' +' . $minutes );
+				}
+			}
+		}
+	}
+
+	public function test_abstand_vor_dem_termin_laesst_sich_aendern() {
+		$GLOBALS['ffbooking_test_filters']['ffbooking_hold_margin_hours'] = 0;
+		$this->assertSame( '2026-11-03 13:00:00', FFBooking_Bookings::hold_until( array( 'hold_hours' => 72 ), $this->at( '2026-11-03 13:00:00' ) ) );
 	}
 
 	public function test_normale_buchung_ist_sofort_bestaetigt() {

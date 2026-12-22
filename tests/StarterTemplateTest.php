@@ -59,7 +59,7 @@ class StarterTemplateTest extends FFBooking_Brevo_Test_Case {
 	public function test_inhalt_der_startvorlage() {
 		$html = FFBooking_Brevo_Mails::start_template_html( 'confirmation' );
 		$this->assertStringContainsString( '{{ params.DATUM }}, {{ params.UHRZEIT }} (Berlin time)', $html );
-		foreach ( array( 'GOOGLE_LINK' => 'Google', 'APPLE_LINK' => 'Apple', 'OUTLOOK_LINK' => 'Outlook', 'MICROSOFT365_LINK' => 'Microsoft 365' ) as $param => $name ) {
+		foreach ( array( 'GOOGLE_LINK' => 'Google', 'APPLE_LINK' => 'Apple', 'OUTLOOK_LINK' => 'Outlook\.com', 'MICROSOFT365_LINK' => 'Outlook at work \(Microsoft 365\)' ) as $param => $name ) {
 			$this->assertMatchesRegularExpression( '#<a href="\{\{ params\.' . $param . ' \}\}"[^>]*>' . $name . '</a>#', $html );
 			$this->assertStringNotContainsString( $param, FFBooking_Brevo_Mails::start_template_html( 'rescheduled' ) );
 		}

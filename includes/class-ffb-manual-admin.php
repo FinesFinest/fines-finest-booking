@@ -290,6 +290,7 @@ class FFBooking_Manual_Admin {
 				// Puffer und Tageslimit nur uebergehen, wenn die Warnung dazu bestaetigt ist.
 				'skip_limits' => isset( $warnings['buffer'] ) || isset( $warnings['limit'] ),
 				'created_by'  => max( 1, (int) get_current_user_id() ),
+				'brevo_off'   => ! $values['brevo'],
 			)
 		);
 
@@ -486,11 +487,20 @@ class FFBooking_Manual_Admin {
 
 		$notice = max( (int) $event['min_notice'], (int) $global['min_notice'] );
 		if ( $start->getTimestamp() < ffbooking_now_utc()->getTimestamp() + $notice * 60 ) {
-			$out['notice'] = __( 'This time is shorter than the minimum notice.', 'fines-finest-booking' );
+			$out['notice'] = sprintf(
+				/* translators: %s: length of time, e.g. "2 days" */
+				__( 'This time is closer than your minimum notice of %s.', 'fines-finest-booking' ),
+				self::span_text( $notice )
+			);
 		}
 
 		if ( FFBooking_Bookings::daily_limit_reached( $event, $start ) ) {
-			$out['limit'] = __( 'The daily limit of this appointment type is already reached on this day.', 'fines-finest-booking' );
+			$max          = (int) $event['daily_limit'];
+			$out['limit'] = sprintf(
+				/* translators: %d: number of appointments per day */
+				_n( 'The daily limit of %d appointment of this type is already reached on this day.', 'The daily limit of %d appointments of this type is already reached on this day.', $max, 'fines-finest-booking' ),
+				$max
+			);
 		}
 
 		if ( FFBooking_Availability::conflicts_with_bookings( $event, $start, $end ) ) {
@@ -515,6 +525,29 @@ class FFBooking_Manual_Admin {
 		}
 
 		return $out;
+	}
+
+	/**
+	 * Zeitspanne in Worten, in der groessten Einheit, die aufgeht.
+	 *
+	 * @param int $minutes Minuten.
+	 * @return string
+	 */
+	public static function span_text( $minutes ) {
+		$minutes = max( 0, (int) $minutes );
+		if ( $minutes > 0 && 0 === $minutes % 1440 ) {
+			$number = intdiv( $minutes, 1440 );
+			/* translators: %d: number of days. Used in: "your minimum notice of 2 days" */
+			return sprintf( _n( '%d day', '%d days', $number, 'fines-finest-booking' ), $number );
+		}
+		if ( $minutes > 0 && 0 === $minutes % 60 ) {
+			$number = intdiv( $minutes, 60 );
+			/* translators: %d: number of hours */
+			return sprintf( _n( '%d hour', '%d hours', $number, 'fines-finest-booking' ), $number );
+		}
+
+		/* translators: %d: number of minutes */
+		return sprintf( _n( '%d minute', '%d minutes', $minutes, 'fines-finest-booking' ), $minutes );
 	}
 
 	/**
@@ -674,6 +707,12 @@ class FFBooking_Manual_Admin {
 				</div>
 			<?php endif; ?>
 
+			<p class="description">
+				<?php
+				/* translators: %s: the asterisk that marks a required field */
+				echo wp_kses( sprintf( esc_html__( 'Fields with %s are required.', 'fines-finest-booking' ), '<span class="ffb-required">*</span>' ), array( 'span' => array( 'class' => array() ) ) );
+				?>
+			</p>
 			<table class="form-table" role="presentation">
 				<tr>
 					<th scope="row"><label for="ffb-type"><?php esc_html_e( 'Appointment type', 'fines-finest-booking' ); ?></label></th>
@@ -682,7 +721,8 @@ class FFBooking_Manual_Admin {
 							<?php foreach ( $types as $type ) : ?>
 								<option value="<?php echo esc_attr( $type['id'] ); ?>" <?php selected( (int) $type['id'], (int) $event['id'] ); ?>>
 									<?php
-									echo esc_html( $type['title'] );
+									/* translators: %d: duration in minutes, abbreviated */
+									echo esc_html( $type['title'] . ', ' . sprintf( __( '%d min', 'fines-finest-booking' ), (int) $type['duration'] ) );
 									if ( ! $type['active'] ) {
 										echo ' ' . esc_html__( '(not bookable online)', 'fines-finest-booking' );
 									}
@@ -693,21 +733,26 @@ class FFBooking_Manual_Admin {
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="ffb-date"><?php esc_html_e( 'Date', 'fines-finest-booking' ); ?></label></th>
+					<th scope="row"><label for="ffb-date"><?php esc_html_e( 'Date', 'fines-finest-booking' ); ?><?php self::required_star(); ?></label></th>
 					<td>
 						<input type="date" id="ffb-date" name="ffb_date" value="<?php echo esc_attr( $values['date'] ); ?>" required>
 						<button type="submit" name="ffb_do" value="show" class="button" formnovalidate><?php esc_html_e( 'Show free times', 'fines-finest-booking' ); ?></button>
-						<?php self::suggestion_list( $event, $values['date'] ); ?>
+						<?php $listed = self::suggestion_list( $event, $values['date'] ); ?>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="ffb-time"><?php esc_html_e( 'Time', 'fines-finest-booking' ); ?></label></th>
+					<th scope="row"><label for="ffb-time"><?php esc_html_e( 'Time', 'fines-finest-booking' ); ?><?php self::required_star(); ?></label></th>
 					<td>
 						<input type="time" id="ffb-time" name="ffb_time" value="<?php echo esc_attr( $values['time'] ); ?>" required>
 						<p class="description">
 							<?php
-							/* translators: %s: time zone, e.g. Berlin time */
-							echo esc_html( sprintf( __( 'You can pick a free time above or type any other (%s).', 'fines-finest-booking' ), FFBooking_Mailer::timezone_label() ) );
+							echo esc_html(
+								sprintf(
+									/* translators: %s: time zone, e.g. Berlin time */
+									$listed ? __( 'You can pick a free time above or type any other (%s).', 'fines-finest-booking' ) : __( 'Time zone: %s.', 'fines-finest-booking' ),
+									FFBooking_Mailer::timezone_label()
+								)
+							);
 							?>
 						</p>
 						<?php if ( $double ) : ?>
@@ -720,12 +765,13 @@ class FFBooking_Manual_Admin {
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="ffb-name"><?php esc_html_e( 'Name', 'fines-finest-booking' ); ?></label></th>
+					<th scope="row"><label for="ffb-name"><?php esc_html_e( 'Name', 'fines-finest-booking' ); ?><?php self::required_star(); ?></label></th>
 					<td><input type="text" class="regular-text" id="ffb-name" name="ffb_name" value="<?php echo esc_attr( $values['name'] ); ?>" maxlength="120" required autocomplete="off"></td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="ffb-email"><?php esc_html_e( 'Email', 'fines-finest-booking' ); ?></label></th>
-					<td><input type="email" class="regular-text" id="ffb-email" name="ffb_email" value="<?php echo esc_attr( $values['email'] ); ?>" maxlength="200" required autocomplete="off"></td>
+					<th scope="row"><label for="ffb-email"><?php esc_html_e( 'Email', 'fines-finest-booking' ); ?><?php self::required_star(); ?></label></th>
+					<td><input type="email" class="regular-text" id="ffb-email" name="ffb_email" value="<?php echo esc_attr( $values['email'] ); ?>" maxlength="200" required autocomplete="off" aria-describedby="ffb-email-help">
+						<p class="description" id="ffb-email-help"><?php esc_html_e( 'The confirmation and the reminder go to this address.', 'fines-finest-booking' ); ?></p></td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="ffb-phone"><?php esc_html_e( 'Phone', 'fines-finest-booking' ); ?></label></th>
@@ -748,7 +794,15 @@ class FFBooking_Manual_Admin {
 					<th scope="row"><label for="ffb-note"><?php esc_html_e( 'Internal note', 'fines-finest-booking' ); ?></label></th>
 					<td>
 						<textarea class="large-text" rows="3" id="ffb-note" name="ffb_note"><?php echo esc_textarea( $values['note'] ); ?></textarea>
-						<p class="description"><?php esc_html_e( 'Shown in the booking list, and part of a data export for this person. It is not sent to the person and not written to the Google entry.', 'fines-finest-booking' ); ?></p>
+						<p class="description">
+							<?php
+							echo esc_html(
+								FFBooking_Google::is_connected()
+									? __( 'Shown in the booking list, and part of a data export for this person. It is not sent to the person and not written to the Google entry.', 'fines-finest-booking' )
+									: __( 'Shown in the booking list, and part of a data export for this person. It is not sent to the person.', 'fines-finest-booking' )
+							);
+							?>
+						</p>
 					</td>
 				</tr>
 				<tr>
@@ -785,29 +839,39 @@ class FFBooking_Manual_Admin {
 	}
 
 	/**
+	 * Stern hinter der Beschriftung eines Pflichtfelds. Vorlesen muss ihn niemand, das Feld traegt required.
+	 */
+	protected static function required_star() {
+		echo ' <span class="ffb-required" aria-hidden="true">*</span>';
+	}
+
+	/**
 	 * Vorschlaege unter dem Datum. Ein Klick schreibt die Uhrzeit ins Feld.
 	 *
 	 * @param array  $event Termintyp.
 	 * @param string $date  Y-m-d oder leer.
+	 * @return bool Ob freie Zeiten zur Auswahl stehen.
 	 */
 	protected static function suggestion_list( $event, $date ) {
 		if ( ! preg_match( '/^\d{4}-\d\d-\d\d$/D', $date ) ) {
-			return;
+			return false;
 		}
 		$times = self::suggestions( $event, $date );
 
 		if ( is_wp_error( $times ) ) {
 			echo '<p class="description">' . esc_html__( 'Free times cannot be loaded, Google did not answer. You can still type a time.', 'fines-finest-booking' ) . '</p>';
-			return;
+			return false;
 		}
 		if ( ! $times ) {
 			echo '<p class="description">' . esc_html__( 'No free times to suggest on this day. You can still type a time.', 'fines-finest-booking' ) . '</p>';
-			return;
+			return false;
 		}
 		echo '<p>';
 		foreach ( $times as $time ) {
 			printf( '<button type="submit" name="ffb_pick" value="%1$s" class="button button-small" formnovalidate>%2$s</button> ', esc_attr( $time ), esc_html( $time ) );
 		}
 		echo '</p>';
+
+		return true;
 	}
 }

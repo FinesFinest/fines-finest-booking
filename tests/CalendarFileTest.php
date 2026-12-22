@@ -121,18 +121,25 @@ class CalendarFileTest extends FFBooking_Nachpruefung_Test_Case {
 	}
 
 	/**
-	 * Eigener Zaehler: Die Abfrage der freien Zeiten leidet nicht unter Abrufen der Datei.
+	 * Eigener Zaehler: Die Abfrage der freien Zeiten leidet nicht unter Abrufen der Datei. Nur falsche Schluessel
+	 * zaehlen, ein richtiger geht auch nach zu vielen Fehlversuchen durch (gemeinsame Adresse hinter einem Proxy).
 	 */
-	public function test_ratenbegrenzung_je_adresse() {
-		$this->db->booking = $this->row();
+	public function test_nur_falsche_schluessel_zaehlen() {
 		for ( $i = 0; $i < FFBooking_Rest::SLOTS_LIMIT; $i++ ) {
+			$this->db->booking = $this->row();
 			$this->assertSame( 200, $this->get()['status'] );
+			$this->db->booking = null;
+			$this->assertSame( 404, $this->get()['status'] );
 		}
 		$this->assertSame( 429, $this->get()['status'] );
 		$this->assertTrue( FFBooking_Rest::check_window_limit( 'slots', FFBooking_Rest::SLOTS_LIMIT ) );
 
+		$this->db->booking = $this->row();
+		$this->assertSame( 200, $this->get()['status'], 'Ein richtiger Schluessel wird nie ausgesperrt.' );
+
+		$this->db->booking      = null;
 		$_SERVER['REMOTE_ADDR'] = '10.0.0.10';
-		$this->assertSame( 200, $this->get()['status'] );
+		$this->assertSame( 404, $this->get()['status'] );
 	}
 
 	public function test_termintyp_geloescht() {

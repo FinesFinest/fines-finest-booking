@@ -226,7 +226,11 @@ class FFBooking_Mails_Admin {
 						<label><input name="ffb[followup_hours]" type="number" min="0" max="720" class="small-text" value="<?php echo (int) intdiv( $after, 60 ); ?>"> <?php esc_html_e( 'hrs.', 'fines-finest-booking' ); ?></label>
 						<label><input name="ffb[followup_mins]" type="number" min="0" max="59" class="small-text" value="<?php echo (int) ( $after % 60 ); ?>"> <?php esc_html_e( 'min. after the appointment ends', 'fines-finest-booking' ); ?></label>
 					</fieldset>
-					<p class="description"><?php esc_html_e( 'Between 5 minutes and 30 days. It only goes out when you switch it on in the card After the appointment below.', 'fines-finest-booking' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Between 5 minutes and 30 days.', 'fines-finest-booking' ); ?></p>
+					<p>
+						<strong><?php echo esc_html( FFBooking_Followup::enabled( $event ) ? __( 'Currently on.', 'fines-finest-booking' ) : __( 'Currently off.', 'fines-finest-booking' ) ); ?></strong>
+						<a href="#ffb-card-followup" data-ffb-open-card><?php echo esc_html( FFBooking_Followup::enabled( $event ) ? __( 'Switch it off in the card “After the appointment”', 'fines-finest-booking' ) : __( 'Switch it on in the card “After the appointment”', 'fines-finest-booking' ) ); ?></a>
+					</p>
 				</td>
 			</tr>
 			<tr>
@@ -237,6 +241,7 @@ class FFBooking_Mails_Admin {
 				<td>
 					<label><input type="checkbox" name="ffb[allow_reschedule]" value="1" <?php checked( $move ); ?>> <?php esc_html_e( 'Allow rescheduling', 'fines-finest-booking' ); ?></label><br>
 					<label><input type="checkbox" name="ffb[allow_switch_to]" value="1" <?php checked( $switch ); ?>> <?php esc_html_e( 'Allow switching to this appointment type when rescheduling', 'fines-finest-booking' ); ?></label>
+					<p class="description" data-ffb-approval-note<?php echo empty( $event['requires_approval'] ) ? ' hidden' : ''; ?>><?php esc_html_e( 'Both have no effect as long as “Confirm bookings first” is on: the person can cancel these appointments, but not move them, and nobody can switch to this appointment type.', 'fines-finest-booking' ); ?></p>
 				</td>
 			</tr>
 		</table>
@@ -309,7 +314,7 @@ class FFBooking_Mails_Admin {
 			$labels['outro'] = __( 'More text, for example links to documents', 'fines-finest-booking' );
 		}
 		?>
-		<details class="ffb-mail-card" data-ffb-mail="<?php echo esc_attr( $key ); ?>" data-ffb-event="<?php echo (int) $event_id; ?>">
+		<details class="ffb-mail-card" id="ffb-card-<?php echo esc_attr( $key ); ?>" data-ffb-mail="<?php echo esc_attr( $key ); ?>" data-ffb-event="<?php echo (int) $event_id; ?>">
 			<summary>
 				<span class="ffb-mail-card__name"><?php echo esc_html( FFBooking_Mail_Texts::label( $key ) ); ?></span>
 				<span class="ffb-mail-card__state ffb-mail-card__state--<?php echo esc_attr( $state[0] ); ?>"><?php echo esc_html( $state[1] ); ?></span>
@@ -389,9 +394,13 @@ class FFBooking_Mails_Admin {
 						</p>
 						</details>
 					</div>
+					<?php
+					// allow-same-origin nur fuer das Logo: Ohne es gilt die Vorschau als fremde Seite und Server, die Bilder
+					// nur der eigenen Website geben (Cross-Origin-Resource-Policy), sperren es. Skripte bleiben gesperrt.
+					?>
 					<div class="ffb-mail-preview">
 						<p class="ffb-mail-preview__subject" data-ffb-mail-subject></p>
-						<iframe class="ffb-mail-preview__frame" title="<?php echo esc_attr( sprintf( /* translators: %s: name of the email */ __( 'Preview: %s', 'fines-finest-booking' ), FFBooking_Mail_Texts::label( $key ) ) ); ?>" sandbox="" data-ffb-mail-frame></iframe>
+						<iframe class="ffb-mail-preview__frame" title="<?php echo esc_attr( sprintf( /* translators: %s: name of the email */ __( 'Preview: %s', 'fines-finest-booking' ), FFBooking_Mail_Texts::label( $key ) ) ); ?>" sandbox="allow-same-origin" data-ffb-mail-frame></iframe>
 						<p class="description"><?php esc_html_e( 'Sample data. The preview is built exactly like the real email.', 'fines-finest-booking' ); ?></p>
 					</div>
 				</div>
@@ -618,6 +627,10 @@ class FFBooking_Mails_Admin {
 		// Ab Werk aus: ohne gespeicherten Haken steht "Aus" im Kopf der globalen Karte.
 		if ( ! $is_event && ! isset( $own['send'] ) && ! FFBooking_Mail_Texts::default_on( $key ) ) {
 			return array( 'off', __( 'Off', 'fines-finest-booking' ) );
+		}
+		// Bei der Mail, die ab Werk aus ist, zaehlt zuerst, ob sie rausgeht, dann erst, woher der Text kommt.
+		if ( ! $is_event && ! FFBooking_Mail_Texts::default_on( $key ) ) {
+			return array( 'on', __( 'On', 'fines-finest-booking' ) );
 		}
 
 		foreach ( FFBooking_Mail_Texts::FIELDS as $field ) {

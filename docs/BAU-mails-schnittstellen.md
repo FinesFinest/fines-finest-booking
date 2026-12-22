@@ -229,13 +229,14 @@ Neue Klasse `FFBooking_Brevo_Mails` (`includes/class-ffb-brevo-mails.php`), gest
 
 ## Ergänzungen aus Version 1.10
 
-Datenbank Version 7. Neue Spalten Termintyp: `requires_approval` (0), `hold_hours` (72, höchstens 720), `followup_minutes` (1440). Neue Spalten Buchung: `hold_until`, `confirmed_at`, `created_by` (Benutzerkonto, 0 = online), `followup_at`, `followup_state` (`''`, `open`, `sent`, `off`). Neue Tabelle `ffbooking_history`. Zustände in `status`: `confirmed`, `cancelled`, `pending`, `declined`, `expired`, `withdrawn`.
+Datenbank Version 7. Neue Spalten Termintyp: `requires_approval` (0), `hold_hours` (72, höchstens 720), `followup_minutes` (1440). Neue Spalten Buchung: `hold_until`, `confirmed_at`, `created_by` (Benutzerkonto, 0 = online), `followup_at`, `followup_state` (`''`, `open`, `sent`, `off`), `brevo_off` (1 = eigener Eintrag ohne Haken für Brevo, dann geht zum Kontakt nichts an Brevo, siehe `FFBooking_Brevo::wants_contact()`). Neue Tabelle `ffbooking_history`. Zustände in `status`: `confirmed`, `cancelled`, `pending`, `declined`, `expired`, `withdrawn`.
 
 Platzhalter: `{frist}` in `request_received` und `operator_request`, `{nachricht}` auch in `request_declined`. Anfrage-Mails und `followup` kennen keinen Meet-Link und keinen Verschieben-Link.
 
 - `FFBooking_Mailer::send_request_mail( $mail_key, $booking, $event )`, `decision_url( $booking )` (enthält den Schlüssel der Betreiber*in, nie an die Person geben).
 - `FFBooking_Mailer::send_followup( $booking, $event )`, `FFBooking_Followup::enabled( $event )`, `sync()`, `set_off()`.
-- `FFBooking_Requests::confirm()`, `decline()`, `withdraw()`, `expire_due()`. Filter `ffbooking_request_rate_limit`.
+- `FFBooking_Requests::confirm()`, `decline()`, `withdraw()`, `expire_due()`. Filter `ffbooking_request_rate_limit` und `ffbooking_ics_rate_limit` (falsche Schlüssel in zehn Minuten, richtige zählen nicht).
+- `FFBooking_Bookings::hold_until( $event, $start )`: Ende der Frist, spätestens 12 Stunden vor Beginn (Filter `ffbooking_hold_margin_hours`), unter 24 Stunden Vorlauf die Hälfte der Zeit.
 - `FFBooking_History::record()`, `record_mail()`, `for_bookings()`, `delete_for()`.
 - Haken in der Buchungsliste: `ffbooking_bookings_above_list` (`$scope`), `ffbooking_bookings_row_actions` (`$row`, `$event`, `$scope`). `$scope` kann auch `requests` sein.
 - Meldungen an die Betreiber*in mit eigener Absenderadresse (`notify_from_email`): keine Antwortadresse der Person im Kopf, dafür Knopf „Antworten“. Auf dem Ersatzweg steht die Antwortadresse wieder im Kopf.

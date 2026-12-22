@@ -42,6 +42,7 @@ class FFBooking_Admin {
 		FFBooking_Mails_Admin::init();
 		add_action( 'admin_notices', array( __CLASS__, 'activation_notice' ) );
 		add_action( 'admin_notices', array( 'FFBooking_Install', 'admin_notices' ) );
+		add_action( 'admin_notices', array( 'FFBooking_Requests', 'admin_notice' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'secrets_notice' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FFBOOKING_FILE ), array( __CLASS__, 'plugin_links' ) );
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'plugin_row_meta' ), 10, 2 );
@@ -2001,11 +2002,62 @@ class FFBooking_Admin {
 					</li>
 				<?php endforeach; ?>
 			</ol>
+			<p class="description"><?php esc_html_e( 'In the history, "sent" means that the mail server accepted the email. The plugin cannot see whether it reached the inbox.', 'fines-finest-booking' ); ?></p>
 			<?php if ( ! $timeline['complete'] ) : ?>
 				<p class="description"><?php esc_html_e( 'Everything is recorded from version 1.10 on. For this booking only part of the history is known.', 'fines-finest-booking' ); ?></p>
 			<?php endif; ?>
 		</details>
 		<?php
+	}
+
+	/**
+	 * Termintyp und Meet-Link einer Buchung.
+	 *
+	 * @param array      $row   Buchung.
+	 * @param array|null $event Termintyp.
+	 */
+	private static function type_and_link( array $row, $event ) {
+		echo esc_html( $event ? $event['title'] : '-' );
+		if ( $row['meet_url'] ) {
+			echo '<br><a href="' . esc_url( $row['meet_url'] ) . '" target="_blank" rel="noopener">' . esc_html__( 'Meet link', 'fines-finest-booking' ) . '</a>';
+		}
+	}
+
+	/**
+	 * Satz fuer eine leere Liste, mit dem naechsten Schritt.
+	 *
+	 * @param string $scope Gezeigter Reiter.
+	 * @return string HTML mit Links.
+	 */
+	public static function empty_list_text( $scope ) {
+		switch ( $scope ) {
+			case 'requests':
+				return esc_html__( 'No open requests. Requests come in when you switch on “Confirm bookings first” for an appointment type.', 'fines-finest-booking' )
+					. ' <a href="' . esc_url( admin_url( 'admin.php?page=ffbooking-event-types' ) ) . '">' . esc_html__( 'Open appointment types', 'fines-finest-booking' ) . '</a>';
+			case 'past':
+				return esc_html__( 'No past appointments yet.', 'fines-finest-booking' );
+			case 'cancelled':
+				return esc_html__( 'No cancelled or declined appointments.', 'fines-finest-booking' );
+			default:
+				return sprintf(
+					/* translators: 1: link with the text "Add one yourself", 2: link with the text "put the booking calendar on your website" */
+					esc_html__( 'No upcoming appointments yet. %1$s or %2$s.', 'fines-finest-booking' ),
+					'<a href="' . esc_url( admin_url( 'admin.php?page=' . FFBooking_Manual_Admin::PAGE ) ) . '">' . esc_html__( 'Add one yourself', 'fines-finest-booking' ) . '</a>',
+					'<a href="' . esc_url( admin_url( 'admin.php?page=ffbooking-event-types' ) ) . '">' . esc_html__( 'put the booking calendar on your website', 'fines-finest-booking' ) . '</a>'
+				);
+		}
+	}
+
+	/**
+	 * Frage mit Doppelpunkt. Endet sie schon mit einem Satzzeichen, bleibt sie, wie sie ist.
+	 *
+	 * @param string $label Beschriftung.
+	 * @return string
+	 */
+	public static function with_colon( $label ) {
+		$label = trim( (string) $label );
+
+		return preg_match( '/[?!:.…]$/u', $label ) ? $label : $label . ':';
 	}
 
 	/**
@@ -2042,7 +2094,7 @@ class FFBooking_Admin {
 					'upcoming'  => __( 'Upcoming', 'fines-finest-booking' ),
 					'requests'  => _x( 'Requests', 'tab in the booking list', 'fines-finest-booking' ),
 					'past'      => __( 'Past', 'fines-finest-booking' ),
-					'cancelled' => __( 'Cancelled', 'fines-finest-booking' ),
+					'cancelled' => __( 'Cancelled and declined', 'fines-finest-booking' ),
 				);
 				$last = array_key_last( $tabs );
 				foreach ( $tabs as $key => $label ) :
@@ -2057,17 +2109,14 @@ class FFBooking_Admin {
 			<?php
 			// Unter 782 px klappt WordPress die Zeilen auf: erste Spalte als column-primary mit Knopf,
 			// die uebrigen Zellen bekommen ihre Ueberschrift aus data-colname. Breiten stehen im CSS, nur fuer breite Bildschirme.
+			// Die Quelle steht bei den Angaben: Mit eigener Spalte blieb fuer Name und Mailadresse zu wenig Platz.
 			$spalten = array(
 				'who'    => __( 'Who', 'fines-finest-booking' ),
 				'type'   => __( 'Appointment type', 'fines-finest-booking' ),
-				'source' => __( 'Source', 'fines-finest-booking' ),
 				'answer' => __( 'Details', 'fines-finest-booking' ),
 				'action' => __( 'Action', 'fines-finest-booking' ),
 			);
 			?>
-			<?php if ( ! empty( $data['rows'] ) ) : ?>
-				<p class="description ffb-history-hint"><?php esc_html_e( 'In the history, "sent" means that the mail server accepted the email. The plugin cannot see whether it reached the inbox.', 'fines-finest-booking' ); ?></p>
-			<?php endif; ?>
 			<table class="wp-list-table widefat fixed striped ffb-bookings-table<?php echo 'requests' === $scope ? ' ffb-bookings-table--requests' : ''; ?>">
 				<thead>
 					<tr>
@@ -2079,7 +2128,7 @@ class FFBooking_Admin {
 				</thead>
 				<tbody>
 				<?php if ( empty( $data['rows'] ) ) : ?>
-					<tr class="no-items"><td colspan="6"><?php esc_html_e( 'No entries.', 'fines-finest-booking' ); ?></td></tr>
+					<tr class="no-items"><td colspan="4"><?php echo wp_kses( self::empty_list_text( $scope ), array( 'a' => array( 'href' => array() ) ) ); ?></td><td class="ffb-cell-type ffb-cell-fill" aria-hidden="true"></td></tr>
 				<?php endif; ?>
 				<?php foreach ( array_values( $data['rows'] ) as $index => $row ) : ?>
 					<?php
@@ -2091,27 +2140,26 @@ class FFBooking_Admin {
 					<tr class="ffb-booking-row<?php echo esc_attr( $stripe ); ?>">
 						<td class="column-primary">
 							<strong><?php echo esc_html( FFBooking_Mailer::format_datetime( $row['start_utc'] ) ); ?></strong>
+							<?php // Auf schmalen Fenstern faellt die Spalte Termintyp weg, dann steht er hier. ?>
+							<span class="ffb-type-inline"><?php self::type_and_link( $row, $event ); ?></span>
 							<?php echo wp_kses( self::booking_history( $row ), array( 'br' => array(), 'span' => array( 'class' => true ) ) ); ?>
 							<?php self::toggle_row_button(); ?>
 						</td>
-						<td data-colname="<?php echo esc_attr( $spalten['who'] ); ?>">
+						<td class="ffb-cell-who" data-colname="<?php echo esc_attr( $spalten['who'] ); ?>">
 							<?php echo esc_html( $row['name'] ); ?><br>
 							<a href="mailto:<?php echo esc_attr( $row['email'] ); ?>"><?php echo esc_html( $row['email'] ); ?></a>
 							<?php if ( $row['phone'] ) : ?><br><?php echo esc_html( $row['phone'] ); ?><?php endif; ?>
 						</td>
-						<td data-colname="<?php echo esc_attr( $spalten['type'] ); ?>">
-							<?php echo esc_html( $event ? $event['title'] : '-' ); ?>
-							<?php if ( $row['meet_url'] ) : ?>
-								<br><a href="<?php echo esc_url( $row['meet_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Meet link', 'fines-finest-booking' ); ?></a>
-							<?php endif; ?>
-						</td>
-						<td data-colname="<?php echo esc_attr( $spalten['source'] ); ?>"><?php echo esc_html( isset( $row['source'] ) && '' !== $row['source'] ? $row['source'] : '-' ); ?></td>
+						<td class="ffb-cell-type" data-colname="<?php echo esc_attr( $spalten['type'] ); ?>"><?php self::type_and_link( $row, $event ); ?></td>
 						<td data-colname="<?php echo esc_attr( $spalten['answer'] ); ?>">
 							<?php foreach ( (array) json_decode( (string) $row['answers'], true ) as $label => $value ) : ?>
-								<div><strong><?php echo esc_html( $label ); ?>:</strong> <?php echo esc_html( wp_trim_words( $value, 30 ) ); ?></div>
+								<div><strong><?php echo esc_html( self::with_colon( $label ) ); ?></strong> <?php echo esc_html( wp_trim_words( $value, 30 ) ); ?></div>
 							<?php endforeach; ?>
+							<?php if ( isset( $row['source'] ) && '' !== (string) $row['source'] ) : ?>
+								<div><strong><?php echo esc_html( self::with_colon( __( 'Source', 'fines-finest-booking' ) ) ); ?></strong> <?php echo esc_html( $row['source'] ); ?></div>
+							<?php endif; ?>
 						</td>
-						<td data-colname="<?php echo esc_attr( $spalten['action'] ); ?>">
+						<td class="ffb-cell-action" data-colname="<?php echo esc_attr( $spalten['action'] ); ?>">
 							<?php if ( FFBooking_Bookings::STATUS_PENDING === $state ) : ?>
 								<?php self::request_actions( $row ); ?>
 							<?php elseif ( in_array( $state, array( FFBooking_Bookings::STATUS_DECLINED, FFBooking_Bookings::STATUS_EXPIRED, FFBooking_Bookings::STATUS_WITHDRAWN ), true ) ) : ?>
@@ -2135,7 +2183,7 @@ class FFBooking_Admin {
 									</form>
 								</details>
 								<?php if ( strtotime( $row['start_utc'] . ' UTC' ) > time() ) : ?>
-									<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_do=resend_confirmation&scope=' . $scope . '&id=' . (int) $row['id'] ), 'ffbooking_resend_confirmation' ) ); ?>" title="<?php esc_attr_e( 'Sends the confirmation email with the calendar file again.', 'fines-finest-booking' ); ?>"><?php esc_html_e( 'Resend email', 'fines-finest-booking' ); ?></a>
+									<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_do=resend_confirmation&scope=' . $scope . '&id=' . (int) $row['id'] ), 'ffbooking_resend_confirmation' ) ); ?>" title="<?php esc_attr_e( 'Sends the confirmation email with the calendar file again.', 'fines-finest-booking' ); ?>"><?php esc_html_e( 'Resend confirmation', 'fines-finest-booking' ); ?></a>
 								<?php endif; ?>
 							<?php else : ?>
 								<span class="ffb-badge"><?php esc_html_e( 'cancelled', 'fines-finest-booking' ); ?></span>
@@ -2160,9 +2208,11 @@ class FFBooking_Admin {
 						</td>
 					</tr>
 					<tr class="ffb-history-row<?php echo esc_attr( $stripe ); ?>">
-						<td colspan="6">
+						<?php // Vier plus Fuellzelle: Zwischen 783 und 1199 Pixeln faellt die Spalte Termintyp weg, die Fuellzelle mit ihr. ?>
+						<td colspan="4">
 							<?php self::history_box( $row, isset( $histories[ (int) $row['id'] ] ) ? $histories[ (int) $row['id'] ] : array() ); ?>
 						</td>
+						<td class="ffb-cell-type ffb-cell-fill" aria-hidden="true"></td>
 					</tr>
 				<?php endforeach; ?>
 				</tbody>
@@ -2319,7 +2369,7 @@ class FFBooking_Admin {
 						echo esc_html( sprintf( __( '%d min', 'fines-finest-booking' ), (int) $event['duration'] ) );
 						?>
 						</td>
-						<td data-colname="<?php echo esc_attr( $spalten['status'] ); ?>"><?php echo $event['active'] ? esc_html__( 'active', 'fines-finest-booking' ) : esc_html__( 'inactive', 'fines-finest-booking' ); ?></td>
+						<td data-colname="<?php echo esc_attr( $spalten['status'] ); ?>"><?php echo $event['active'] ? esc_html__( 'active', 'fines-finest-booking' ) : esc_html__( 'inactive', 'fines-finest-booking' ); ?><?php echo ! empty( $event['requires_approval'] ) ? '<br>' . esc_html__( 'on request', 'fines-finest-booking' ) : ''; ?></td>
 						<td data-colname="<?php echo esc_attr( $spalten['action'] ); ?>">
 							<a class="button button-small" href="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-event-types&edit=' . $event['id'] ) ); ?>"><?php esc_html_e( 'Edit', 'fines-finest-booking' ); ?></a>
 							<a class="button button-small" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=ffbooking-event-types&ffbooking_do=duplicate_event_type&id=' . $event['id'] ), 'ffbooking_duplicate_event_type' ) ); ?>"><?php esc_html_e( 'Duplicate', 'fines-finest-booking' ); ?></a>
@@ -2538,12 +2588,13 @@ class FFBooking_Admin {
 						<th scope="row"><?php echo esc_html_x( 'Requests', 'setting of an appointment type', 'fines-finest-booking' ); ?></th>
 						<td>
 							<input type="hidden" name="ffb[approval_section]" value="1">
-							<label><input type="checkbox" name="ffb[requires_approval]" value="1" aria-describedby="ffb-approval-help" <?php checked( ! empty( $event['requires_approval'] ) ); ?>> <?php esc_html_e( 'Confirm bookings first', 'fines-finest-booking' ); ?></label>
+							<label><input type="checkbox" name="ffb[requires_approval]" value="1" data-ffb-approval aria-describedby="ffb-approval-help" <?php checked( ! empty( $event['requires_approval'] ) ); ?>> <?php esc_html_e( 'Confirm bookings first', 'fines-finest-booking' ); ?></label>
 							<p class="description" id="ffb-approval-help"><?php esc_html_e( 'A booking is then only a request. The time is reserved, and you confirm or decline it by email or in the booking list.', 'fines-finest-booking' ); ?></p>
 							<p>
 								<label><?php esc_html_e( 'Time to decide', 'fines-finest-booking' ); ?> <input name="ffb[hold_hours]" type="number" min="1" max="<?php echo (int) FFBooking_Event_Types::MAX_HOLD_HOURS; ?>" value="<?php echo (int) $event['hold_hours']; ?>" class="small-text" aria-describedby="ffb-hold-help"> <?php esc_html_e( 'hrs.', 'fines-finest-booking' ); ?></label>
 							</p>
-							<p class="description" id="ffb-hold-help"><?php esc_html_e( 'If you do not decide in this time, the request expires: the person gets an email and the time is free again. It expires at the latest when the appointment starts.', 'fines-finest-booking' ); ?></p>
+							<p class="description" id="ffb-hold-help"><?php esc_html_e( 'If you do not decide in this time, the request expires: the person gets an email and the time is free again. It expires at the latest 12 hours before the appointment. If the appointment is less than 24 hours away, you have half of the remaining time.', 'fines-finest-booking' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Set the minimum notice above to a day or more, so that you have enough time to decide.', 'fines-finest-booking' ); ?></p>
 							<p class="description"><?php esc_html_e( 'With this setting the person cannot reschedule the appointment, only cancel it. A change applies to new bookings only.', 'fines-finest-booking' ); ?></p>
 						</td>
 					</tr>
@@ -3201,10 +3252,13 @@ class FFBooking_Admin {
 						</td>
 					</tr>
 					<tr>
-						<th scope="row"><label for="ffb-notifyfrom"><?php esc_html_e( 'Sender address for notifications', 'fines-finest-booking' ); ?></label></th>
+						<th scope="row">
+							<label for="ffb-notifyfrom"><?php esc_html_e( 'Sender address for notifications', 'fines-finest-booking' ); ?></label>
+							<?php FFBooking_Mails_Admin::question( __( 'Useful if your email plugin (for example Fluent SMTP) sends this address through your own mailbox, so these emails skip the click counting of your newsletter service. If your email plugin forces one sender for all emails, this field has no effect. Empty means the sender address above. The email about a new request always has the button “Reply”, also without an address here.', 'fines-finest-booking' ) ); ?>
+						</th>
 						<td>
 							<input id="ffb-notifyfrom" name="ffb[notify_from_email]" type="email" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'notify_from_email' ) ); ?>" placeholder="<?php echo esc_attr( ffbooking_from_email() ); ?>">
-							<p class="description"><?php esc_html_e( 'Optional, usually leave empty. Only for emails to you, such as new bookings. Useful if your email plugin (for example Fluent SMTP) sends this address through your own mailbox, so these emails skip the click counting of your newsletter service. With an address entered here, the emails to you about a booking carry a button “Reply” that writes to the person who booked. Use an address of your website\'s domain, otherwise emails may land in spam. If your email plugin forces one sender for all emails, this field has no effect. Empty means the sender address above.', 'fines-finest-booking' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Optional, usually leave empty. With an address of its own, the emails to you get a button “Reply” that writes directly to the person. Use an address of your website\'s domain.', 'fines-finest-booking' ); ?></p>
 							<p>
 								<label for="ffb-notifyfromname"><?php esc_html_e( 'Sender name for notifications', 'fines-finest-booking' ); ?></label><br>
 								<input id="ffb-notifyfromname" name="ffb[notify_from_name]" type="text" class="regular-text" value="<?php echo esc_attr( ffbooking_get_setting( 'notify_from_name' ) ); ?>" placeholder="<?php echo esc_attr( FFBooking_Mailer::from_name() ); ?>">

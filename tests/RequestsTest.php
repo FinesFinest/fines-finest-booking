@@ -329,8 +329,128 @@ class RequestsTest extends FFBooking_Nachpruefung_Test_Case {
 			$this->assertSame( 404, $this->get_page( str_repeat( 'e', 48 ) )['status'] );
 		}
 		$this->assertSame( 429, $this->get_page( str_repeat( 'e', 48 ) )['status'] );
-		$this->assertSame( 429, $this->post_page( $key, 'confirm' )['status'], 'Auch mit richtigem Schluessel.' );
-		$this->assertSame( 'pending', $this->status_of() );
+		$this->assertSame( 429, $this->post_page( str_repeat( 'e', 48 ), 'confirm' )['status'] );
+
+		// Hinter einem Proxy teilen sich alle eine Adresse. Fremde duerfen die Betreiber*in nicht aussperren.
+		for ( $i = 0; $i < 3; $i++ ) {
+			$this->assertSame( 200, $this->get_page( $key )['status'], 'Ein richtiger Schluessel geht immer durch.' );
+		}
+	}
+
+	/**
+	 * C12: Nach dem Zurueckziehen und in den Mails "Abgelehnt" und "Verfallen" geht es zur Buchungsseite.
+	 */
+	public function test_andere_zeit_anfragen() {
+		$GLOBALS['ffbooking_test_settings']['booking_page_url'] = 'https://example.com/termin/';
+		$this->ask();
+		$row  = $this->booking_row();
+		$link = '<a href="https://example.com/termin/">Request another time</a>';
+
+		$html = FFBooking_Shortcode::render_cancel( $row['token'] );
+		$this->assertStringContainsString( 'data-ffb-after hidden><p>' . $link, $html, 'Erst nach dem Zurueckziehen sichtbar.' );
+		$this->db->rows[ (int) $row['id'] ]['status'] = 'withdrawn';
+		$this->assertStringContainsString( 'data-ffb-after><p>' . $link, FFBooking_Shortcode::render_cancel( $row['token'] ) );
+
+		$event = FFBooking_Event_Types::get( 1 );
+		foreach ( array( 'request_declined' => 'Request another time', 'request_expired' => 'Request another time', 'cancellation' => 'Book a new appointment' ) as $key => $button ) {
+			$this->assertStringContainsString( '>' . $button . '</a>', FFBooking_Mailer::render( $key, $row, array( 'event' => $event ) )['html'], $key );
+		}
+	}
+
+	/**
+	 * C12: "Anfrage erhalten" nennt die Art des Ortes, nie einen Link.
+	 */
+	public function test_anfrage_erhalten_nennt_den_ort_ohne_link() {
+		$this->ask();
+		$row  = $this->booking_row();
+		$html = function ( $location, $note = '' ) use ( $row ) {
+			$event = array_merge( FFBooking_Event_Types::get( 1 ), array( 'location' => $location, 'location_note' => $note ) );
+			return FFBooking_Mailer::render( 'request_received', $row, array( 'event' => $event ) )['html'];
+		};
+		$this->assertStringContainsString( 'Google Meet', $html( 'meet' ) );
+		$this->assertStringContainsString( 'In person', $html( 'inperson' ) );
+		$this->assertStringContainsString( 'Musterweg 1', $html( 'inperson', 'Musterweg 1' ) );
+		$zoom = $html( 'custom', 'https://zoom.example/j/123' );
+		$this->assertStringNotContainsString( 'zoom.example', $zoom );
+		$this->assertStringContainsString( 'you get the link with the confirmation', $zoom );
+	}
+
+	/**
+	 * C2: Vor dem Absenden ist klar, dass es eine Anfrage ist.
+	 */
+	public function test_auswahl_kennzeichnet_terminarten_auf_anfrage() {
+		$event   = array_merge( FFBooking_Event_Types::get( 1 ), array( 'requires_approval' => 1 ) );
+		$other   = array_merge( $event, array( 'slug' => 'sofort', 'title' => 'Sofort', 'requires_approval' => 0 ) );
+		$chooser = new ReflectionMethod( 'FFBooking_Shortcode', 'render_chooser' );
+		$chooser->setAccessible( true );
+		$html = $chooser->invoke( null, array( $event, $other ), 30, 'Test' );
+		$this->assertSame( 1, substr_count( $html, 'on request' ) );
+
+		$script = file_get_contents( dirname( __DIR__ ) . '/assets/ffb-frontend.js' );
+		$php    = file_get_contents( dirname( __DIR__ ) . '/includes/class-ffb-shortcode.php' );
+		foreach ( array( 'yourRequest', 'requestNote' ) as $text ) {
+			$this->assertStringContainsString( "t( '" . $text . "'", $script );
+			$this->assertStringContainsString( "'" . $text . "'", $php );
+		}
+	}
+
+	public function test_richtiger_schluessel_zaehlt_nicht_als_fehlversuch() {
+		$this->ask();
+		$key                                  = $this->booking_row()['operator_token'];
+		$GLOBALS['ffbooking_test_transients'] = array();
+		for ( $i = 0; $i <= FFBooking_Requests::PAGE_LIMIT; $i++ ) {
+			$this->assertSame( 200, $this->get_page( $key )['status'] );
+		}
+		$this->assertSame( 404, $this->get_page( str_repeat( 'e', 48 ) )['status'] );
+	}
+
+	/**
+	 * A4: Der Name steht nur da, solange etwas zu entscheiden ist. Verfallen: naechster Schritt.
+	 */
+	public function test_name_nur_bei_offener_anfrage_und_naechster_schritt_nach_verfall() {
+		$this->ask();
+		$row = $this->booking_row();
+		$key = $row['operator_token'];
+		$this->assertStringContainsString( $row['name'], $this->get_page( $key )['html'] );
+
+		$this->db->rows[ (int) $row['id'] ]['hold_until'] = '2020-01-01 00:00:00';
+		$html = $this->get_page( $key )['html'];
+		$this->assertStringNotContainsString( $row['name'], $html );
+		$this->assertStringContainsString( 'enter it yourself under Bookings, Add appointment.', $html );
+
+		$this->db->rows[ (int) $row['id'] ]['status'] = 'declined';
+		$html = $this->get_page( $key )['html'];
+		$this->assertStringNotContainsString( $row['name'], $html );
+		$this->assertStringNotContainsString( 'enter it yourself', $html );
+	}
+
+	/**
+	 * B2: Scheitert "Neue Anfrage" an die Betreiber*in, steht es im Backend, bis die Anfrage entschieden ist.
+	 */
+	public function test_hinweis_im_backend_wenn_die_mail_neue_anfrage_scheitert() {
+		$this->ask();
+		$id   = (int) $this->booking_row()['id'];
+		$show = static function () {
+			return FFBooking_Requests::notice_html( count( FFBooking_Requests::without_mail() ) );
+		};
+		$this->assertSame( array(), FFBooking_Requests::without_mail() );
+
+		FFBooking_History::record_mail( $id, 'operator_request', false, '', 'plugin' );
+		$this->assertSame( array( $id ), FFBooking_Requests::without_mail() );
+		$html = $show();
+		$this->assertStringContainsString( 'notice-error', $html );
+		$this->assertStringContainsString( 'about 1 open request', $html );
+		$this->assertStringContainsString( 'page=ffbooking-bookings&scope=requests', html_entity_decode( $html ) );
+
+		$before = $this->db->rows[ $id ];
+		$this->db->rows[ $id ]['hold_until'] = '2020-01-01 00:00:00';
+		$this->assertSame( '', $show(), 'Verfallen: kein Hinweis mehr.' );
+		$this->db->rows[ $id ] = array_merge( $before, array( 'status' => 'confirmed' ) );
+		$this->assertSame( '', $show(), 'Entschieden: kein Hinweis mehr.' );
+
+		$this->db->rows[ $id ] = $before;
+		FFBooking_History::record_mail( $id, 'operator_request', true, '', 'plugin' );
+		$this->assertSame( '', $show(), 'Spaeter doch angekommen.' );
 	}
 
 	public function test_formular_nur_von_dieser_seite_und_hoechstens_zwei_stunden_alt() {

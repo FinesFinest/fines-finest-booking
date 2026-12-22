@@ -489,6 +489,13 @@ textarea.ffb-field__input {
 	font-size: 0.92rem;
 }
 
+/* Ueber dem Knopf: Hier wird nur angefragt. */
+.ffb-form__request {
+	margin: 0 0 1rem;
+	color: var(--ffb-text);
+	font-size: 0.92rem;
+}
+
 /* ---------- Erfolg ---------- */
 .ffb-success {
 	padding: 2.5rem 1.75rem;
@@ -591,6 +598,11 @@ textarea.ffb-field__input {
 .ffb-cancel__meta {
 	color: var(--ffb-muted);
 	margin-bottom: 1.5rem;
+}
+
+/* Lange Mailadressen und Antworten brechen um, statt aus dem Kasten zu ragen. */
+.ffb-cancel {
+	overflow-wrap: anywhere;
 }
 
 /* Hinweis auf der Absage-Seite: lieber verschieben. */

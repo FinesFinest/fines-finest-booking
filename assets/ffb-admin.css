@@ -273,13 +273,30 @@
    Feste Breiten nur auf breiten Bildschirmen. Darunter klappt WordPress die Zeilen auf
    (column-primary, toggle-row, data-colname), dann brauchen die Spalten keine Breite. */
 @media (min-width: 783px) {
-	.ffb-admin .ffb-bookings-table .ffb-col-when { width: 210px; }
-	.ffb-admin .ffb-bookings-table .ffb-col-action { width: 170px; }
-	.ffb-admin .ffb-bookings-table .ffb-col-type,
-	.ffb-admin .ffb-bookings-table .ffb-col-source { width: 12%; }
-	.ffb-admin .ffb-bookings-table .ffb-col-answer { width: 24%; }
+	/* Die Angaben bekommen, was uebrig bleibt. Name und Mailadresse behalten ueberall mindestens ein Viertel. */
+	.ffb-admin .ffb-bookings-table .ffb-col-when { width: 130px; }
+	.ffb-admin .ffb-bookings-table .ffb-col-who { width: 27%; }
+	.ffb-admin .ffb-bookings-table .ffb-col-action { width: 150px; }
 	.ffb-admin .ffb-types-table .ffb-col-action { width: 240px; }
 }
+
+/* Hier reicht der Platz nicht fuer fuenf Spalten. Der Termintyp steht dann unter dem Termin. */
+.ffb-admin .ffb-type-inline { display: none; }
+@media (min-width: 783px) and (max-width: 1199.98px) {
+	.ffb-admin .ffb-bookings-table .ffb-col-type,
+	.ffb-admin .ffb-bookings-table .ffb-cell-type { display: none; }
+	.ffb-admin .ffb-type-inline { display: block; }
+}
+
+@media (min-width: 1200px) {
+	.ffb-admin .ffb-bookings-table .ffb-col-when { width: 180px; }
+	.ffb-admin .ffb-bookings-table .ffb-col-who { width: 25%; }
+	.ffb-admin .ffb-bookings-table .ffb-col-type { width: 13%; }
+	.ffb-admin .ffb-bookings-table .ffb-col-action { width: 180px; }
+	.ffb-admin .ffb-bookings-table--requests .ffb-col-action { width: 210px; }
+}
+
+.ffb-admin .ffb-bookings-table td { overflow-wrap: anywhere; }
 
 @media (max-width: 782px) {
 	/* Neuere WordPress-Versionen legen die Zeile als Flexbox an. Ohne volle Breite teilt sich die erste
@@ -520,6 +537,7 @@
 }
 
 .ffb-admin .ffb-mail-card__state--own { background: #e7f0f8; color: #135e96; }
+.ffb-admin .ffb-mail-card__state--on { background: #edfaef; color: #005c12; }
 .ffb-admin .ffb-mail-card__state--off { background: #fcf0f1; color: #8a2424; }
 
 .ffb-admin .ffb-mail-card__body { padding: 4px 16px 16px; border-top: 1px solid #f0f0f1; }
@@ -607,8 +625,16 @@
 /* Die Beschriftung bricht meist um. Mit der Zeilenhoehe von WordPress wuerde der Knopf doppelt so hoch. */
 .ffb-admin .ffb-bookings-table td .ffb-followup-form .button { line-height: 1.5; padding-top: .35em; padding-bottom: .35em; }
 
-@media (min-width: 783px) {
-	.ffb-admin .ffb-bookings-table--requests .ffb-col-action { width: 220px; }
+/* Am Handy stehen bei einer Anfrage Name, Frist und beide Knoepfe da, ohne die Zeile aufzuklappen. */
+@media (max-width: 782px) {
+	.ffb-admin .ffb-bookings-table tbody tr td.ffb-cell-type.ffb-cell-fill { display: none !important; }
+	.ffb-admin .ffb-bookings-table--requests tbody tr td.ffb-cell-who,
+	.ffb-admin .ffb-bookings-table--requests tbody tr td.ffb-cell-action {
+		display: block !important;
+		padding: 0 10px 8px !important;
+	}
+	.ffb-admin .ffb-bookings-table--requests tbody tr td.ffb-cell-who::before,
+	.ffb-admin .ffb-bookings-table--requests tbody tr td.ffb-cell-action::before { content: none !important; }
 }
 
 /* ---------- Verlauf je Buchung ----------
@@ -670,7 +696,5 @@
 	.ffb-admin .ffb-bookings-table tbody tr.ffb-history-row > td::before { content: none; }
 }
 
-.ffb-admin .ffb-history-hint {
-	clear: both;
-	padding-top: 8px;
-}
+/* Pflichtfeld beim Eintragen eines Termins. */
+.ffb-admin .ffb-required { color: #b32d2e; }

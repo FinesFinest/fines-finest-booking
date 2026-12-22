@@ -160,6 +160,35 @@ class RequestsAdminTest extends FFBooking_Nachpruefung_Test_Case {
 		return ob_get_clean();
 	}
 
+	/**
+	 * C10: Leere Reiter sagen, was als Naechstes geht.
+	 */
+	public function test_leere_listen_nennen_den_naechsten_schritt() {
+		$html = $this->page( 'requests' );
+		$this->assertStringContainsString( 'No open requests. Requests come in when you switch on “Confirm bookings first”', $html );
+		$this->assertStringContainsString( 'page=ffbooking-event-types', $html );
+		$html = $this->page( 'upcoming' );
+		$this->assertStringContainsString( 'No upcoming appointments yet.', $html );
+		$this->assertStringContainsString( 'page=' . FFBooking_Manual_Admin::PAGE, $html );
+		$this->assertStringContainsString( 'No past appointments yet.', $this->page( 'past' ) );
+		$this->assertStringContainsString( 'No cancelled or declined appointments.', $this->page( 'cancelled' ) );
+	}
+
+	/**
+	 * C1, C9, C12: Quelle bei den Angaben, Satz zum Mailserver im Verlauf, kein doppeltes Satzzeichen.
+	 */
+	public function test_liste_quelle_verlauf_und_satzzeichen() {
+		$this->ask( array( 'answers' => array( 'Worum geht es?' => 'Website', 'Firma' => 'Muster' ), 'source' => 'Startseite' ) );
+		$html = $this->page( 'requests' );
+
+		$this->assertStringContainsString( '<strong>Worum geht es?</strong> Website', $html );
+		$this->assertStringContainsString( '<strong>Firma:</strong> Muster', $html );
+		$this->assertStringContainsString( '<strong>Source:</strong> Startseite', $html );
+		$this->assertStringNotContainsString( 'ffb-col-source', $html );
+		$this->assertGreaterThan( strpos( $html, '<details class="ffb-history">' ), strpos( $html, 'means that the mail server accepted' ) );
+		$this->assertStringContainsString( 'Cancelled and declined', $html );
+	}
+
 	public function test_ohne_recht_passiert_nichts() {
 		$this->ask();
 		$GLOBALS['ffbooking_test_can'] = false;

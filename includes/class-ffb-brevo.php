@@ -64,6 +64,9 @@ class FFBooking_Brevo {
 		if ( ! self::is_configured() ) {
 			return new WP_Error( 'ffbooking_brevo_off', __( 'Brevo is not set up.', 'fines-finest-booking' ) );
 		}
+		if ( ! self::wants_contact( $booking ) ) {
+			return true;
+		}
 
 		$name  = trim( (string) $booking['name'] );
 		$parts = preg_split( '/\s+/', $name );
@@ -126,6 +129,19 @@ class FFBooking_Brevo {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Darf das Plugin den Brevo-Kontakt zu dieser Buchung anlegen oder nachziehen?
+	 *
+	 * Nein bei einem eigenen Eintrag ohne den Haken "Als Kontakt in Brevo anlegen": Dann geht zum Kontakt nichts
+	 * an Brevo, auch nicht bei Absage oder Verschieben. Mails ueber eine Brevo-Vorlage sind davon nicht beruehrt.
+	 *
+	 * @param array|null $booking Buchung. Ohne die Angabe (Buchung ueber die Website) ja.
+	 * @return bool
+	 */
+	public static function wants_contact( $booking ) {
+		return ! is_array( $booking ) || empty( $booking['brevo_off'] );
 	}
 
 	/**
@@ -228,7 +244,8 @@ class FFBooking_Brevo {
 	}
 
 	/**
-	 * Naechster bestaetigter, kuenftiger Termin einer Mailadresse.
+	 * Naechster bestaetigter, kuenftiger Termin einer Mailadresse. Eigene Eintraege ohne den Haken fuer Brevo
+	 * zaehlen nicht: Ihr Tag kaeme sonst ueber eine andere Buchung derselben Person doch zu Brevo.
 	 *
 	 * @param string $email Mailadresse.
 	 * @return array|null
@@ -241,7 +258,7 @@ class FFBooking_Brevo {
 
 		$row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 			$wpdb->prepare(
-				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE email = %s AND status = 'confirmed' AND start_utc > %s ORDER BY start_utc ASC LIMIT 1",
+				"SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE email = %s AND status = 'confirmed' AND brevo_off = 0 AND start_utc > %s ORDER BY start_utc ASC LIMIT 1",
 				(string) $email,
 				ffbooking_now_utc()->format( 'Y-m-d H:i:s' )
 			),
@@ -277,6 +294,9 @@ class FFBooking_Brevo {
 	public static function refresh_status( $email, $booking = null ) {
 		if ( ! self::is_configured() || ! is_email( $email ) ) {
 			return new WP_Error( 'ffbooking_brevo_off', __( 'Brevo is not set up.', 'fines-finest-booking' ) );
+		}
+		if ( ! self::wants_contact( $booking ) ) {
+			return true;
 		}
 
 		$next       = self::next_open( $email );

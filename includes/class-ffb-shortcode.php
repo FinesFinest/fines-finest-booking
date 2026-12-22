@@ -625,6 +625,9 @@ class FFBooking_Shortcode {
 				'earlierDays'     => __( 'Earlier days', 'fines-finest-booking' ),
 				'laterDays'       => __( 'Later days', 'fines-finest-booking' ),
 				'yourAppointment'=> __( 'Your appointment', 'fines-finest-booking' ),
+				// Termintypen, die erst bestaetigt werden: Schon vor dem Absenden ist klar, dass es eine Anfrage ist.
+				'yourRequest'     => __( 'Your preferred time', 'fines-finest-booking' ),
+				'requestNote'     => __( 'This is a request. The appointment is only fixed once I confirm it. You will get an email about it.', 'fines-finest-booking' ),
 				/* translators: 1: date like "Tuesday, March 3", 2: time like "15:00" */
 				'summary'         => __( '%1$s, %2$s', 'fines-finest-booking' ),
 				/* translators: 1: start time like "11:00", 2: end time like "11:45" */
@@ -924,6 +927,9 @@ class FFBooking_Shortcode {
 						<?php
 						/* translators: %d: duration in minutes */
 						echo esc_html( sprintf( _n( '%d minute', '%d minutes', (int) $event['duration'], 'fines-finest-booking' ), (int) $event['duration'] ) );
+						if ( ! empty( $event['requires_approval'] ) ) {
+							echo ', ' . esc_html__( 'on request', 'fines-finest-booking' );
+						}
 						?>
 						</span>
 						<?php if ( $event['description'] ) : ?>
@@ -1286,6 +1292,21 @@ class FFBooking_Shortcode {
 	}
 
 	/**
+	 * Link "Andere Zeit anfragen" zur Buchungsseite, wenn eine Anfrage beendet ist.
+	 *
+	 * @param bool $hidden Noch verborgen: Das Skript zeigt ihn, sobald die Anfrage zurueckgezogen ist.
+	 * @return string HTML, leer ohne Buchungsseite in den Einstellungen.
+	 */
+	protected static function other_time_link( $hidden = false ) {
+		$page = (string) ffbooking_get_setting( 'booking_page_url', '' );
+		if ( '' === $page ) {
+			return '';
+		}
+
+		return '<div class="ffb-cancel__move" data-ffb-after' . ( $hidden ? ' hidden' : '' ) . '><p><a href="' . esc_url( $page ) . '">' . esc_html__( 'Request another time', 'fines-finest-booking' ) . '</a></p></div>';
+	}
+
+	/**
 	 * Seite zum Zurueckziehen einer Anfrage. Derselbe Link und dasselbe Skript wie bei der Absage: Erst der Knopf
 	 * loest etwas aus. Beendete Anfragen zeigen nur ihren Stand.
 	 *
@@ -1296,7 +1317,7 @@ class FFBooking_Shortcode {
 	protected static function render_withdraw( $booking, $title ) {
 		$state = FFBooking_Bookings::current_state( $booking );
 		if ( FFBooking_Bookings::STATUS_PENDING !== $state ) {
-			return self::request_box( $title, $booking, '<p class="ffb-note">' . esc_html( FFBooking_Requests::state_text( $state ) ) . '</p>' );
+			return self::request_box( $title, $booking, '<p class="ffb-note">' . esc_html( FFBooking_Requests::state_text( $state ) ) . '</p>' . self::other_time_link() );
 		}
 
 		return self::request_box(
@@ -1304,7 +1325,8 @@ class FFBooking_Shortcode {
 			$booking,
 			'<p data-ffb-ask>' . esc_html__( 'Your request has not been confirmed yet. Do you want to withdraw it? The time becomes available again.', 'fines-finest-booking' ) . '</p>'
 			. '<button type="button" class="ffb-btn ffb-btn--primary" data-ffb-cancel-confirm>' . esc_html__( 'Yes, withdraw request', 'fines-finest-booking' ) . '</button>'
-			. '<div class="ffb-message" role="status" data-ffb-cancel-message hidden></div>',
+			. '<div class="ffb-message" role="status" data-ffb-cancel-message hidden></div>'
+			. self::other_time_link( true ),
 			FFBooking_Requests::WITHDRAW_PREFIX . $booking['token']
 		);
 	}

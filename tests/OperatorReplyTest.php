@@ -85,6 +85,38 @@ class OperatorReplyTest extends TestCase {
 		}
 	}
 
+	/**
+	 * A1: "Neue Anfrage" traegt den Link zur Entscheidung. Eine Antwort mit Zitat darf nie an die Person gehen.
+	 */
+	public function test_neue_anfrage_nie_mit_antwortadresse_der_person() {
+		$booking = array( 'status' => 'pending', 'operator_token' => str_repeat( 'b', 48 ), 'hold_until' => '2026-03-02 09:00:00' );
+
+		foreach ( array( 'termine@example.com', 'meldung@example.com' ) as $sender ) {
+			if ( 'meldung@example.com' === $sender ) {
+				$this->own_address();
+			}
+			$mail = $this->render( 'operator_request', $booking );
+			$this->assertStringContainsString( str_repeat( 'b', 48 ), $mail['html'] );
+			$this->assertSame( array(), preg_grep( '/^Reply-To:/i', $mail['headers'] ), $sender );
+			$this->assertStringNotContainsString( 'sophie@', implode( "\n", $mail['headers'] ), $sender );
+			$this->assertCount( 1, $this->reply_links( $mail['html'] ), $sender );
+			$this->assertStringContainsString( 'to the person who sent the request.', $mail['html'] );
+			$this->assertStringContainsString( 'your answer goes to ' . $sender . '.', $mail['html'] );
+			$this->assertStringContainsString( 'This link is only for you.', $mail['html'] );
+		}
+
+		// Ersatzweg: weiter ohne Antwortadresse, der Hinweis nennt den Absender, der dann gilt.
+		$this->assertSame( array(), preg_grep( '/^Reply-To:/i', $mail['fallback']['headers'] ) );
+		$this->assertStringContainsString( 'your answer goes to termine@example.com.', $mail['fallback']['html'] );
+		$this->assertStringNotContainsString( 'meldung@example.com', $mail['fallback']['html'] );
+	}
+
+	public function test_zurueckgezogen_spricht_von_der_anfrage() {
+		$this->own_address();
+		$this->assertStringContainsString( 'to the person who sent the request.', $this->render( 'operator_withdrawn' )['html'] );
+		$this->assertStringContainsString( 'to the person who booked.', $this->render( 'operator_new' )['html'] );
+	}
+
 	public function test_mails_an_kundin_ohne_knopf() {
 		$this->own_address();
 

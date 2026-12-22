@@ -119,11 +119,22 @@ class RestpunkteOberflaecheTest extends TestCase {
 		$this->assertStringContainsString( '<button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button>', $html );
 
 		$css = $this->code( 'assets/ffb-admin.css' );
-		$this->assertStringContainsString( "@media (min-width: 783px) {\n\t.ffb-admin .ffb-bookings-table .ffb-col-when { width: 210px; }", $css );
+		$this->assertStringContainsString( "@media (min-width: 783px) {\n\t/* Die Angaben bekommen, was uebrig bleibt. Name und Mailadresse behalten ueberall mindestens ein Viertel. */\n\t.ffb-admin .ffb-bookings-table .ffb-col-when { width: 130px; }", $css );
+	}
+
+	/**
+	 * C14: Das Logo in der Mailvorschau laedt auch, wenn der Server Bilder nur der eigenen Website gibt. Skripte bleiben gesperrt.
+	 */
+	public function test_mailvorschau_zeigt_das_logo_und_sperrt_skripte() {
+		foreach ( array( 'includes/class-ffb-mails-admin.php', 'includes/class-ffb-invites-admin.php' ) as $file ) {
+			$code = $this->code( $file );
+			$this->assertStringContainsString( 'sandbox="allow-same-origin"', $code, $file );
+			$this->assertStringNotContainsString( 'allow-scripts', $code, $file );
+		}
 	}
 
 	public function test_o2_leere_liste_bleibt_eine_zeile() {
-		$this->assertStringContainsString( '<tr class="no-items"><td colspan="6">', $this->method_code( 'FFBooking_Admin', 'page_bookings' ) );
+		$this->assertStringContainsString( '<tr class="no-items"><td colspan="4">', $this->method_code( 'FFBooking_Admin', 'page_bookings' ) );
 	}
 
 	/* ---------- O3: Einrichtung per Link im Einrichtungsstand ---------- */

@@ -71,6 +71,7 @@ class Schema7Test extends TestCase {
 		$this->assertStringContainsString( 'created_by bigint(20) unsigned NOT NULL DEFAULT 0,', $books );
 		$this->assertStringContainsString( 'followup_at datetime NULL,', $books );
 		$this->assertStringContainsString( "followup_state varchar(20) NOT NULL DEFAULT '',", $books );
+		$this->assertStringContainsString( 'brevo_off tinyint(1) NOT NULL DEFAULT 0,', $books );
 		$this->assertStringContainsString( 'KEY hold (status,hold_until)', $books );
 		$this->assertStringContainsString( 'KEY followup (followup_state,followup_at)', $books );
 
@@ -81,7 +82,7 @@ class Schema7Test extends TestCase {
 	}
 
 	public function test_jede_neue_spalte_wird_nach_dem_update_geprueft() {
-		foreach ( array( 'hold_until', 'confirmed_at', 'created_by', 'followup_at', 'followup_state' ) as $column ) {
+		foreach ( array( 'hold_until', 'confirmed_at', 'created_by', 'followup_at', 'followup_state', 'brevo_off' ) as $column ) {
 			$db              = new FFBooking_Install_Wpdb();
 			$db->books       = array_diff( $db->books, array( $column ) );
 			$GLOBALS['wpdb'] = $db;

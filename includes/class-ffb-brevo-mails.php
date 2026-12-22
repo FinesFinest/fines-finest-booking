@@ -643,8 +643,8 @@ class FFBooking_Brevo_Mails {
 			// Wie in der Plugin-Mail: Kalender-Links nur in der Bestaetigung.
 			if ( 'confirmation' === $key ) {
 				$calendars = array();
-				foreach ( FFBooking_Mailer::CALENDARS as $placeholder => $name ) {
-					$calendars[ $placeholder ] = $a( '{{ params.' . strtoupper( $placeholder ) . ' }}', $name );
+				foreach ( array_keys( FFBooking_Mailer::CALENDARS ) as $placeholder ) {
+					$calendars[ $placeholder ] = $a( '{{ params.' . strtoupper( $placeholder ) . ' }}', FFBooking_Mailer::calendar_name( $placeholder ) );
 				}
 				// Bei Gmail-Adressen kann GOOGLE_LINK leer sein, siehe FFBooking_Mailer::is_gmail_guest().
 				$google = '{% if params.GOOGLE_LINK %}' . $calendars['google_link'] . ' · {% endif %}';
@@ -1487,7 +1487,8 @@ class FFBooking_Brevo_Mails {
 	}
 
 	/**
-	 * Verschoben: alte Erinnerung loeschen, neue nach dem neuen Termin rechnen und einplanen.
+	 * Verschoben: alte Erinnerung loeschen, neue nach dem neuen Termin rechnen und einplanen. Der Kontakt ist da
+	 * schon nachgezogen, siehe FFBooking_Bookings::reschedule().
 	 *
 	 * @param array $booking     Buchung nach dem Verschieben.
 	 * @param array $old_booking Buchung vor dem Verschieben.
@@ -1531,10 +1532,7 @@ class FFBooking_Brevo_Mails {
 			$fresh = array_merge( $fresh, $fields, array( 'brevo_reminder_id' => '' ) );
 			self::maybe_schedule( $fresh, $event );
 		}
-
-		if ( ! empty( $fresh['email'] ) ) {
-			FFBooking_Brevo::refresh_status( $fresh['email'], $fresh );
-		}
+		// Den Kontakt hat FFBooking_Bookings::reschedule() davor schon nachgezogen, mit denselben Angaben.
 	}
 
 	/**

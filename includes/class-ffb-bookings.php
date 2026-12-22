@@ -154,15 +154,73 @@ class FFBooking_Bookings {
 	}
 
 	/**
-	 * Bis wann blockiert eine neue Anfrage ihre Zeit? Frist des Termintyps, spaetestens bis zum Terminbeginn.
+	 * IDs der offenen Anfragen, die mit der naechsten Frist zuerst.
+	 *
+	 * @param int $limit Hoechstens so viele.
+	 * @return int[]
+	 */
+	public static function open_request_ids( $limit ) {
+		global $wpdb;
+
+		$ids = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
+			$wpdb->prepare(
+				"SELECT id FROM {$wpdb->prefix}ffbooking_bookings WHERE status = 'pending' AND hold_until > %s ORDER BY hold_until ASC LIMIT %d",
+				ffbooking_now_utc()->format( 'Y-m-d H:i:s' ),
+				max( 1, (int) $limit )
+			)
+		);
+
+		return array_map( 'intval', (array) $ids );
+	}
+
+	/**
+	 * So viele Stunden vor dem Termin endet die Frist einer Anfrage spaetestens. Die Person soll nicht erst zum
+	 * Beginn erfahren, ob der Termin stattfindet.
+	 */
+	const HOLD_MARGIN_HOURS = 12;
+
+	/**
+	 * Kuerzeste Frist in Sekunden. Was darunter laege, laeuft bis zum Terminbeginn.
+	 */
+	const MIN_HOLD = 15 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Bis wann blockiert eine neue Anfrage ihre Zeit?
+	 *
+	 * Frist des Termintyps, spaetestens 12 Stunden vor dem Termin. Ist der Termin weniger als doppelt so weit weg,
+	 * endet sie nach der Haelfte der Zeit bis zum Beginn. So wird die Frist mit naeherem Termin gleichmaessig
+	 * kuerzer, ohne Sprung auf wenige Minuten kurz vor der Grenze. Das Ergebnis liegt auf einer vollen Stunde der
+	 * Website, abgerundet, solange dabei mindestens die halbe Frist und 15 Minuten bleiben.
 	 *
 	 * @param array             $event Termintyp mit hold_hours.
 	 * @param DateTimeInterface $start Start (UTC).
 	 * @return string UTC, Y-m-d H:i:s.
 	 */
 	public static function hold_until( $event, $start ) {
+		$now   = ffbooking_now_utc()->getTimestamp();
+		$begin = $start->getTimestamp();
 		$hours = FFBooking_Event_Types::clamp_hold_hours( isset( $event['hold_hours'] ) ? $event['hold_hours'] : 0 );
-		$until = min( ffbooking_now_utc()->getTimestamp() + $hours * HOUR_IN_SECONDS, $start->getTimestamp() );
+
+		/**
+		 * So viele Stunden vor dem Termin endet die Frist einer Anfrage spaetestens.
+		 *
+		 * @param int   $margin Ab Werk 12. 0 heisst: spaetestens zum Terminbeginn.
+		 * @param array $event  Termintyp.
+		 */
+		$margin = max( 0, (int) apply_filters( 'ffbooking_hold_margin_hours', self::HOLD_MARGIN_HOURS, $event ) );
+		$latest = max( $begin - $margin * HOUR_IN_SECONDS, $now + intdiv( $begin - $now, 2 ) );
+		$until  = min( $now + $hours * HOUR_IN_SECONDS, $latest );
+
+		// Volle Stunde nach der Uhr der Website. Gerechnet wird mit Zeitstempeln und dem Abstand zu UTC an genau
+		// diesem Punkt, damit die Umstellung der Uhr nichts verschiebt.
+		$offset = ffbooking_timezone()->getOffset( new DateTimeImmutable( '@' . $until ) );
+		$full   = $until - ( ( $until + $offset ) % HOUR_IN_SECONDS );
+		if ( $full - $now >= max( self::MIN_HOLD, intdiv( $until - $now, 2 ) ) ) {
+			$until = $full;
+		}
+		if ( $until - $now < self::MIN_HOLD ) {
+			$until = $begin;
+		}
 
 		return gmdate( 'Y-m-d H:i:s', $until );
 	}
@@ -251,6 +309,8 @@ class FFBooking_Bookings {
 	 *                                 skip_limits: Puffer und Tageslimit uebergehen (eigener Eintrag im Backend).
 	 *                                 Eine Ueberschneidung mit einer anderen Buchung geht nie.
 	 *                                 created_by: Benutzer-ID bei einem Eintrag im Backend, 0 fuer online.
+	 *                                 brevo_off: wahr bei einem eigenen Eintrag ohne den Haken fuer Brevo. Dann geht
+	 *                                 zum Kontakt nie etwas an Brevo.
 	 * @return int|WP_Error
 	 */
 	public static function create( $event, $start, $data, $args = array() ) {
@@ -261,6 +321,7 @@ class FFBooking_Bookings {
 				'status'      => self::STATUS_CONFIRMED,
 				'skip_limits' => false,
 				'created_by'  => 0,
+				'brevo_off'   => false,
 			),
 			$args
 		);
@@ -343,8 +404,9 @@ class FFBooking_Bookings {
 				'hold_until'     => $held ? self::hold_until( $event, $start ) : null,
 				'confirmed_at'   => $held ? null : $created_at,
 				'created_by'     => max( 0, (int) $args['created_by'] ),
+				'brevo_off'      => empty( $args['brevo_off'] ) ? 0 : 1,
 			),
-			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d' )
+			array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d' )
 		);
 
 		self::release_lock();
@@ -574,7 +636,8 @@ class FFBooking_Bookings {
 	 * @param array $event   Termintyp.
 	 * @param array $args    mail_client: Bestaetigung an die Person (ab Werk ja).
 	 *                       mail_operator: Meldung "Neue Buchung" (ab Werk ja).
-	 *                       brevo_contact: Kontakt in Brevo anlegen (ab Werk ja).
+	 *                       brevo_contact: Kontakt in Brevo anlegen (ab Werk ja). Nie, wenn an der Buchung
+	 *                       brevo_off steht.
 	 * @return array Buchungsdaten, wie sie Google, Mails und Brevo bekommen, mit meet_url. Leer, wenn die Buchung
 	 *               nicht bestaetigt ist, dann passiert nichts.
 	 */
@@ -637,7 +700,7 @@ class FFBooking_Bookings {
 
 		FFBooking_Rest::send_booking_mails( $payload, $event, (bool) $args['mail_client'], (bool) $args['mail_operator'] );
 
-		if ( $args['brevo_contact'] && FFBooking_Brevo::is_configured() ) {
+		if ( $args['brevo_contact'] && FFBooking_Brevo::wants_contact( $booking ) && FFBooking_Brevo::is_configured() ) {
 			FFBooking_Brevo::upsert_contact( $payload, $event );
 		}
 
@@ -1362,13 +1425,9 @@ class FFBooking_Bookings {
 			)
 		);
 
+		// Ein eigener Eintrag ohne den Haken fuer Brevo steht in brevo_off, dann passiert hier nichts.
 		if ( FFBooking_Brevo::is_configured() ) {
-			if ( ! empty( $moved['created_by'] ) && empty( $moved['consent_at'] ) ) {
-				// Eigener Eintrag ohne Einwilligung: nur einen vorhandenen Kontakt nachziehen, nie einen neuen anlegen.
-				FFBooking_Brevo::refresh_status( (string) $moved['email'], $moved );
-			} else {
-				FFBooking_Brevo::upsert_contact( self::payload( $moved ), $event );
-			}
+			FFBooking_Brevo::upsert_contact( self::payload( $moved ), $event );
 		}
 
 		/**

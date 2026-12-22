@@ -207,6 +207,73 @@ class FFBooking_Requests {
 	}
 
 	/**
+	 * Stand einer Anfrage fuer die Betreiber*in. Bei einer verfallenen steht dabei, wie es weitergeht.
+	 *
+	 * @param string $state Ergebnis von FFBooking_Bookings::current_state().
+	 * @return string
+	 */
+	public static function operator_state_text( $state ) {
+		if ( FFBooking_Bookings::STATUS_EXPIRED === $state ) {
+			return self::state_text( $state ) . ' ' . __( 'If you still want the appointment, enter it yourself under Bookings, Add appointment.', 'fines-finest-booking' );
+		}
+
+		return self::state_text( $state );
+	}
+
+	/**
+	 * Hoechstens so viele offene Anfragen prueft der Hinweis auf gescheiterte Mails.
+	 */
+	const NOTICE_LIMIT = 200;
+
+	/**
+	 * Offene Anfragen, deren Mail "Neue Anfrage" an die Betreiber*in gescheitert ist.
+	 *
+	 * Entschiedene und verfallene fallen von selbst heraus, weil nur offene geprueft werden.
+	 *
+	 * @return int[] Buchungs-IDs.
+	 */
+	public static function without_mail() {
+		$open = FFBooking_Bookings::open_request_ids( self::NOTICE_LIMIT );
+
+		return $open ? FFBooking_History::mail_failed( $open, 'operator_request' ) : array();
+	}
+
+	/**
+	 * Hinweis im Backend: Von diesen Anfragen weiss die Betreiber*in sonst nichts, die Mail kam nie an.
+	 */
+	public static function admin_notice() {
+		if ( current_user_can( 'manage_options' ) && FFBooking_Install::ready() ) {
+			echo wp_kses_post( self::notice_html( count( self::without_mail() ) ) );
+		}
+	}
+
+	/**
+	 * Text des Hinweises mit Zahl und Link zu den Anfragen.
+	 *
+	 * @param int $count Anfragen ohne Mail.
+	 * @return string HTML, leer bei 0.
+	 */
+	public static function notice_html( $count ) {
+		if ( $count < 1 ) {
+			return '';
+		}
+
+		return sprintf(
+			'<div class="notice notice-error"><p><strong>%1$s</strong> %2$s <a href="%3$s">%4$s</a></p></div>',
+			esc_html(
+				sprintf(
+					/* translators: %d: number of requests */
+					_n( 'Fines Finest Booking: The email about %d open request could not be sent to you.', 'Fines Finest Booking: The emails about %d open requests could not be sent to you.', $count, 'fines-finest-booking' ),
+					$count
+				)
+			),
+			esc_html__( 'Please decide in the booking list before the time runs out, and check email sending in the settings.', 'fines-finest-booking' ),
+			esc_url( admin_url( 'admin.php?page=ffbooking-bookings&scope=requests' ) ),
+			esc_html__( 'Open the requests', 'fines-finest-booking' )
+		);
+	}
+
+	/**
 	 * Gibt einem Fehler ohne Text einen Satz fuer die Betreiber*in. Code und Daten bleiben.
 	 *
 	 * @param WP_Error $error Fehler aus FFBooking_Bookings.
@@ -230,10 +297,10 @@ class FFBooking_Requests {
 				$text = __( 'There is no request for this link. Maybe it has already been deleted.', 'fines-finest-booking' );
 				break;
 			case 'ffbooking_not_pending':
-				$text = self::state_text( isset( $data['status'] ) ? $data['status'] : '' );
+				$text = self::operator_state_text( isset( $data['status'] ) ? $data['status'] : '' );
 				break;
 			case 'ffbooking_expired':
-				$text = self::state_text( FFBooking_Bookings::STATUS_EXPIRED );
+				$text = self::operator_state_text( FFBooking_Bookings::STATUS_EXPIRED );
 				break;
 			case 'ffbooking_unknown_event':
 				$text = __( 'This appointment type does not exist.', 'fines-finest-booking' );
@@ -299,20 +366,20 @@ class FFBooking_Requests {
 			return self::refuse( 404, $unknown );
 		}
 
-		/**
-		 * Wie oft eine Adresse die Entscheidungsseite in zehn Minuten aufrufen darf, mit richtigem oder falschem Schluessel.
-		 *
-		 * @param int $limit Aufrufe, 0 schaltet das Limit ab.
-		 */
-		$limit = FFBooking_Rest::check_window_limit( 'request', (int) apply_filters( 'ffbooking_request_rate_limit', self::PAGE_LIMIT ) );
-		if ( is_wp_error( $limit ) ) {
-			return self::refuse( 429, $limit->get_error_message() );
-		}
-
 		// Gesucht wird nur in der Spalte der Betreiber*in. Der Schluessel der Person findet hier nichts.
 		$booking = FFBooking_Bookings::get_by_operator_token( $key );
 		if ( ! $booking || ! hash_equals( (string) $booking['operator_token'], $key ) ) {
-			return self::refuse( 404, $unknown );
+			/**
+			 * Wie viele falsche Schluessel eine Adresse auf der Entscheidungsseite in zehn Minuten probieren darf.
+			 *
+			 * Ein richtiger Schluessel zaehlt nicht und geht immer durch: Hinter einem Proxy oder CDN teilen sich
+			 * alle Besucher*innen eine Adresse, Fremde koennten die Betreiber*in sonst aussperren.
+			 *
+			 * @param int $limit Fehlversuche, 0 schaltet das Limit ab.
+			 */
+			$limit = FFBooking_Rest::check_window_limit( 'request', (int) apply_filters( 'ffbooking_request_rate_limit', self::PAGE_LIMIT ) );
+
+			return is_wp_error( $limit ) ? self::refuse( 429, $limit->get_error_message() ) : self::refuse( 404, $unknown );
 		}
 
 		$view = array(
@@ -415,12 +482,12 @@ class FFBooking_Requests {
 		<div class="ffb">
 			<div class="ffb-cancel">
 				<h2 class="ffb-cancel__title"><?php esc_html_e( 'Appointment request', 'fines-finest-booking' ); ?></h2>
-				<p class="ffb-cancel__meta"><strong><?php echo esc_html( $title ); ?></strong><br><?php echo esc_html( FFBooking_Mailer::format_datetime( $booking['start_utc'] ) ); ?><br><?php echo esc_html( (string) $booking['name'] ); ?></p>
+				<p class="ffb-cancel__meta"><strong><?php echo esc_html( $title ); ?></strong><br><?php echo esc_html( FFBooking_Mailer::format_datetime( $booking['start_utc'] ) ); ?><?php echo $open ? '<br>' . esc_html( (string) $booking['name'] ) : ''; ?></p>
 
 				<?php if ( '' !== $view['notice'] ) : ?>
 					<div class="ffb-message <?php echo $view['error'] ? 'ffb-message--error' : ( $view['warn'] ? 'ffb-message--warn' : 'ffb-message--ok' ); ?>" role="<?php echo $view['error'] || $view['warn'] ? 'alert' : 'status'; ?>"><?php echo esc_html( $view['notice'] ); ?></div>
 				<?php elseif ( ! $open ) : ?>
-					<p class="ffb-note"><?php echo esc_html( self::state_text( $state ) ); ?></p>
+					<p class="ffb-note"><?php echo esc_html( self::operator_state_text( $state ) ); ?></p>
 				<?php endif; ?>
 
 				<?php if ( $open ) : ?>

@@ -332,6 +332,49 @@ class ManualAdminTest extends FFBooking_Nachpruefung_Test_Case {
 		$this->assertCount( 1, $this->send()['errors'] );
 	}
 
+	private function form( array $fields = array() ) {
+		$state = new ReflectionProperty( 'FFBooking_Manual_Admin', 'state' );
+		$state->setAccessible( true );
+		$state->setValue( null, $fields ? $this->send( $fields ) : null );
+		ob_start();
+		FFBooking_Manual_Admin::page();
+		$html = (string) ob_get_clean();
+		$state->setValue( null, null );
+
+		return $html;
+	}
+
+	/**
+	 * C5: Pflichtfelder, Dauer, Hinweise nur, wo sie stimmen.
+	 */
+	public function test_formular_kennzeichnet_pflichtfelder_und_nennt_die_dauer() {
+		$html = $this->form();
+		foreach ( array( 'date', 'time', 'name', 'email' ) as $field ) {
+			$this->assertMatchesRegularExpression( '#<label for="ffb-' . $field . '">[^<]+ <span class="ffb-required" aria-hidden="true">\*</span></label>#', $html, $field );
+		}
+		$this->assertStringNotContainsString( '<label for="ffb-phone">Phone <span', $html );
+		$this->assertStringContainsString( ', 30 min', $html );
+		$this->assertStringContainsString( 'The confirmation and the reminder go to this address.', $html );
+		$this->assertStringNotContainsString( 'You can pick a free time above', $html, 'Noch keine Zeiten geladen.' );
+		$this->assertStringNotContainsString( 'Google', $html, 'Google ist nicht verbunden.' );
+
+		$html = $this->form( array( 'ffb_do' => 'show' ) );
+		$this->assertStringContainsString( 'name="ffb_pick"', $html );
+		$this->assertStringContainsString( 'You can pick a free time above', $html );
+	}
+
+	/**
+	 * C12: Warnungen nennen die Zahl, um die es geht.
+	 */
+	public function test_warnungen_mit_zahlen() {
+		$this->type( array( 'min_notice' => '10080', 'daily_limit' => '1' ) );
+		$this->seed( 'confirmed', '2026-03-04 14:00:00', '2026-03-04 14:30:00' );
+		$warnings = $this->send()['warnings'];
+		$this->assertStringContainsString( 'minimum notice of 7 days.', $warnings['notice'] );
+		$this->assertStringContainsString( 'daily limit of 1 appointment ', $warnings['limit'] );
+		$this->assertSame( array( '1 day', '36 hours', '90 minutes' ), array_map( array( 'FFBooking_Manual_Admin', 'span_text' ), array( 1440, 2160, 90 ) ) );
+	}
+
 	public function test_brevo_nur_mit_kaestchen() {
 		$GLOBALS['ffbooking_test_settings']['brevo_api_key'] = 'xkeysib-test';
 		$this->send( array( 'ffb_send' => '' ) );
@@ -359,11 +402,42 @@ class ManualAdminTest extends FFBooking_Nachpruefung_Test_Case {
 		$this->assertNotSame( array(), $GLOBALS['ffbooking_test_mails'], 'Verschoben, auch an die Betreiber*in.' );
 		$this->assertStringNotContainsString( 'GEHEIM', json_encode( $GLOBALS['ffbooking_test_mails'] ) );
 		$this->assertSame( 'Anliegen: Website', FFBooking_Placeholders::answers_text( array( 'Anliegen' => 'Website', FFBooking_Manual_Admin::note_label() => 'GEHEIM' ) ) );
-		$this->assertNotSame( array(), $this->calls() );
-		foreach ( $this->calls() as $call ) {
-			$this->assertSame( 'PUT', $call['args']['method'], 'PUT aendert bei Brevo nur vorhandene Kontakte.' );
-		}
-		$this->assertStringNotContainsString( 'GEHEIM', json_encode( $this->calls() ) );
+		$this->assertSame( array(), $this->calls(), 'Ohne Haken geht nichts an Brevo, auch keine Adresse per PUT.' );
+	}
+
+	/**
+	 * A3: Der Haken steht an der Buchung. Ohne ihn erfaehrt Brevo auf keinem Weg etwas zum Kontakt.
+	 */
+	public function test_ohne_haken_geht_bei_absage_und_ueber_andere_termine_nichts_an_brevo() {
+		$GLOBALS['ffbooking_test_settings']['brevo_api_key'] = 'xkeysib-test';
+		$this->send( array( 'ffb_send' => '' ) );
+		$manual = $this->db->rows[1];
+		$this->assertSame( '1', $manual['brevo_off'] );
+
+		$this->assertFalse( FFBooking_Brevo::wants_contact( $manual ) );
+		$this->assertTrue( FFBooking_Brevo::upsert_contact( $manual, FFBooking_Event_Types::get( 1 ) ) );
+		$this->assertTrue( FFBooking_Brevo::refresh_status( 'maria@kundin.example', $manual ) );
+		FFBooking_Brevo_Mails::on_cancelled( array_merge( $manual, array( 'status' => 'cancelled' ) ) );
+		$this->assertSame( array(), $this->calls() );
+
+		// Eine andere Buchung derselben Person ueber die Website: Der eigene Eintrag kommt darin nicht vor.
+		$next = new ReflectionMethod( 'FFBooking_Brevo', 'next_open' );
+		$next->setAccessible( true );
+		$this->assertNull( $next->invoke( null, 'maria@kundin.example' ) );
+	}
+
+	public function test_mit_haken_wie_eine_normale_buchung() {
+		$GLOBALS['ffbooking_test_settings']['brevo_api_key'] = 'xkeysib-test';
+		$GLOBALS['ffbooking_test_http']                      = array( array( 201, array( 'id' => 1 ) ), array( 204, null ), array( 204, null ) );
+		$this->send( array( 'ffb_send' => '', 'ffb_brevo' => '1' ) );
+		$booking = $this->db->rows[1];
+		$this->assertSame( '0', $booking['brevo_off'] );
+		$this->assertCount( 1, $this->calls() );
+
+		$moved = FFBooking_Bookings::reschedule( $booking, FFBooking_Event_Types::get( 1 ), new DateTimeImmutable( '2026-03-05 09:00:00', new DateTimeZone( 'UTC' ) ), FFBooking_Bookings::merge_answers( $booking, FFBooking_Event_Types::get( 1 ), array() ) );
+		$this->assertIsArray( $moved );
+		$this->assertCount( 2, $this->calls(), 'Genau ein Aufruf beim Verschieben.' );
+		$this->assertStringContainsString( '/contacts', $this->calls()[1]['url'] );
 	}
 
 	public function test_notiz_bleibt_beim_wechsel_der_terminart() {

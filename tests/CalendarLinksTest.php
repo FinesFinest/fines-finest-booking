@@ -59,7 +59,7 @@ class CalendarLinksTest extends TestCase {
 		$event = $this->event();
 
 		$confirmation = FFBooking_Mailer::render( 'confirmation', PlaceholdersTest::booking(), array( 'event' => $event ) );
-		$this->assertMatchesRegularExpression( '#It works in any calendar\.<br>Add to calendar: <a [^>]*>Google</a> · <a [^>]*>Apple</a> · <a [^>]*>Outlook</a> · <a [^>]*>Microsoft 365</a></p>#', $confirmation['html'] );
+		$this->assertMatchesRegularExpression( '#It works in any calendar\.<br>Add to calendar: <a [^>]*>Google</a> · <a [^>]*>Apple</a> · <a [^>]*>Outlook\.com</a> · <a [^>]*>Outlook at work \(Microsoft 365\)</a></p>#', $confirmation['html'] );
 		$this->assertStringNotContainsString( 'so you can add it to your calendar', $confirmation['html'], 'Der Satz zur Kalenderdatei steht nur einmal da.' );
 		$this->assertStringStartsWith( 'https://calendar.google.com/calendar/render?action=TEMPLATE&', $confirmation['values']['google_link'] );
 		$this->assertSame( 'https://example.com/?ffbooking_ics=' . str_repeat( 'a', 48 ), $confirmation['values']['apple_link'] );

@@ -775,6 +775,28 @@
 	} );
 }() );
 
+// Termintyp: Hinweis am Verschieben, solange "Buchungen erst bestaetigen" an ist, und der Sprung zur Mail-Karte.
+( function () {
+	'use strict';
+
+	var haken = document.querySelector( '[data-ffb-approval]' );
+	var hinweis = document.querySelector( '[data-ffb-approval-note]' );
+	if ( haken && hinweis ) {
+		haken.addEventListener( 'change', function () {
+			hinweis.hidden = ! haken.checked;
+		} );
+	}
+
+	document.querySelectorAll( '[data-ffb-open-card]' ).forEach( function ( link ) {
+		link.addEventListener( 'click', function () {
+			var karte = document.querySelector( link.getAttribute( 'href' ) );
+			if ( karte ) {
+				karte.open = true;
+			}
+		} );
+	} );
+}() );
+
 // Mail-Karten im Reiter E-Mails und beim Termintyp: Editor, Live-Vorschau, Test-Mail, Zuruecksetzen.
 ( function () {
 	'use strict';

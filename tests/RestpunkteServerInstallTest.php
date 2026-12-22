@@ -34,7 +34,7 @@ class FFBooking_Install_Wpdb extends FFBooking_Fake_Wpdb {
 	public $lock         = 1;
 	public $query_result = 1;
 	public $types        = array( 'id', 'mail_texts', 'mail_language', 'reminder_minutes', 'allow_reschedule', 'allow_switch_to', 'requires_approval', 'hold_hours', 'followup_minutes' );
-	public $books        = array( 'id', 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id', 'hold_until', 'confirmed_at', 'created_by', 'followup_at', 'followup_state' );
+	public $books        = array( 'id', 'reminder_at', 'reminder_state', 'brevo_reminder_id', 'ics_sequence', 'rescheduled_from', 'rescheduled_at', 'cancel_message', 'cancelled_by', 'operator_token', 'google_calendar_id', 'hold_until', 'confirmed_at', 'created_by', 'followup_at', 'followup_state', 'brevo_off' );
 
 	public function get_var( $query ) {
 		$this->queries[] = $query;

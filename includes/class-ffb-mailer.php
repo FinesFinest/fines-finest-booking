@@ -116,6 +116,9 @@ class FFBooking_Mailer {
 	/**
 	 * Standard-Header plus Reply-To auf die Person, die gebucht hat.
 	 *
+	 * Nie fuer die Mail "Neue Anfrage" (operator_request): Sie enthaelt den Link zur Entscheidung. Eine Antwort
+	 * mit Zitat schickte ihn an die Person, und sie koennte sich selbst bestaetigen.
+	 *
 	 * Fuer Mails an die Betreiberin: Ein Klick auf Antworten geht an die Kundin, nicht an
 	 * die eigene Adresse. Ohne Reply-To sind Absender und Empfaenger oft gleich, das
 	 * kostet bei Spamfiltern Punkte.
@@ -1437,16 +1440,24 @@ class FFBooking_Mailer {
 			$html = self::wrap( $heading, $intro . $parts['block'] . $outro . $parts['actions'] );
 
 			// Mit eigener Absenderadresse steht in Meldungen an die Betreiber*in keine fremde Antwortadresse im
-			// Kopf. Der Ersatzweg hat sie wieder, dort entfaellt darum der Hinweis neben dem Knopf.
-			$operator = FFBooking_Mail_Texts::is_operator( $mail_key );
-			$own_from = $operator && '' !== self::notify_from_email();
-			$fallback = array();
+			// Kopf. Der Ersatzweg hat sie wieder, dort entfaellt darum der Hinweis neben dem Knopf. "Neue Anfrage"
+			// hat sie nie, siehe headers_reply_to(). Ihr Hinweis nennt im Ersatzweg den normalen Absender.
+			$operator  = FFBooking_Mail_Texts::is_operator( $mail_key );
+			$own_from  = $operator && '' !== self::notify_from_email();
+			$no_answer = 'operator_request' === $mail_key;
+			$fallback  = array();
 			if ( $own_from ) {
-				$hint     = self::reply_hint();
+				$hint     = self::reply_hint( $mail_key );
+				$instead  = $no_answer ? self::reply_hint( $mail_key, ffbooking_from_email() ) : '';
 				$fallback = array(
-					'headers' => self::headers_reply_to( $booking ),
-					'html'    => self::wrap( $heading, $intro . str_replace( $hint, '', $parts['block'] ) . $outro . str_replace( $hint, '', $parts['actions'] ) ),
+					'headers' => $no_answer ? self::headers() : self::headers_reply_to( $booking ),
+					'html'    => self::wrap( $heading, $intro . str_replace( $hint, $instead, $parts['block'] ) . $outro . str_replace( $hint, $instead, $parts['actions'] ) ),
 				);
+			}
+			if ( $own_from ) {
+				$headers = self::headers_notify();
+			} else {
+				$headers = $operator && ! $no_answer ? self::headers_reply_to( $booking, true ) : self::headers();
 			}
 
 			// Bestaetigung und Verschoben tragen den Termin, die Absage nimmt ihn mit METHOD:CANCEL wieder aus dem
@@ -1478,7 +1489,7 @@ class FFBooking_Mailer {
 				'html'       => $html,
 				'text'       => self::html_to_text( $html ),
 				'to'         => $to,
-				'headers'    => $own_from ? self::headers_notify() : ( $operator ? self::headers_reply_to( $booking, true ) : self::headers() ),
+				'headers'    => $headers,
 				'fallback'   => $fallback,
 				'ics'        => $ics,
 				'ics_method' => $ics_method,
@@ -1571,14 +1582,14 @@ class FFBooking_Mailer {
 				}
 				$page = (string) ffbooking_get_setting( 'booking_page_url', '' );
 				if ( '' !== $page ) {
-					$actions .= self::button( $page, __( 'Book a new appointment', 'fines-finest-booking' ) );
+					$actions .= self::button( $page, 'cancellation' === $mail_key ? __( 'Book a new appointment', 'fines-finest-booking' ) : __( 'Request another time', 'fines-finest-booking' ) );
 				}
 				break;
 
 			case 'operator_new':
 			case 'operator_rescheduled':
 				$block .= self::detail_block( self::operator_rows( $mail_key, $booking, $values ) );
-				$block .= self::reply_block( $booking, $event );
+				$block .= self::reply_block( $mail_key, $booking, $event );
 				$block .= self::button( admin_url( 'admin.php?page=ffbooking-bookings' ), __( 'View bookings', 'fines-finest-booking' ) );
 				$operator_cancel = self::operator_cancel_url( $booking );
 				// Auch in "Verschoben": Wer nach dem Verschieben absagen will, hat sonst nur die alte Mail.
@@ -1599,13 +1610,14 @@ class FFBooking_Mailer {
 				if ( '' !== $decide ) {
 					// Der Link oeffnet nur eine Seite. Entschieden wird dort mit einem Knopf, sonst loeste ein Virenscanner etwas aus.
 					$block .= self::button( $decide, __( 'Confirm or decline', 'fines-finest-booking' ) );
+					$block .= '<p style="font-size:13px;">' . esc_html__( 'This link is only for you. Whoever has it can decide about the request, so please do not forward this email.', 'fines-finest-booking' ) . '</p>';
 				}
-				$block .= self::reply_block( $booking, $event );
+				$block .= self::reply_block( $mail_key, $booking, $event );
 				break;
 
 			case 'operator_cancellation':
 			case 'operator_withdrawn':
-				$block .= self::reply_block( $booking, $event );
+				$block .= self::reply_block( $mail_key, $booking, $event );
 				break;
 		}
 
@@ -1632,14 +1644,25 @@ class FFBooking_Mailer {
 	}
 
 	/**
-	 * Kalender in der Zeile "In Kalender eintragen", Platzhalter => Name. Die Namen sind Marken und bleiben unuebersetzt.
+	 * Kalender in der Zeile "In Kalender eintragen", Platzhalter => Name. Marken bleiben unuebersetzt, den Namen
+	 * fuer Microsoft 365 liefert calendar_name() in der Sprache der Mail.
 	 */
 	const CALENDARS = array(
 		'google_link'       => 'Google',
 		'apple_link'        => 'Apple',
-		'outlook_link'      => 'Outlook',
-		'microsoft365_link' => 'Microsoft 365',
+		'outlook_link'      => 'Outlook.com',
+		'microsoft365_link' => 'Outlook at work (Microsoft 365)',
 	);
+
+	/**
+	 * Name eines Kalenders. Outlook gibt es zweimal, privat und im Buero, und jeder Link geht nur mit seinem Konto.
+	 *
+	 * @param string $key Schluessel aus CALENDARS.
+	 * @return string
+	 */
+	public static function calendar_name( $key ) {
+		return 'microsoft365_link' === $key ? __( 'Outlook at work (Microsoft 365)', 'fines-finest-booking' ) : self::CALENDARS[ $key ];
+	}
 
 	/**
 	 * Zeile "In Kalender eintragen" mit einem Textlink je Kalender.
@@ -1649,10 +1672,10 @@ class FFBooking_Mailer {
 	 */
 	protected static function calendar_links( $values ) {
 		$links = array();
-		foreach ( self::CALENDARS as $key => $name ) {
+		foreach ( array_keys( self::CALENDARS ) as $key ) {
 			// Ein Filter auf die Platzhalter kann einen Kalender leeren, dann fehlt er in der Zeile.
 			if ( ! empty( $values[ $key ] ) ) {
-				$links[] = self::link( $values[ $key ], $name );
+				$links[] = self::link( $values[ $key ], self::calendar_name( $key ) );
 			}
 		}
 		if ( ! $links ) {
@@ -1674,7 +1697,9 @@ class FFBooking_Mailer {
 	}
 
 	/**
-	 * Zeilen des Datenblocks fuer Bestaetigung und Verschoben an die Endkund*in.
+	 * Zeilen des Datenblocks fuer Bestaetigung, Verschoben und "Anfrage erhalten" an die Endkund*in.
+	 *
+	 * Eine Anfrage nennt nur die Art des Ortes. Der Link zum Videocall kommt erst mit der Bestaetigung.
 	 *
 	 * @param string $mail_key Mail-Schluessel.
 	 * @param array  $booking  Buchung.
@@ -1693,7 +1718,17 @@ class FFBooking_Mailer {
 			$rows[ __( 'Previously', 'fines-finest-booking' ) ] = esc_html( $values['alter_termin'] );
 		}
 
-		if ( ! empty( $booking['meet_url'] ) ) {
+		$request  = 'request_received' === $mail_key;
+		$location = isset( $event['location'] ) ? (string) $event['location'] : '';
+		$note     = isset( $event['location_note'] ) ? (string) $event['location_note'] : '';
+
+		if ( $request && 'meet' === $location ) {
+			$rows[ __( 'Where', 'fines-finest-booking' ) ] = 'Google Meet';
+		} elseif ( $request && preg_match( '#://|www\.#i', $note ) ) {
+			$rows[ __( 'Where', 'fines-finest-booking' ) ] = esc_html__( 'Online, you get the link with the confirmation', 'fines-finest-booking' );
+		} elseif ( $request && 'inperson' === $location && '' === trim( $note ) ) {
+			$rows[ __( 'Where', 'fines-finest-booking' ) ] = esc_html__( 'In person', 'fines-finest-booking' );
+		} elseif ( ! $request && ! empty( $booking['meet_url'] ) ) {
 			$rows[ __( 'Where', 'fines-finest-booking' ) ] = self::link( $booking['meet_url'], 'Google Meet' );
 		} elseif ( isset( $event['location'] ) && 'phone' === $event['location'] ) {
 			$rows[ __( 'Where', 'fines-finest-booking' ) ] = esc_html(
@@ -1803,36 +1838,43 @@ class FFBooking_Mailer {
 	}
 
 	/**
-	 * Knopf "Antworten" mit Hinweis fuer die Meldungen an die Betreiber*in. Nur mit eigener Absenderadresse,
-	 * denn nur dann fehlt die Antwortadresse im Kopf.
+	 * Knopf "Antworten" mit Hinweis fuer die Meldungen an die Betreiber*in. Nur, wo die Antwortadresse im Kopf
+	 * fehlt: mit eigener Absenderadresse und immer in "Neue Anfrage".
 	 *
-	 * @param array $booking Buchung.
-	 * @param array $event   Termintyp.
-	 * @return string HTML, leer ohne eigene Absenderadresse oder ohne gueltige Adresse der Person.
+	 * @param string $mail_key Mail-Schluessel.
+	 * @param array  $booking  Buchung.
+	 * @param array  $event    Termintyp.
+	 * @return string HTML, leer, wenn der Knopf nicht gebraucht wird oder die Person keine gueltige Adresse hat.
 	 */
-	protected static function reply_block( $booking, $event ) {
-		$email = isset( $booking['email'] ) ? trim( (string) $booking['email'] ) : '';
-		if ( '' === self::notify_from_email() || ! is_email( $email ) || empty( $booking['start_utc'] ) ) {
+	protected static function reply_block( $mail_key, $booking, $event ) {
+		$email  = isset( $booking['email'] ) ? trim( (string) $booking['email'] ) : '';
+		$needed = 'operator_request' === $mail_key || '' !== self::notify_from_email();
+		if ( ! $needed || ! is_email( $email ) || empty( $booking['start_utc'] ) ) {
 			return '';
 		}
 
 		return self::button( self::mailto_url( $email, self::reply_subject( $booking, $event ) ), __( 'Reply', 'fines-finest-booking' ) )
-			. self::reply_hint();
+			. self::reply_hint( $mail_key );
 	}
 
 	/**
-	 * Hinweis neben dem Knopf "Antworten".
+	 * Hinweis neben dem Knopf "Antworten": an wen er schreibt und wohin eine normale Antwort geht.
 	 *
+	 * @param string $mail_key Mail-Schluessel.
+	 * @param string $sender   Absender der Mail. Ab Werk die eigene Absenderadresse, sonst der normale Absender.
 	 * @return string HTML.
 	 */
-	protected static function reply_hint() {
-		return '<p style="font-size:13px;">' . esc_html(
-			sprintf(
-				/* translators: %s: your own sender address for notifications */
-				__( 'The button writes to the person who booked. If you use “Reply” in your email program instead, your answer goes to %s.', 'fines-finest-booking' ),
-				self::notify_from_email()
-			)
-		) . '</p>';
+	protected static function reply_hint( $mail_key, $sender = '' ) {
+		if ( '' === $sender ) {
+			$sender = '' !== self::notify_from_email() ? self::notify_from_email() : ffbooking_from_email();
+		}
+		$text = in_array( $mail_key, array( 'operator_request', 'operator_withdrawn' ), true )
+			/* translators: %s: sender address of the email */
+			? __( 'The button writes to the person who sent the request. If you use “Reply” in your email program instead, your answer goes to %s.', 'fines-finest-booking' )
+			/* translators: %s: your own sender address for notifications */
+			: __( 'The button writes to the person who booked. If you use “Reply” in your email program instead, your answer goes to %s.', 'fines-finest-booking' );
+
+		return '<p style="font-size:13px;">' . esc_html( sprintf( $text, $sender ) ) . '</p>';
 	}
 
 	/**

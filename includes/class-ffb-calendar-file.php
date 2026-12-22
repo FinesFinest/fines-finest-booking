@@ -104,19 +104,17 @@ class FFBooking_Calendar_File {
 			return self::refuse( 404, 'not_found' );
 		}
 
-		/**
-		 * Wie oft eine Adresse die Kalenderdatei in zehn Minuten abrufen darf. Eigener Zaehler neben dem der freien Zeiten.
-		 *
-		 * @param int $limit Abrufe, 0 schaltet das Limit ab.
-		 */
-		$limit = (int) apply_filters( 'ffbooking_ics_rate_limit', FFBooking_Rest::SLOTS_LIMIT );
-		if ( is_wp_error( FFBooking_Rest::check_window_limit( 'ics', $limit ) ) ) {
-			return self::refuse( 429, 'rate' );
-		}
-
 		$booking = FFBooking_Bookings::get_by_token( $token );
 		if ( ! $booking || ! hash_equals( (string) $booking['token'], $token ) ) {
-			return self::refuse( 404, 'not_found' );
+			/**
+			 * Wie viele falsche Schluessel eine Adresse bei der Kalenderdatei in zehn Minuten probieren darf. Eigener
+			 * Zaehler neben dem der freien Zeiten. Ein richtiger Schluessel zaehlt nicht und geht immer durch.
+			 *
+			 * @param int $limit Fehlversuche, 0 schaltet das Limit ab.
+			 */
+			$limit = (int) apply_filters( 'ffbooking_ics_rate_limit', FFBooking_Rest::SLOTS_LIMIT );
+
+			return is_wp_error( FFBooking_Rest::check_window_limit( 'ics', $limit ) ) ? self::refuse( 429, 'rate' ) : self::refuse( 404, 'not_found' );
 		}
 		if ( 'confirmed' !== $booking['status'] ) {
 			// Auch die offene Anfrage bekommt 410: maybe_serve() zeigt die Seite dann in der Sprache der Buchung.

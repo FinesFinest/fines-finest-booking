@@ -437,6 +437,7 @@ class FFBooking_Rest {
 	 * Limit je Adresse in zehn Minuten, mit eigenem Zaehler je Zweck.
 	 *
 	 * @param string $name  Zweck: slots (freie Zeiten), ics (Kalenderdatei) oder request (Entscheidung ueber eine Anfrage).
+	 *                      Bei ics und request zaehlen nur falsche Schluessel.
 	 * @param int    $limit Abrufe in zehn Minuten, 0 schaltet das Limit ab.
 	 * @return true|WP_Error
 	 */

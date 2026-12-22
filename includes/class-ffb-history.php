@@ -424,16 +424,31 @@ class FFBooking_History {
 	 * @return bool
 	 */
 	public static function confirmation_failed( $id ) {
-		$entries = self::for_bookings( array( $id ) );
+		return array() !== self::mail_failed( array( $id ), 'confirmation' );
+	}
 
-		foreach ( array_reverse( isset( $entries[ $id ] ) ? $entries[ $id ] : array() ) as $entry ) {
-			$mail = isset( $entry['detail']['mail'] ) ? $entry['detail']['mail'] : '';
-			if ( 'confirmation' === $mail && in_array( $entry['event'], array( self::MAIL_SENT, self::MAIL_FAILED ), true ) ) {
-				return self::MAIL_FAILED === $entry['event'];
+	/**
+	 * Bei welchen Buchungen ist der letzte Versand dieser Mail gescheitert?
+	 *
+	 * @param int[]  $ids      Buchungs-IDs.
+	 * @param string $mail_key Mail-Schluessel.
+	 * @return int[] Die IDs, bei denen er gescheitert ist.
+	 */
+	public static function mail_failed( $ids, $mail_key ) {
+		$failed = array();
+		foreach ( self::for_bookings( $ids ) as $id => $entries ) {
+			foreach ( array_reverse( $entries ) as $entry ) {
+				$mail = isset( $entry['detail']['mail'] ) ? $entry['detail']['mail'] : '';
+				if ( $mail_key === $mail && in_array( $entry['event'], array( self::MAIL_SENT, self::MAIL_FAILED ), true ) ) {
+					if ( self::MAIL_FAILED === $entry['event'] ) {
+						$failed[] = (int) $id;
+					}
+					break;
+				}
 			}
 		}
 
-		return false;
+		return $failed;
 	}
 
 	/**

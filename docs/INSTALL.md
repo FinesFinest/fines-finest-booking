@@ -113,7 +113,7 @@ Immer noch unter **Einstellungen**:
 - **Absendername** und **Absenderadresse**: die Adresse muss zu deiner Domain passen, sonst landen die Mails im Spam
 - **Buchungsseite**: die URL der Seite mit dem Shortcode, wird für die Absage-Links gebraucht
 - **Technische Hinweise an**: die Adresse für Störungen, etwa wenn Brevo eine Vorlage ablehnt. Meist die Person, die die Website betreut.
-- **Absenderadresse für Benachrichtigungen** (freiwillig, ab 1.9.1): nur für die E-Mails an dich. Ab 1.10 tragen diese E-Mails mit einer eigenen Adresse den Knopf „Antworten“, der an die Person schreibt, die gebucht hat. Drückst du stattdessen im Mailprogramm auf „Antworten“, geht deine Antwort an diese Absenderadresse. Scheitert der Versand, geht die E-Mail mit der normalen Absenderadresse raus, dann mit der Person als Antwortadresse. Die Test-E-Mail sieht aus wie „Neue Buchung“ und sagt dir, welchen Weg sie genommen hat.
+- **Absenderadresse für Benachrichtigungen** (freiwillig, ab 1.9.1): nur für die E-Mails an dich. Ab 1.10 tragen diese E-Mails mit einer eigenen Adresse den Knopf „Antworten“, der an die Person schreibt, die gebucht hat. Drückst du stattdessen im Mailprogramm auf „Antworten“, geht deine Antwort an diese Absenderadresse. Scheitert der Versand, geht die E-Mail mit der normalen Absenderadresse raus, dann mit der Person als Antwortadresse. „Neue Anfrage“ ist die Ausnahme: Sie enthält den Link zur Entscheidung, darum steht die Person dort nie als Antwortadresse. Den Knopf „Antworten“ hat sie immer. Die Test-E-Mail sieht aus wie „Neue Buchung“ und sagt dir, welchen Weg sie genommen hat.
 
 **Reiter E-Mails (ab 1.9.0).** Das Plugin kennt dreizehn E-Mails. An die Person, die bucht: Bestätigung, Erinnerung, Verschoben, Absage, Nach dem Termin, Anfrage erhalten, Anfrage abgelehnt und Anfrage verfallen. An dich: Neue Buchung, Verschoben, Absage, Neue Anfrage und Anfrage zurückgezogen. Die Anfrage-Mails gehen nur bei Terminarten raus, deren Buchungen du erst bestätigst (6b). Die Mail nach dem Termin ist ab Werk aus (6d). Klick eine E-Mail an und ändere Betreff, Überschrift und die Texte über und unter den Termindaten. Platzhalter wie `{vorname}` oder `{datum}` fügst du per Klick ein, rechts siehst du die Vorschau, „Test-Mail an mich“ schickt sie dir. Leere Felder nutzen den Standardtext. Ein einzelner Bindestrich im Text über oder unter den Termindaten lässt diesen Text weg. Logo, Termindaten, die Links zum Absagen und Verschieben und die Fußzeile setzt das Plugin selbst. Schrift, Ecken und Fußzeile stellst du oben im Reiter ein. Abschalten lassen sich die Erinnerung, die Mail nach dem Termin und die E-Mails an dich außer „Neue Anfrage“. Ohne sie würden Anfragen ungesehen verfallen.
 
@@ -249,7 +249,13 @@ Beim Termintyp den Haken **Buchungen erst bestätigen** setzen, darunter die **F
 2. Die Person bekommt „Anfrage erhalten“ mit einem Link zum Zurückziehen, du bekommst „Neue Anfrage“ mit einem Link zur Entscheidung.
 3. Du entscheidest über den Link in der E-Mail oder in der Buchungsliste im Reiter **Anfragen**. Das Öffnen des Links allein ändert nichts.
 4. Nach **Bestätigen** läuft alles wie bei jeder Buchung: Google-Eintrag, Meet-Link, Bestätigung, Erinnerung, Brevo-Kontakt. Liegt inzwischen etwas im Google-Kalender, warnt das Plugin und du kannst **Trotzdem bestätigen**.
-5. Lehnst du ab oder läuft die Frist ab (spätestens zum Terminbeginn), bekommt die Person eine E-Mail und die Zeit ist wieder frei.
+5. Lehnst du ab oder läuft die Frist ab (spätestens 12 Stunden vor dem Termin), bekommt die Person eine E-Mail und die Zeit ist wieder frei.
+
+Ist der Termin weniger als 24 Stunden entfernt, hast du für die Entscheidung die Hälfte der Zeit bis zum Beginn. Stell die **Vorlaufzeit** beim Termintyp auf einen Tag oder mehr, dann bleibt dir genug Zeit.
+
+Der Link in „Neue Anfrage“ ist nur für dich. Wer ihn hat, kann entscheiden. Leite die E-Mail nicht weiter. Kommt sie bei dir nicht an, weil der Versand scheitert, steht im Backend ein Hinweis mit der Zahl der betroffenen Anfragen.
+
+**Seitencache leeren:** Nach dem Update auf 1.10 und jedes Mal, wenn du **Buchungen erst bestätigen** ein- oder ausschaltest. Sonst zeigt die Website Besucher*innen noch die alte Buchungsseite.
 
 Höchstens drei offene Anfragen je E-Mail-Adresse. Termine einer solchen Terminart kann die Person nicht selbst verschieben, nur absagen. Eine Umstellung gilt nur für neue Buchungen.
 
@@ -261,7 +267,7 @@ Höchstens drei offene Anfragen je E-Mail-Adresse. Termine einer solchen Termina
 
 Über der Buchungsliste steht **Termin eintragen**, etwa nach einem Telefonat. Wähle Terminart und Datum, klick auf eine freie Zeit oder tippe eine andere ein. Außerhalb deiner Buchungszeiten, unter der Vorlaufzeit, über dem Tageslimit oder auf einem Eintrag im Google-Kalender warnt das Plugin, mit **Trotzdem eintragen** geht es weiter. Eine Überschneidung mit einer anderen Buchung im Plugin geht nie durch.
 
-Die Bestätigung an die Person kannst du abwählen. Als Kontakt in Brevo landet sie nur, wenn du den Haken setzt. Dafür brauchst du ihre Zustimmung. Die **interne Notiz** steht in der Buchungsliste und in der Datenauskunft. Sie geht nicht an die Person und nicht in den Google-Eintrag.
+Die Bestätigung an die Person kannst du abwählen. Als Kontakt in Brevo landet sie nur, wenn du den Haken setzt. Dafür brauchst du ihre Zustimmung. Ohne Haken legt das Plugin zu diesem Termin keinen Kontakt an und ändert auch keinen, weder bei einer Absage noch beim Verschieben. Die **interne Notiz** steht in der Buchungsliste und in der Datenauskunft. Sie geht nicht an die Person und nicht in den Google-Eintrag.
 
 ---
 
@@ -309,7 +315,7 @@ Bis Version 1.2.6 hieß der Shortcode `[ff_booking]`. Seiten mit dem alten Namen
 
 Logo, Farben und Schriften stellst du unter **Einstellungen → Design** ein. Ab Werk sind die Farben neutral gehalten, damit das Buchungsfeld auf jeder Website erträglich aussieht, bevor du es anpasst. Schriften stehen auf `inherit`, übernehmen also die der Seite. Seit 1.8.0:
 
-- **Logo** aus der Mediathek. Es steht oben in jeder Mail, ab 1.10 auf Wunsch unten statt des Website-Namens (**Einstellungen → E-Mails → Logo in den Mails**). Nimm PNG oder JPG, viele Mailprogramme zeigen SVG und WebP nicht. Mit Haken auch über dem Buchungskalender. Das Logo in der Google Cloud (Branding) gehört nur zum Google-Anmeldefenster und taucht weder im Kalender noch in den Mails auf.
+- **Logo** aus der Mediathek. Es steht oben in jeder Mail, ab 1.10 auf Wunsch unten statt des Website-Namens (**Einstellungen → E-Mails → Logo in den E-Mails**). Nimm PNG oder JPG, viele Mailprogramme zeigen SVG und WebP nicht. Mit Haken auch über dem Buchungskalender. Das Logo in der Google Cloud (Branding) gehört nur zum Google-Anmeldefenster und taucht weder im Kalender noch in den Mails auf.
 - **Schnellstart**: Hauptfarbe und Seitenhintergrund eintragen, **Alle Farben berechnen** klicken. Das Plugin füllt die neun Farbfelder, danach kannst du jedes einzeln anpassen.
 - Unter jedem Farbfeld steht, wo die Farbe vorkommt.
 - **Vorschau** ganz unten im Reiter: Jede Änderung siehst du sofort. Sie gilt erst nach dem Speichern.
@@ -342,6 +348,8 @@ Arbeite die Liste durch. Jeder Punkt hat schon mal jemandem den Launch versaut.
 ## Wenn etwas klemmt
 
 **Keine Slots, obwohl Zeiten gepflegt sind.** Prüf die Vorlaufzeit und ob im Google-Kalender ganztägige Termine liegen.
+
+**Die Buchungsseite zeigt noch den alten Stand.** Leere den Seitencache deines Cache-Plugins oder Hosters, nach jedem Update und nach dem Umstellen auf **Buchungen erst bestätigen**.
 
 **Google-Verbindung bricht nach sieben Tagen ab.** Die App steht im Testmodus. In der Cloud-Konsole auf **App veröffentlichen**, dann neu verbinden. Seit Version 1.4.0 zeigt die Einstellungsseite dafür einen Hinweis mit Link.
 

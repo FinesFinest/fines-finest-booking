@@ -209,6 +209,13 @@ class FFBooking_Followup {
 		);
 
 		foreach ( (array) $rows as $booking ) {
+			// Der Termin laeuft noch oder kommt erst: Die gespeicherte Sendezeit passt nicht zum Ende. Nie senden,
+			// sondern nach dem Ende neu planen.
+			if ( strtotime( $booking['end_utc'] . ' UTC' ) > $now->getTimestamp() ) {
+				$at = self::send_time( $booking, FFBooking_Event_Types::get( (int) $booking['event_type_id'] ) );
+				self::write( (int) $booking['id'], self::STATE_OPEN, self::STATE_OPEN, gmdate( 'Y-m-d H:i:s', $at ) );
+				continue;
+			}
 			// Zu lange liegen geblieben: als erledigt schliessen, nichts mehr schicken. Die aeltesten kommen zuerst.
 			if ( (string) $booking['followup_at'] < $cutoff ) {
 				self::write( (int) $booking['id'], self::STATE_SENT, self::STATE_OPEN, null );
@@ -288,9 +295,10 @@ class FFBooking_Followup {
 				'followup_state' => self::STATE_OPEN,
 				'followup_at'    => (string) $booking['followup_at'],
 				'start_utc'      => (string) $booking['start_utc'],
+				'end_utc'        => (string) $booking['end_utc'],
 			),
 			array( '%s' ),
-			array( '%d', '%s', '%s', '%s', '%s' )
+			array( '%d', '%s', '%s', '%s', '%s', '%s' )
 		);
 	}
 
@@ -376,7 +384,7 @@ class FFBooking_Followup {
 		$state = isset( $row['followup_state'] ) ? (string) $row['followup_state'] : '';
 
 		if ( self::STATE_OPEN === $state ) {
-			self::button_form( $row, 'followup_off', $scope, __( 'No email after the appointment', 'fines-finest-booking' ) );
+			self::button_form( $row, 'followup_off', $scope, __( 'Switch off the email after the appointment', 'fines-finest-booking' ) );
 			return;
 		}
 		if ( self::STATE_OFF !== $state ) {
@@ -385,7 +393,7 @@ class FFBooking_Followup {
 
 		echo '<br><span class="description">' . esc_html__( 'No email goes out after this appointment.', 'fines-finest-booking' ) . '</span>';
 		if ( self::send_time( $row, $event ) > ffbooking_now_utc()->getTimestamp() ) {
-			self::button_form( $row, 'followup_on', $scope, __( 'Send the email after the appointment after all', 'fines-finest-booking' ) );
+			self::button_form( $row, 'followup_on', $scope, __( 'Switch the email after the appointment back on', 'fines-finest-booking' ) );
 		}
 	}
 

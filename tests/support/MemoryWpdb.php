@@ -80,6 +80,7 @@ class FFBooking_Memory_Wpdb extends FFBooking_Server_Wpdb {
 		'created_by'         => '0',
 		'followup_at'        => null,
 		'followup_state'     => '',
+		'brevo_off'          => '0',
 	);
 
 	/**

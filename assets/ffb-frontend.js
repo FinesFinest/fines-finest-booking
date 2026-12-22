@@ -473,8 +473,11 @@
 		var form = el( 'form', 'ffb-form' );
 		form.noValidate = true;
 
+		// Terminart, die erst bestaetigt wird: Die Zeit ist ein Wunsch, noch kein Termin.
+		var request = ! this.reschedule && data.event.requires_approval;
+
 		var summary = el( 'div', 'ffb-summary' );
-		summary.appendChild( el( 'span', 'ffb-summary__label', t( 'yourAppointment', 'Your appointment' ) ) );
+		summary.appendChild( el( 'span', 'ffb-summary__label', request ? t( 'yourRequest', 'Your preferred time' ) : t( 'yourAppointment', 'Your appointment' ) ) );
 		summary.appendChild( el( 'strong', 'ffb-summary__value', format( t( 'summary', '%1$s, %2$s' ), [ longDate( this.selectedDate ), slotText( this.selectedSlot ) ] ) ) );
 		form.appendChild( summary );
 
@@ -539,6 +542,10 @@
 		}
 		consentRow.appendChild( consentText );
 		form.appendChild( consentRow );
+
+		if ( request ) {
+			form.appendChild( el( 'p', 'ffb-form__request', t( 'requestNote', 'This is a request. The appointment is only fixed once I confirm it. You will get an email about it.' ) ) );
+		}
 
 		// Terminarten mit Anfrage nennen den Knopf anders. Das Feld fehlt bei allen anderen.
 		var submit = el( 'button', 'ffb-btn ffb-btn--primary', this.submitLabel() );
@@ -879,6 +886,7 @@
 	function initCancel( box ) {
 		var button = box.querySelector( '[data-ffb-cancel-confirm]' );
 		var message = box.querySelector( '[data-ffb-cancel-message]' );
+		var after = box.querySelector( '[data-ffb-after]' );
 
 		if ( ! button ) {
 			return;
@@ -910,6 +918,9 @@
 					button.remove();
 					removeAsk( box );
 					showMessage( message, result.message, false );
+					if ( after ) {
+						after.hidden = false;
+					}
 				} )
 				.catch( function ( error ) {
 					button.disabled = false;

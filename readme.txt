@@ -59,7 +59,7 @@ The plugin can talk to two external services and can show links to the calendars
     * A reminder that uses a template is handed to Brevo up to 72 hours ahead and waits there until it is sent. The plugin asks Brevo to delete it when the booking is cancelled, moved or erased with the WordPress privacy tools. The same happens when you switch the reminder off.
     * Brevo counts opens and clicks in these emails. According to Brevo, only the Enterprise plan can switch this off. The plugin cannot change it.
 * **Google calendar link** (Google): the confirmation contains a link "Google" that opens Google Calendar on the web (calendar.google.com) with title, time, meeting place and description of the appointment prefilled. It is only a link. Nothing is sent to Google until the client clicks it. [Terms](https://policies.google.com/terms), [Privacy](https://policies.google.com/privacy).
-* **Outlook and Microsoft 365 calendar links** (Microsoft): the confirmation contains the links "Outlook" (outlook.live.com) and "Microsoft 365" (outlook.office.com) that open Outlook on the web with the same details prefilled. They are only links. Nothing is sent to Microsoft until the client clicks one of them. [Terms](https://www.microsoft.com/servicesagreement), [Privacy](https://privacy.microsoft.com/privacystatement).
+* **Outlook and Microsoft 365 calendar links** (Microsoft): the confirmation contains the links "Outlook.com" (outlook.live.com) and "Outlook at work (Microsoft 365)" (outlook.office.com) that open Outlook on the web with the same details prefilled. They are only links. Nothing is sent to Microsoft until the client clicks one of them. [Terms](https://www.microsoft.com/servicesagreement), [Privacy](https://privacy.microsoft.com/privacystatement).
 
 == Disclaimer ==
 
@@ -98,11 +98,15 @@ Yes. The emails contain a link "Reschedule". The client sees the booked appointm
 
 = Can I confirm bookings before they are valid? =
 
-Yes. Tick "Confirm bookings first" at the appointment type. A booking is then a request: the time is held, you get an email and confirm or decline it there or in the booking list. Only after your confirmation does the calendar entry, the Meet link and the confirmation email follow. If you do not answer within the deadline (72 hours by default, at the latest when the appointment starts), the request expires and the person gets an email. The person can withdraw the request. Appointments of such a type cannot be moved by the person.
+Yes. Tick "Confirm bookings first" at the appointment type. A booking is then a request: the time is held, you get an email and confirm or decline it there or in the booking list. Only after your confirmation does the calendar entry, the Meet link and the confirmation email follow. If you do not answer within the deadline (72 hours by default, at the latest 12 hours before the appointment), the request expires and the person gets an email. If the appointment is less than 24 hours away, you have half of the remaining time. A minimum notice of a day or more leaves you enough time to decide. The person can withdraw the request. Appointments of such a type cannot be moved by the person.
+
+= I changed "Confirm bookings first", and visitors still see the old booking page. Why? =
+
+A page cache or CDN is still showing the stored version. Clear the page cache after you switch this setting on or off, and after every update of the plugin. In most cache plugins the button is in the admin bar at the top.
 
 = Can I enter an appointment myself? =
 
-Yes, with the button "Add appointment" above the booking list. The plugin warns when the time is outside your booking hours or clashes with your Google Calendar, you can still add it. It never accepts an overlap with another appointment in the plugin. The confirmation to the person is optional, and they become a Brevo contact only if you tick the box.
+Yes, with the button "Add appointment" above the booking list. The plugin warns when the time is outside your booking hours or clashes with your Google Calendar, you can still add it. It never accepts an overlap with another appointment in the plugin. The confirmation to the person is optional, and they become a Brevo contact only if you tick the box. Without the tick the plugin does not create or update a contact for this appointment, also not when it is cancelled or moved.
 
 = Can the plugin send an email after the appointment? =
 
@@ -152,10 +156,14 @@ The limit on booking attempts counts per visitor address, so a website behind a 
 * Not released yet.
 * Before you go back to version 1.9.x: confirm or decline all open requests. The older version does not know requests and treats their time as free.
 * New: bookings as requests. With "Confirm bookings first" at an appointment type, a booking is held for your confirmation. You confirm or decline it from the email "New request" or in the booking list, with an optional message to the person. Google Calendar, Meet link, reminder and Brevo contact only follow after your confirmation.
-* A request expires after the deadline (72 hours by default, per appointment type) and at the latest when the appointment starts. The person can withdraw it. At most three open requests per email address.
+* A request expires after the deadline (72 hours by default, per appointment type) and at the latest 12 hours before the appointment. If the appointment is less than 24 hours away, you have half of the remaining time. The person can withdraw it. At most three open requests per email address.
 * New emails: "Request received", "Request declined", "Request expired" to the person, "New request" and "Request withdrawn" to you. You edit them like the others.
+* The booking page says before sending that it is a request: "on request" at the appointment type, "Your preferred time" and a note above the button.
+* The email "New request" never carries the person's address as the reply address, because it contains the link to decide. Its button "Reply" writes to the person without this link.
+* If the email "New request" cannot be sent to you, a notice in the admin area shows how many requests are affected, with a link to them.
 * Appointments of a type with requests cannot be moved by the person, only cancelled.
-* New: "Add appointment" above the booking list, for example after a phone call. Free times are suggested, any other time can be typed. The plugin warns outside your booking hours, under the minimum notice, over the daily limit or when Google Calendar has an entry. It never accepts an overlap with another appointment. You choose whether the person gets the confirmation and whether they become a Brevo contact. An internal note stays out of the emails and the calendar entry.
+* Clear the page cache after the update and after you switch "Confirm bookings first" on or off.
+* New: "Add appointment" above the booking list, for example after a phone call. Free times are suggested, any other time can be typed. The plugin warns outside your booking hours, under the minimum notice, over the daily limit or when Google Calendar has an entry. It never accepts an overlap with another appointment. You choose whether the person gets the confirmation and whether they become a Brevo contact. Without that tick nothing about the contact goes to Brevo, also not when the appointment is cancelled or moved. An internal note stays out of the emails and the calendar entry.
 * New: an email after the appointment, off by default, per appointment type, one day after the end unless you change it. It can use your own Brevo template. You can switch it off for single appointments in the booking list.
 * New: history per booking in the booking list, for example booked, confirmed, moved, cancelled, emails accepted or failed and problems with Google. Bookings made before 1.10 only show what is known.
 * New: with your own sender address for notifications, the emails to you have a button "Reply" that writes to the person who booked. These emails then carry no reply address of the person, which some mail servers reject as spam.
@@ -163,9 +171,11 @@ The limit on booking attempts counts per visitor address, so a website behind a 
 * New: the confirmation has links to add the appointment to Google, Apple, Outlook and Microsoft 365 calendars. The attached calendar file works in any other calendar. Clients with a Gmail address do not get the Google link when the appointment is in your Google Calendar, because they are already a guest there. The link for Apple opens the calendar file on your own website, with the same key as the cancel link.
 * New: placeholders {google_link}, {apple_link} and {microsoft365_link}, also for your own Brevo templates (GOOGLE_LINK, APPLE_LINK, MICROSOFT365_LINK). {outlook_link} works as before.
 * New: setting "Logo in the emails" in the tab Emails. The logo can be at the bottom instead of the name of the website. The default is at the top, as before.
-* The logo in the emails links to your website.
+* The logo in the emails links to your website. The preview in the settings also shows it when your server only gives images to your own website.
+* The booking list shows the source with the details, so name and email address have more room. On a phone, name, deadline and both buttons of a request are visible at once.
 * The data export of the WordPress privacy tools contains the new booking details and the history. The suggested privacy policy text covers requests, the history, appointments entered by you and the email after the appointment.
-* For developers: the new filter ffbooking_request_rate_limit changes how often the decision page of a request may be called.
+* The limit for the calendar file and for the decision page only counts wrong keys. A valid link always works, also behind a proxy where all visitors share one address.
+* For developers: the new filter ffbooking_request_rate_limit changes how many wrong keys an address may try on the decision page of a request in ten minutes. ffbooking_ics_rate_limit now does the same for the calendar file. The new filter ffbooking_hold_margin_hours changes how many hours before the appointment a request expires at the latest (12).
 * The update adds new database columns and a table for the history. Existing bookings stay as they are, and nobody gets an email about a past appointment.
 
 = 1.9.1 =
@@ -358,7 +368,7 @@ Older versions are listed in changelog.txt in the plugin folder.
 == Upgrade Notice ==
 
 = 1.10.0 =
-Requests, appointments entered by you and an email after the appointment are new and off until you use them. Before going back to 1.9.x, confirm or decline all open requests.
+Requests, appointments entered by you and an email after the appointment are new and off until you use them. Before going back to 1.9.x, confirm or decline all open requests. Clear the page cache after the update.
 
 = 1.9.1 =
 Old short names of renamed appointment types keep working. New optional settings for a public contact address and a separate sender for notifications.
