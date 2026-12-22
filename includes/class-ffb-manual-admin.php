@@ -658,7 +658,8 @@ class FFBooking_Manual_Admin {
 		$double   = is_wp_error( $check ) && 'ffbooking_double' === $check->get_error_code();
 		$warnings = $state ? $state['warnings'] : array();
 		?>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE ) ); ?>">
+		<?php // Der Anker fuehrt nach dem Neuladen zu den Warnungen, sie stehen unten. Ohne Warnung bleibt die Seite oben. ?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE ) . '#ffb-warnings' ); ?>">
 			<?php wp_nonce_field( self::NONCE ); ?>
 			<input type="hidden" name="ffb_manual" value="1">
 			<input type="hidden" name="ffb_shown_type" value="<?php echo esc_attr( $event['id'] ); ?>">
@@ -765,7 +766,7 @@ class FFBooking_Manual_Admin {
 
 			<?php if ( $warnings && $start && ! is_wp_error( $start ) ) : ?>
 				<?php $seen = implode( ',', array_keys( $warnings ) ); ?>
-				<div class="notice notice-warning inline" role="alert">
+				<div id="ffb-warnings" class="notice notice-warning inline" role="alert" tabindex="-1">
 					<p><strong><?php esc_html_e( 'Please check before adding:', 'fines-finest-booking' ); ?></strong></p>
 					<ul class="ul-disc">
 						<?php foreach ( $warnings as $warning ) : ?>

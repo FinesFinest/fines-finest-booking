@@ -464,6 +464,8 @@ class ManualAdminTest extends FFBooking_Nachpruefung_Test_Case {
 		$this->assertStringContainsString( 'value="Ma&quot;ria"', $html );
 		$this->assertStringNotContainsString( '</textarea><i>', $html );
 		$this->assertStringContainsString( 'value="anyway"', $html );
+		$this->assertStringContainsString( 'page=ffbooking-add#ffb-warnings"', $html, 'Nach dem Absenden springt die Seite zu den Warnungen.' );
+		$this->assertStringContainsString( 'id="ffb-warnings"', $html );
 		$this->assertStringNotContainsString( 'ffb_brevo', $html );
 
 		$GLOBALS['ffbooking_test_settings']['brevo_api_key'] = 'xkeysib-test';

@@ -468,7 +468,9 @@
 /* ---------- Karten der Mails ---------- */
 .ffb-admin .ffb-mails-title { margin-top: 2em; }
 .ffb-admin .ffb-mail-group { margin: 1.5em 0 .5em; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #50575e; }
-.ffb-admin .ffb-mail-cards { display: grid; gap: 8px; max-width: 1200px; }
+/* minmax: Sonst macht eine lange Vorlagen-Auswahl die Karten am Handy breiter als den Bildschirm. */
+.ffb-admin .ffb-mail-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-width: 1200px; }
+.ffb-admin .ffb-mail-cards .ffb-brevo-choice select { max-width: 100%; }
 
 .ffb-admin .ffb-mail-card {
 	background: #fff;
@@ -593,6 +595,14 @@
 /* ---------- Anfragen in der Buchungsliste ---------- */
 .ffb-admin .ffb-deadline { margin: 0 0 8px; font-size: 12px; }
 .ffb-admin .ffb-confirm-form { display: inline-block; margin: 0 .3em .4em 0; }
+
+/* Aktionsspalte: Lange Beschriftungen brechen um, statt aus der Tabelle zu ragen, und die Knoepfe
+   darueber und darunter kleben nicht aneinander. */
+.ffb-admin .ffb-bookings-table td .button { max-width: 100%; height: auto; white-space: normal; }
+.ffb-admin .ffb-bookings-table .ffb-cancel-box { margin-bottom: .4em; }
+.ffb-admin .ffb-followup-form { margin: .1em 0 .4em; }
+/* Die Beschriftung bricht meist um. Mit der Zeilenhoehe von WordPress wuerde der Knopf doppelt so hoch. */
+.ffb-admin .ffb-bookings-table td .ffb-followup-form .button { line-height: 1.5; padding-top: .35em; padding-bottom: .35em; }
 
 @media (min-width: 783px) {
 	.ffb-admin .ffb-bookings-table--requests .ffb-col-action { width: 220px; }
