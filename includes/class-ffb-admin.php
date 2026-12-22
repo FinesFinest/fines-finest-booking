@@ -181,6 +181,48 @@ class FFBooking_Admin {
 		add_submenu_page( 'ffbooking-bookings', __( 'Bookings', 'fines-finest-booking' ), __( 'Bookings', 'fines-finest-booking' ), 'manage_options', 'ffbooking-bookings', array( __CLASS__, 'page_bookings' ) );
 		add_submenu_page( 'ffbooking-bookings', __( 'Appointment types', 'fines-finest-booking' ), __( 'Appointment types', 'fines-finest-booking' ), 'manage_options', 'ffbooking-event-types', array( __CLASS__, 'page_event_types' ) );
 		add_submenu_page( 'ffbooking-bookings', __( 'Settings', 'fines-finest-booking' ), __( 'Settings', 'fines-finest-booking' ), 'manage_options', 'ffbooking-settings', array( __CLASS__, 'page_settings' ) );
+		self::menu_bubble();
+	}
+
+	/**
+	 * Zahl offener Anfragen am Menuepunkt.
+	 *
+	 * Erst nach der Anmeldung der Seiten an den Titel gehaengt: WordPress baut die Namen der Unterseiten
+	 * aus dem Menuetitel, mit der Zahl im Titel wuerden sie sich bei jeder Anfrage aendern.
+	 */
+	public static function menu_bubble() {
+		global $menu;
+
+		if ( ! is_array( $menu ) || ! current_user_can( 'manage_options' ) || ! FFBooking_Install::ready() ) {
+			return;
+		}
+		$count = FFBooking_Bookings::count_pending();
+		if ( $count < 1 ) {
+			return;
+		}
+		foreach ( $menu as $key => $item ) {
+			if ( isset( $item[2] ) && 'ffbooking-bookings' === $item[2] ) {
+				$menu[ $key ][0] .= ' ' . self::count_bubble( $count ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- so haengt auch WordPress selbst seine Zahlen an.
+			}
+		}
+	}
+
+	/**
+	 * Zahl im Stil von WordPress, fuer Screenreader mit Worten.
+	 *
+	 * @param int $count Anzahl offener Anfragen, groesser 0.
+	 * @return string HTML.
+	 */
+	protected static function count_bubble( $count ) {
+		/* translators: %s: number of open requests */
+		$words = sprintf( _n( '%s open request', '%s open requests', $count, 'fines-finest-booking' ), number_format_i18n( $count ) );
+
+		return sprintf(
+			'<span class="awaiting-mod count-%1$d"><span class="pending-count" aria-hidden="true">%2$s</span><span class="screen-reader-text">%3$s</span></span>',
+			(int) $count,
+			esc_html( number_format_i18n( $count ) ),
+			esc_html( $words )
+		);
 	}
 
 	/**
@@ -204,6 +246,10 @@ class FFBooking_Admin {
 				self::save_settings();
 			} elseif ( 'save_event_type' === $action && FFBooking_Install::ready() ) {
 				self::save_event_type();
+			} elseif ( 'confirm_request' === $action && FFBooking_Install::ready() ) {
+				self::confirm_request();
+			} elseif ( 'decline_request' === $action && FFBooking_Install::ready() ) {
+				self::decline_request();
 			} elseif ( 'save_allday' === $action ) {
 				self::save_allday();
 			} elseif ( 'invite_save' === $action || 'invite_create' === $action ) {
@@ -434,6 +480,84 @@ class FFBooking_Admin {
 			// Aktionen aus Zusatzdateien, etwa der Knopf "Jetzt nach Updates suchen" der selbst gehosteten Fassung.
 			do_action( 'ffbooking_admin_action', $do );
 		}
+	}
+
+	/**
+	 * Anfrage aus der Buchungsliste bestaetigen. Rechte und Nonce hat handle_actions() geprueft.
+	 *
+	 * Liegt inzwischen etwas im Google Kalender, fuehrt der Weg zurueck in den Reiter "Anfragen" mit
+	 * "Trotzdem bestaetigen".
+	 */
+	protected static function confirm_request() {
+		$id     = isset( $_POST['ffbooking_id'] ) ? absint( wp_unslash( $_POST['ffbooking_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce prueft handle_actions().
+		$force  = ! empty( $_POST['ffbooking_force'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce prueft handle_actions().
+		$result = FFBooking_Requests::confirm( $id, $force );
+
+		if ( is_wp_error( $result ) ) {
+			if ( 'ffbooking_google_conflict' === $result->get_error_code() ) {
+				self::to_requests( 'request_conflict', array(), '&ffbooking_request_id=' . $id );
+			}
+			self::to_requests( 'request_error', array( 'message' => $result->get_error_message() ) );
+		}
+
+		$notice = 'request_confirmed';
+		$notes  = array();
+		if ( FFBooking_Google::is_connected() && empty( $result['google_event_id'] ) ) {
+			$notice  = 'request_confirmed_nocal';
+			$notes[] = __( 'Google Calendar did not accept the entry. Please check your calendar and add the appointment by hand if it is missing.', 'fines-finest-booking' );
+		}
+		if ( self::confirmation_failed( $id ) ) {
+			$notice = 'request_confirmed_nomail';
+		}
+		self::to_requests( $notice, $notes ? array( 'notes' => $notes ) : array() );
+	}
+
+	/**
+	 * Anfrage aus der Buchungsliste ablehnen. Rechte und Nonce hat handle_actions() geprueft.
+	 */
+	protected static function decline_request() {
+		$id      = isset( $_POST['ffbooking_id'] ) ? absint( wp_unslash( $_POST['ffbooking_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce prueft handle_actions().
+		$message = isset( $_POST['ffbooking_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ffbooking_message'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce prueft handle_actions().
+		$result  = FFBooking_Requests::decline( $id, $message );
+
+		if ( is_wp_error( $result ) ) {
+			self::to_requests( 'request_error', array( 'message' => $result->get_error_message() ) );
+		}
+		self::to_requests( $result['mail_sent'] ? 'request_declined' : 'request_declined_nomail' );
+	}
+
+	/**
+	 * Ist die letzte Bestaetigungsmail dieser Buchung gescheitert? Ohne Verlauf gilt sie als verschickt.
+	 *
+	 * @param int $id Buchungs-ID.
+	 * @return bool
+	 */
+	protected static function confirmation_failed( $id ) {
+		$entries = FFBooking_History::for_bookings( array( $id ) );
+
+		foreach ( array_reverse( isset( $entries[ $id ] ) ? $entries[ $id ] : array() ) as $entry ) {
+			$mail = isset( $entry['detail']['mail'] ) ? $entry['detail']['mail'] : '';
+			if ( 'confirmation' === $mail && in_array( $entry['event'], array( FFBooking_History::MAIL_SENT, FFBooking_History::MAIL_FAILED ), true ) ) {
+				return FFBooking_History::MAIL_FAILED === $entry['event'];
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Zurueck in den Reiter "Anfragen" mit einer Meldung.
+	 *
+	 * @param string $notice Schluessel der Meldung.
+	 * @param array  $detail message und notes, siehe notices().
+	 * @param string $extra  Weitere Parameter der Adresse, mit & davor.
+	 */
+	protected static function to_requests( $notice, $detail = array(), $extra = '' ) {
+		if ( $detail ) {
+			set_transient( 'ffbooking_admin_error', $detail, 60 );
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-bookings&scope=requests&ffbooking_notice=' . $notice . $extra ) );
+		exit;
 	}
 
 	/**
@@ -856,6 +980,12 @@ class FFBooking_Admin {
 			'active'           => ! empty( $input['active'] ),
 			'sort_order'       => $input['sort_order'] ?? 0,
 		);
+
+		// Anfrage (BP-86). Die Markierung unterscheidet "Kaestchen leer" von "Formular ohne dieses Feld".
+		if ( isset( $input['approval_section'] ) ) {
+			$data['requires_approval'] = ! empty( $input['requires_approval'] );
+			$data['hold_hours']        = $input['hold_hours'] ?? 0;
+		}
 
 		// Abschnitt E-Mails im Termintyp: Texte, Sprache, Erinnerung, Verschieben.
 		if ( isset( $input['mail_section'] ) ) {
@@ -1732,6 +1862,12 @@ class FFBooking_Admin {
 			'saved_slug_taken'   => array( 'warning', __( 'Saved.', 'fines-finest-booking' ) ),
 			'deleted'            => array( 'success', __( 'Appointment type deleted.', 'fines-finest-booking' ) ),
 			'not_deleted'        => array( 'error', __( 'Appointment type not deleted.', 'fines-finest-booking' ) ),
+			'request_confirmed'        => array( 'success', __( 'The appointment is confirmed. The person gets an email with all the details.', 'fines-finest-booking' ) ),
+			'request_confirmed_nocal'  => array( 'warning', __( 'The appointment is confirmed. The person gets an email with all the details.', 'fines-finest-booking' ) ),
+			'request_confirmed_nomail' => array( 'warning', __( 'The appointment is confirmed, but the email could not be sent. Please get in touch with the person yourself.', 'fines-finest-booking' ) ),
+			'request_declined'         => array( 'success', __( 'The request is declined. The person has been informed by email.', 'fines-finest-booking' ) ),
+			'request_declined_nomail'  => array( 'warning', __( 'The request is declined, but the email could not be sent. Please get in touch with the person yourself.', 'fines-finest-booking' ) ),
+			'request_error'            => array( 'error', __( 'That did not work.', 'fines-finest-booking' ) ),
 			'cancelled'          => array( 'success', __( 'Appointment cancelled.', 'fines-finest-booking' ) ),
 			'google_ok'          => array( 'success', __( 'Google Calendar is connected.', 'fines-finest-booking' ) ),
 			'disconnected'       => array( 'success', __( 'Google connection removed.', 'fines-finest-booking' ) ),
@@ -1879,13 +2015,18 @@ class FFBooking_Admin {
 		}
 		$scope = isset( $_GET['scope'] ) ? sanitize_key( wp_unslash( $_GET['scope'] ) ) : 'upcoming'; // phpcs:ignore WordPress.Security.NonceVerification
 		$page  = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1; // phpcs:ignore WordPress.Security.NonceVerification
-		$data  = FFBooking_Bookings::query( $scope, 30, $page );
+		if ( ! in_array( $scope, array( 'upcoming', 'requests', 'past', 'cancelled' ), true ) ) {
+			$scope = 'upcoming';
+		}
+		$data    = FFBooking_Bookings::query( $scope, 30, $page );
+		$pending = FFBooking_Bookings::count_pending();
 		// Der Verlauf aller Zeilen in einer Abfrage.
 		$histories = FFBooking_History::for_bookings( array_column( $data['rows'], 'id' ) );
 		?>
 		<div class="wrap ffb-admin">
 			<h1><?php esc_html_e( 'Bookings', 'fines-finest-booking' ); ?></h1>
 			<?php self::notices(); ?>
+			<?php self::conflict_box(); ?>
 
 			<?php
 			/**
@@ -1900,6 +2041,7 @@ class FFBooking_Admin {
 				<?php
 				$tabs = array(
 					'upcoming'  => __( 'Upcoming', 'fines-finest-booking' ),
+					'requests'  => _x( 'Requests', 'tab in the booking list', 'fines-finest-booking' ),
 					'past'      => __( 'Past', 'fines-finest-booking' ),
 					'cancelled' => __( 'Cancelled', 'fines-finest-booking' ),
 				);
@@ -1907,7 +2049,7 @@ class FFBooking_Admin {
 				foreach ( $tabs as $key => $label ) :
 					?>
 					<li>
-						<a href="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-bookings&scope=' . $key ) ); ?>" class="<?php echo $scope === $key ? 'current' : ''; ?>"><?php echo esc_html( $label ); ?></a>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-bookings&scope=' . $key ) ); ?>" class="<?php echo $scope === $key ? 'current' : ''; ?>"><?php echo esc_html( $label ); ?><?php echo 'requests' === $key && $pending > 0 ? ' <span class="count">(' . esc_html( number_format_i18n( $pending ) ) . ')</span>' : ''; ?></a>
 						<?php echo $key === $last ? '' : ' |'; ?>
 					</li>
 				<?php endforeach; ?>
@@ -1927,7 +2069,7 @@ class FFBooking_Admin {
 			<?php if ( ! empty( $data['rows'] ) ) : ?>
 				<p class="description ffb-history-hint"><?php esc_html_e( 'In the history, "sent" means that the mail server accepted the email. The plugin cannot see whether it reached the inbox.', 'fines-finest-booking' ); ?></p>
 			<?php endif; ?>
-			<table class="wp-list-table widefat fixed striped ffb-bookings-table">
+			<table class="wp-list-table widefat fixed striped ffb-bookings-table<?php echo 'requests' === $scope ? ' ffb-bookings-table--requests' : ''; ?>">
 				<thead>
 					<tr>
 						<th scope="col" class="column-primary ffb-col-when"><?php esc_html_e( 'Appointment', 'fines-finest-booking' ); ?></th>
@@ -1940,13 +2082,17 @@ class FFBooking_Admin {
 				<?php if ( empty( $data['rows'] ) ) : ?>
 					<tr class="no-items"><td colspan="6"><?php esc_html_e( 'No entries.', 'fines-finest-booking' ); ?></td></tr>
 				<?php endif; ?>
-				<?php foreach ( $data['rows'] as $row ) : ?>
-					<?php $event = FFBooking_Event_Types::get( $row['event_type_id'] ); ?>
-					<tr>
+				<?php foreach ( array_values( $data['rows'] ) as $index => $row ) : ?>
+					<?php
+					$event = FFBooking_Event_Types::get( $row['event_type_id'] );
+					$state = FFBooking_Bookings::current_state( $row );
+					// Jede Buchung hat zwei Zeilen. Die Streifen folgen der Buchung, nicht der Zeile.
+					$stripe = 0 === $index % 2 ? ' ffb-alt' : '';
+					?>
+					<tr class="ffb-booking-row<?php echo esc_attr( $stripe ); ?>">
 						<td class="column-primary">
 							<strong><?php echo esc_html( FFBooking_Mailer::format_datetime( $row['start_utc'] ) ); ?></strong>
 							<?php echo wp_kses( self::booking_history( $row ), array( 'br' => array(), 'span' => array( 'class' => true ) ) ); ?>
-							<?php self::history_box( $row, isset( $histories[ (int) $row['id'] ] ) ? $histories[ (int) $row['id'] ] : array() ); ?>
 							<?php self::toggle_row_button(); ?>
 						</td>
 						<td data-colname="<?php echo esc_attr( $spalten['who'] ); ?>">
@@ -1967,7 +2113,14 @@ class FFBooking_Admin {
 							<?php endforeach; ?>
 						</td>
 						<td data-colname="<?php echo esc_attr( $spalten['action'] ); ?>">
-							<?php if ( 'confirmed' === $row['status'] ) : ?>
+							<?php if ( FFBooking_Bookings::STATUS_PENDING === $state ) : ?>
+								<?php self::request_actions( $row ); ?>
+							<?php elseif ( in_array( $state, array( FFBooking_Bookings::STATUS_DECLINED, FFBooking_Bookings::STATUS_EXPIRED, FFBooking_Bookings::STATUS_WITHDRAWN ), true ) ) : ?>
+								<span class="ffb-badge"><?php echo esc_html( FFBooking_Bookings::status_label( $state ) ); ?></span>
+								<?php if ( ! empty( $row['cancel_message'] ) ) : ?>
+									<br><span class="description"><?php echo esc_html( wp_trim_words( $row['cancel_message'], 30 ) ); ?></span>
+								<?php endif; ?>
+							<?php elseif ( FFBooking_Bookings::STATUS_CONFIRMED === $state ) : ?>
 								<details class="ffb-cancel-box">
 									<summary class="button button-small"><?php echo esc_html_x( 'Cancel', 'cancel an appointment', 'fines-finest-booking' ); ?></summary>
 									<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_do=cancel_booking&id=' . (int) $row['id'] ) ); ?>">
@@ -2007,6 +2160,11 @@ class FFBooking_Admin {
 							?>
 						</td>
 					</tr>
+					<tr class="ffb-history-row<?php echo esc_attr( $stripe ); ?>">
+						<td colspan="6">
+							<?php self::history_box( $row, isset( $histories[ (int) $row['id'] ] ) ? $histories[ (int) $row['id'] ] : array() ); ?>
+						</td>
+					</tr>
 				<?php endforeach; ?>
 				</tbody>
 			</table>
@@ -2027,6 +2185,76 @@ class FFBooking_Admin {
 					?>
 				</div></div>
 			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * "Bestaetigen" und "Ablehnen" zu einer offenen Anfrage, mit der Frist. Beides per POST mit Nonce.
+	 *
+	 * @param array $row Buchung.
+	 */
+	protected static function request_actions( $row ) {
+		$id    = (int) $row['id'];
+		$url   = admin_url( 'admin.php?page=ffbooking-bookings' );
+		$first = FFBooking_Placeholders::first_name( (string) $row['name'] );
+		?>
+		<p class="ffb-deadline">
+		<?php
+		/* translators: %s: date and time */
+		echo esc_html( sprintf( __( 'Please decide by %s. After that the request expires and the time is available again.', 'fines-finest-booking' ), FFBooking_Mailer::format_datetime( $row['hold_until'] ) ) );
+		?>
+		</p>
+		<form method="post" action="<?php echo esc_url( $url ); ?>" class="ffb-confirm-form">
+			<?php wp_nonce_field( 'ffbooking_confirm_request' ); ?>
+			<input type="hidden" name="ffbooking_action" value="confirm_request">
+			<input type="hidden" name="ffbooking_id" value="<?php echo (int) $id; ?>">
+			<button type="submit" class="button button-primary button-small"><?php esc_html_e( 'Confirm appointment', 'fines-finest-booking' ); ?><span class="screen-reader-text"> <?php echo esc_html( $row['name'] ); ?></span></button>
+		</form>
+		<details class="ffb-cancel-box ffb-decline-box">
+			<summary class="button button-small"><?php echo esc_html_x( 'Decline', 'decline a request', 'fines-finest-booking' ); ?><span class="screen-reader-text"> <?php echo esc_html( $row['name'] ); ?></span></summary>
+			<form method="post" action="<?php echo esc_url( $url ); ?>">
+				<?php wp_nonce_field( 'ffbooking_decline_request' ); ?>
+				<input type="hidden" name="ffbooking_action" value="decline_request">
+				<input type="hidden" name="ffbooking_id" value="<?php echo (int) $id; ?>">
+				<label for="ffb-decline-message-<?php echo (int) $id; ?>">
+				<?php
+				/* translators: %s: first name of the person who sent the request */
+				echo esc_html( sprintf( __( 'Decline, with a message to %s (optional)', 'fines-finest-booking' ), '' !== $first ? $first : __( 'the person', 'fines-finest-booking' ) ) );
+				?>
+				</label>
+				<textarea id="ffb-decline-message-<?php echo (int) $id; ?>" name="ffbooking_message" rows="3" maxlength="1000" class="widefat"></textarea>
+				<button type="submit" class="button button-primary button-small"><?php esc_html_e( 'Decline and send email', 'fines-finest-booking' ); ?></button>
+			</form>
+		</details>
+		<?php
+	}
+
+	/**
+	 * Warnung nach "Bestaetigen", wenn im Google Kalender inzwischen etwas liegt, mit "Trotzdem bestaetigen".
+	 * Nur fuer eine noch offene Anfrage, der Parameter allein bewirkt nichts.
+	 */
+	protected static function conflict_box() {
+		// phpcs:disable WordPress.Security.NonceVerification -- zeigt nur an, der Knopf darunter traegt seinen Nonce.
+		if ( ! isset( $_GET['ffbooking_notice'], $_GET['ffbooking_request_id'] ) || 'request_conflict' !== sanitize_key( wp_unslash( $_GET['ffbooking_notice'] ) ) ) {
+			return;
+		}
+		$booking = FFBooking_Bookings::get( absint( wp_unslash( $_GET['ffbooking_request_id'] ) ) );
+		// phpcs:enable
+		if ( ! $booking || FFBooking_Bookings::STATUS_PENDING !== FFBooking_Bookings::current_state( $booking ) ) {
+			return;
+		}
+		?>
+		<div class="notice notice-warning" role="alert">
+			<p><strong><?php echo esc_html( $booking['name'] . ', ' . FFBooking_Mailer::format_datetime( $booking['start_utc'] ) ); ?></strong><br>
+			<?php esc_html_e( 'Your Google Calendar now has an entry at this time. You can still confirm the request.', 'fines-finest-booking' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ffbooking-bookings' ) ); ?>">
+				<?php wp_nonce_field( 'ffbooking_confirm_request' ); ?>
+				<input type="hidden" name="ffbooking_action" value="confirm_request">
+				<input type="hidden" name="ffbooking_id" value="<?php echo (int) $booking['id']; ?>">
+				<input type="hidden" name="ffbooking_force" value="1">
+				<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Confirm anyway', 'fines-finest-booking' ); ?></button></p>
+			</form>
 		</div>
 		<?php
 	}
@@ -2134,6 +2362,8 @@ class FFBooking_Admin {
 			'questions'        => array(),
 			'active'           => 1,
 			'sort_order'       => 0,
+			'requires_approval' => 0,
+			'hold_hours'        => FFBooking_Event_Types::DEFAULT_HOLD_HOURS,
 		);
 
 		$event = $event ? array_merge( $defaults, $event ) : $defaults;
@@ -2303,6 +2533,19 @@ class FFBooking_Admin {
 							);
 							?>
 							</p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php echo esc_html_x( 'Requests', 'setting of an appointment type', 'fines-finest-booking' ); ?></th>
+						<td>
+							<input type="hidden" name="ffb[approval_section]" value="1">
+							<label><input type="checkbox" name="ffb[requires_approval]" value="1" aria-describedby="ffb-approval-help" <?php checked( ! empty( $event['requires_approval'] ) ); ?>> <?php esc_html_e( 'Confirm bookings first', 'fines-finest-booking' ); ?></label>
+							<p class="description" id="ffb-approval-help"><?php esc_html_e( 'A booking is then only a request. The time is reserved, and you confirm or decline it by email or in the booking list.', 'fines-finest-booking' ); ?></p>
+							<p>
+								<label><?php esc_html_e( 'Time to decide', 'fines-finest-booking' ); ?> <input name="ffb[hold_hours]" type="number" min="1" max="<?php echo (int) FFBooking_Event_Types::MAX_HOLD_HOURS; ?>" value="<?php echo (int) $event['hold_hours']; ?>" class="small-text" aria-describedby="ffb-hold-help"> <?php esc_html_e( 'hrs.', 'fines-finest-booking' ); ?></label>
+							</p>
+							<p class="description" id="ffb-hold-help"><?php esc_html_e( 'If you do not decide in this time, the request expires: the person gets an email and the time is free again. It expires at the latest when the appointment starts.', 'fines-finest-booking' ); ?></p>
+							<p class="description"><?php esc_html_e( 'With this setting the person cannot reschedule the appointment, only cancel it. A change applies to new bookings only.', 'fines-finest-booking' ); ?></p>
 						</td>
 					</tr>
 					<tr>

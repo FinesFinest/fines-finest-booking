@@ -540,7 +540,8 @@
 		consentRow.appendChild( consentText );
 		form.appendChild( consentRow );
 
-		var submit = el( 'button', 'ffb-btn ffb-btn--primary', t( 'submit', 'Book appointment' ) );
+		// Terminarten mit Anfrage nennen den Knopf anders. Das Feld fehlt bei allen anderen.
+		var submit = el( 'button', 'ffb-btn ffb-btn--primary', this.submitLabel() );
 		submit.type = 'submit';
 		if ( this.preview ) {
 			submit.disabled = true;
@@ -560,6 +561,11 @@
 		} );
 
 		return form;
+	};
+
+	// Beschriftung des Knopfs im Buchungsformular.
+	Widget.prototype.submitLabel = function () {
+		return this.data.event.requires_approval ? t( 'requestSubmit', 'Request appointment' ) : t( 'submit', 'Book appointment' );
 	};
 
 	Widget.prototype.finishMoveForm = function ( form ) {
@@ -779,7 +785,7 @@
 		}
 
 		submit.disabled = true;
-		submit.textContent = t( 'booking', 'Booking …' );
+		submit.textContent = this.data.event.requires_approval ? t( 'requesting', 'Sending request …' ) : t( 'booking', 'Booking …' );
 		message.hidden = true;
 
 		// 3,5 Sekunden vor einer Wiederholung: Ein Token juenger als 3 Sekunden lehnt der Server beim Buchen ab.
@@ -799,7 +805,7 @@
 			} )
 			.catch( function ( error ) {
 				submit.disabled = false;
-				submit.textContent = t( 'submit', 'Book appointment' );
+				submit.textContent = self.submitLabel();
 				showMessage( message, error.message, true );
 
 				if ( 'ffbooking_slot_gone' === error.code || 'ffbooking_taken' === error.code ) {
@@ -816,6 +822,16 @@
 		var box = el( 'div', 'ffb-success' );
 		box.setAttribute( 'role', 'status' );
 		box.tabIndex = -1;
+
+		if ( result.request ) {
+			// Anfrage: noch kein Termin, also weder Video-Link noch der Satz zur Kalenderdatei.
+			box.appendChild( el( 'h3', 'ffb-success__title', t( 'requestTitle', 'Your request has arrived.' ) ) );
+			box.appendChild( el( 'p', 'ffb-success__when', result.when ) );
+			box.appendChild( el( 'p', null, format( t( 'requestMail', 'The appointment is not confirmed yet. You get an answer by %1$s at the latest, sent to %2$s.' ), [ result.deadline, result.email ] ) ) );
+			this.showSuccess( box );
+			return;
+		}
+
 		box.appendChild( el( 'h3', 'ffb-success__title', t( 'successTitle', 'Your appointment is booked.' ) ) );
 		// "when" kommt fertig formatiert vom Server, inklusive Uhrzeit.
 		box.appendChild( el( 'p', 'ffb-success__when', result.when ) );
@@ -831,6 +847,10 @@
 			box.appendChild( el( 'p', null, t( 'willCall', 'I will call you at the agreed time.' ) ) );
 		}
 
+		this.showSuccess( box );
+	};
+
+	Widget.prototype.showSuccess = function ( box ) {
 		this.root.appendChild( box );
 		// Das Formular mit dem Fokus ist weg. Der Fokus geht auf die Bestaetigung, Screenreader lesen sie vor.
 		box.focus( { preventScroll: true } );
@@ -865,12 +885,14 @@
 		}
 
 		var label = button.textContent;
+		// "r-" vor dem Schluessel: Hier wird eine Anfrage zurueckgezogen, kein Termin abgesagt.
+		var withdraw = 0 === String( box.getAttribute( 'data-token' ) ).indexOf( 'r-' );
 
 		getSession().catch( function () {} );
 
 		button.addEventListener( 'click', function () {
 			button.disabled = true;
-			button.textContent = t( 'cancelling', 'Cancelling …' );
+			button.textContent = withdraw ? t( 'withdrawing', 'Withdrawing …' ) : t( 'cancelling', 'Cancelling …' );
 
 			withSession( function ( data ) {
 				return api( '/cancel', {

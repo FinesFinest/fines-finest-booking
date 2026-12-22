@@ -590,9 +590,22 @@
 	.ffb-admin .ffb-mail-preview { position: static; }
 }
 
-/* ---------- Verlauf je Buchung ---------- */
+/* ---------- Anfragen in der Buchungsliste ---------- */
+.ffb-admin .ffb-deadline { margin: 0 0 8px; font-size: 12px; }
+.ffb-admin .ffb-confirm-form { display: inline-block; margin: 0 .3em .4em 0; }
+
+@media (min-width: 783px) {
+	.ffb-admin .ffb-bookings-table--requests .ffb-col-action { width: 220px; }
+}
+
+/* ---------- Verlauf je Buchung ----------
+   Eigene Zeile unter der Buchung ueber die ganze Breite. In der schmalen ersten Spalte wurde er
+   aufgeklappt laenger als der Bildschirm. */
+.ffb-admin .ffb-bookings-table > tbody > tr { background: #fff; }
+.ffb-admin .ffb-bookings-table > tbody > tr.ffb-alt { background: #f6f7f7; }
+.ffb-admin .ffb-bookings-table > tbody > tr.ffb-history-row > td { padding-top: 0; }
+
 .ffb-admin .ffb-history {
-	margin-top: 6px;
 	overflow-wrap: anywhere;
 }
 
@@ -618,6 +631,30 @@
 .ffb-admin .ffb-history-who {
 	display: block;
 	color: #50575e;
+}
+
+/* Am breiten Bildschirm eine Zeile je Eintrag: Zeit, Ereignis, ausgeloest von. */
+@media (min-width: 783px) {
+	.ffb-admin .ffb-history ol { max-width: 1100px; }
+	.ffb-admin .ffb-history li {
+		display: grid;
+		grid-template-columns: 17em minmax(0, 1fr) 11em;
+		column-gap: 16px;
+		margin-bottom: 4px;
+	}
+	.ffb-admin .ffb-history-who { grid-column: 3; }
+}
+
+@media (max-width: 782px) {
+	/* WordPress rueckt Zellen am Handy fuer die Spaltenueberschrift ein. Diese Zelle hat keine. */
+	.ffb-admin .ffb-bookings-table tbody tr.ffb-history-row > td {
+		display: block !important;
+		flex: 0 0 100%;
+		width: 100% !important;
+		box-sizing: border-box;
+		padding: 0 10px 8px !important;
+	}
+	.ffb-admin .ffb-bookings-table tbody tr.ffb-history-row > td::before { content: none; }
 }
 
 .ffb-admin .ffb-history-hint {
