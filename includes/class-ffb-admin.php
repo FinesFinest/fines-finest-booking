@@ -343,7 +343,7 @@ class FFBooking_Admin {
 					$booking['answers'] = (array) json_decode( $booking['answers'], true );
 				}
 
-				$gesendet = FFBooking_Mailer::send_confirmation( $booking, $event );
+				$gesendet = FFBooking_Mailer::send_confirmation( $booking, $event, FFBooking_History::ACTOR_OPERATOR );
 				wp_safe_redirect( admin_url( 'admin.php?page=ffbooking-bookings&ffbooking_notice=' . ( $gesendet ? 'resent' : 'resend_error' ) ) );
 				exit;
 			}
@@ -1833,6 +1833,44 @@ class FFBooking_Admin {
 	}
 
 	/**
+	 * Aufklappbarer Verlauf einer Buchung. details/summary geht ohne Skript und mit der Tastatur.
+	 *
+	 * @param array $row    Buchung.
+	 * @param array $stored Eintraege aus FFBooking_History::for_bookings().
+	 */
+	public static function history_box( $row, $stored ) {
+		$timeline = FFBooking_History::timeline( $row, $stored );
+		?>
+		<details class="ffb-history">
+			<summary>
+				<?php echo esc_html( _x( 'History', 'what happened to a booking', 'fines-finest-booking' ) ); ?>
+				<span class="screen-reader-text"><?php echo esc_html( $row['name'] ); ?></span>
+			</summary>
+			<ol>
+				<?php foreach ( $timeline['entries'] as $entry ) : ?>
+					<?php $who = FFBooking_History::actor_label( $entry['actor'] ); ?>
+					<li>
+						<span class="ffb-history-time"><?php echo esc_html( '' !== (string) $entry['created_at'] ? FFBooking_Mailer::format_datetime( $entry['created_at'] ) : __( 'Time not recorded', 'fines-finest-booking' ) ); ?></span>
+						<?php echo esc_html( FFBooking_History::text( $entry ) ); ?>
+						<?php if ( '' !== $who ) : ?>
+							<span class="ffb-history-who">
+							<?php
+							/* translators: %s: who did it: you, the person or the plugin */
+							echo esc_html( sprintf( __( 'by: %s', 'fines-finest-booking' ), $who ) );
+							?>
+							</span>
+						<?php endif; ?>
+					</li>
+				<?php endforeach; ?>
+			</ol>
+			<?php if ( ! $timeline['complete'] ) : ?>
+				<p class="description"><?php esc_html_e( 'Everything is recorded from version 1.10 on. For this booking only part of the history is known.', 'fines-finest-booking' ); ?></p>
+			<?php endif; ?>
+		</details>
+		<?php
+	}
+
+	/**
 	 * Seite: Buchungen.
 	 */
 	public static function page_bookings() {
@@ -1842,10 +1880,21 @@ class FFBooking_Admin {
 		$scope = isset( $_GET['scope'] ) ? sanitize_key( wp_unslash( $_GET['scope'] ) ) : 'upcoming'; // phpcs:ignore WordPress.Security.NonceVerification
 		$page  = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1; // phpcs:ignore WordPress.Security.NonceVerification
 		$data  = FFBooking_Bookings::query( $scope, 30, $page );
+		// Der Verlauf aller Zeilen in einer Abfrage.
+		$histories = FFBooking_History::for_bookings( array_column( $data['rows'], 'id' ) );
 		?>
 		<div class="wrap ffb-admin">
 			<h1><?php esc_html_e( 'Bookings', 'fines-finest-booking' ); ?></h1>
 			<?php self::notices(); ?>
+
+			<?php
+			/**
+			 * Ueber der Buchungsliste, etwa fuer den Knopf "Termin eintragen".
+			 *
+			 * @param string $scope Gezeigter Reiter: upcoming, past oder cancelled.
+			 */
+			do_action( 'ffbooking_bookings_above_list', $scope );
+			?>
 
 			<ul class="subsubsub">
 				<?php
@@ -1875,6 +1924,9 @@ class FFBooking_Admin {
 				'action' => __( 'Action', 'fines-finest-booking' ),
 			);
 			?>
+			<?php if ( ! empty( $data['rows'] ) ) : ?>
+				<p class="description ffb-history-hint"><?php esc_html_e( 'In the history, "sent" means that the mail server accepted the email. The plugin cannot see whether it reached the inbox.', 'fines-finest-booking' ); ?></p>
+			<?php endif; ?>
 			<table class="wp-list-table widefat fixed striped ffb-bookings-table">
 				<thead>
 					<tr>
@@ -1894,6 +1946,7 @@ class FFBooking_Admin {
 						<td class="column-primary">
 							<strong><?php echo esc_html( FFBooking_Mailer::format_datetime( $row['start_utc'] ) ); ?></strong>
 							<?php echo wp_kses( self::booking_history( $row ), array( 'br' => array(), 'span' => array( 'class' => true ) ) ); ?>
+							<?php self::history_box( $row, isset( $histories[ (int) $row['id'] ] ) ? $histories[ (int) $row['id'] ] : array() ); ?>
 							<?php self::toggle_row_button(); ?>
 						</td>
 						<td data-colname="<?php echo esc_attr( $spalten['who'] ); ?>">
@@ -1941,6 +1994,17 @@ class FFBooking_Admin {
 									<br><span class="description"><?php echo esc_html( wp_trim_words( $row['cancel_message'], 30 ) ); ?></span>
 								<?php endif; ?>
 							<?php endif; ?>
+							<?php
+							/**
+							 * Weitere Aktionen je Zeile der Buchungsliste, etwa "Keine Mail nach dem Termin".
+							 * Die Ausgabe maskiert, wer sich einhaengt.
+							 *
+							 * @param array      $row   Buchung als Datenbankzeile.
+							 * @param array|null $event Termintyp.
+							 * @param string     $scope Gezeigter Reiter.
+							 */
+							do_action( 'ffbooking_bookings_row_actions', $row, $event, $scope );
+							?>
 						</td>
 					</tr>
 				<?php endforeach; ?>

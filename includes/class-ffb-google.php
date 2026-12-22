@@ -1513,6 +1513,7 @@ class FFBooking_Google {
 				isset( $booking['google_after_id'] ) ? (string) $booking['google_after_id'] : '',
 				$calendar
 			);
+			FFBooking_History::record( (int) $booking['id'], FFBooking_History::GOOGLE_LINKED );
 			self::log(
 				sprintf(
 					/* translators: %d: booking ID */

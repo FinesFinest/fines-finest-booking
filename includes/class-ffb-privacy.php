@@ -65,7 +65,8 @@ class FFBooking_Privacy {
 
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}ffbooking_bookings WHERE email = %s", $email ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 
-		$items = array();
+		$items     = array();
+		$histories = FFBooking_History::for_bookings( array_column( (array) $rows, 'id' ) );
 
 		foreach ( (array) $rows as $row ) {
 			$event = FFBooking_Event_Types::get( $row['event_type_id'] );
@@ -134,6 +135,15 @@ class FFBooking_Privacy {
 				);
 			}
 
+			// Verlauf ab 1.10: je Ereignis eine Zeile.
+			foreach ( isset( $histories[ (int) $row['id'] ] ) ? $histories[ (int) $row['id'] ] : array() as $entry ) {
+				$who    = FFBooking_History::actor_label( $entry['actor'], true );
+				$data[] = array(
+					'name'  => _x( 'History', 'what happened to a booking', 'fines-finest-booking' ),
+					'value' => FFBooking_Mailer::format_datetime( $entry['created_at'] ) . ': ' . FFBooking_History::text( $entry ) . ( '' !== $who ? ' (' . $who . ')' : '' ),
+				);
+			}
+
 			$items[] = array(
 				'group_id'    => 'ffbooking-bookings',
 				'group_label' => __( 'Appointment bookings', 'fines-finest-booking' ),
@@ -174,6 +184,11 @@ class FFBooking_Privacy {
 			if ( $brevo && ! empty( $row['brevo_reminder_id'] ) && ! FFBooking_Brevo_Mails::forget_reminder( $row ) ) {
 				$waiting = true;
 			}
+		}
+
+		// Nach Google und Brevo oben, damit auch deren letzte Eintraege mitgehen.
+		foreach ( (array) $rows as $row ) {
+			FFBooking_History::delete_for( (int) $row['id'] );
 		}
 
 		$removed  = (int) $wpdb->delete( $table, array( 'email' => $email ), array( '%s' ) ); // phpcs:ignore WordPress.DB

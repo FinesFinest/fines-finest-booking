@@ -1002,15 +1002,19 @@ class FFBooking_Brevo_Mails {
 			// Anfrage an Brevo eine Absage oder wurde verschoben, gehoert die Einplanung zu einem alten Stand:
 			// gleich wieder loeschen, sonst verschickt Brevo eine Erinnerung fuer einen Termin, den es so nicht mehr gibt.
 			if ( '' !== $ref && ! FFBooking_Bookings::confirm_scheduled( $id, gmdate( 'Y-m-d H:i:s', $at ), $ref ) ) {
+				// Galt nie fuer diesen Stand: weder "eingeplant" noch "geloescht" in den Verlauf.
 				self::forget_reminder(
 					array(
 						'id'                => $id,
 						'brevo_reminder_id' => $ref,
 						'reminder_at'       => $booking['reminder_at'],
-					)
+					),
+					false
 				);
 				return false;
 			}
+
+			FFBooking_History::record( $id, FFBooking_History::REMINDER_PLANNED, FFBooking_History::ACTOR_PLUGIN, array( 'at' => gmdate( 'Y-m-d H:i:s', $at ) ) );
 
 			return true;
 		}
@@ -1047,7 +1051,8 @@ class FFBooking_Brevo_Mails {
 					array(
 						'id'          => $id,
 						'reminder_at' => $booking['reminder_at'],
-					)
+					),
+					false
 				);
 				delete_transient( self::RETRY_TRANSIENT );
 			}
@@ -1111,19 +1116,27 @@ class FFBooking_Brevo_Mails {
 	 * Loescht die eingeplante Erinnerung einer Buchung. Scheitert das, landet sie in der Liste zum Wiederholen.
 	 *
 	 * @param array $booking Buchung mit brevo_reminder_id und reminder_at.
+	 * @param bool  $planned Stand die Einplanung im Verlauf? Sonst steht auch das Loeschen nicht darin.
 	 * @return bool Ob sie jetzt geloescht ist.
 	 */
-	public static function forget_reminder( $booking ) {
+	public static function forget_reminder( $booking, $planned = true ) {
 		$ref = isset( $booking['brevo_reminder_id'] ) ? (string) $booking['brevo_reminder_id'] : '';
 		if ( '' === $ref || self::REJECTED === $ref ) {
 			return true;
 		}
 
 		if ( self::delete_scheduled( $ref ) ) {
+			if ( $planned ) {
+				self::history_removed(
+					isset( $booking['id'] ) ? (int) $booking['id'] : 0,
+					$ref,
+					! empty( $booking['reminder_at'] ) ? (int) strtotime( $booking['reminder_at'] . ' UTC' ) : 0
+				);
+			}
 			return true;
 		}
 
-		self::queue_delete( $ref, $booking );
+		self::queue_delete( $ref, $booking, $planned );
 
 		FFBooking_Google::log(
 			sprintf(
@@ -1137,12 +1150,27 @@ class FFBooking_Brevo_Mails {
 	}
 
 	/**
+	 * Verlauf: eingeplante Erinnerung geloescht. Nur, solange ihr Zeitpunkt noch nicht vorbei ist. Danach hat
+	 * Brevo sie verschickt, und "nicht mehr da" hiesse nicht "geloescht".
+	 *
+	 * @param int    $booking_id Buchungs-ID.
+	 * @param string $ref        Kennung bei Brevo.
+	 * @param int    $at         Geplanter Versand als Zeitstempel.
+	 */
+	protected static function history_removed( $booking_id, $ref, $at ) {
+		if ( self::NO_REF !== $ref && $at > ffbooking_now_utc()->getTimestamp() ) {
+			FFBooking_History::record( $booking_id, FFBooking_History::REMINDER_REMOVED );
+		}
+	}
+
+	/**
 	 * Setzt eine Kennung auf die Liste der Erinnerungen, die Brevo noch loeschen muss.
 	 *
 	 * @param string $ref     messageId oder batchId.
 	 * @param array  $booking Buchung mit id und reminder_at.
+	 * @param bool   $planned Stand die Einplanung im Verlauf?
 	 */
-	protected static function queue_delete( $ref, $booking ) {
+	protected static function queue_delete( $ref, $booking, $planned = true ) {
 		$ref = (string) $ref;
 		if ( '' === $ref || self::REJECTED === $ref ) {
 			return;
@@ -1152,6 +1180,9 @@ class FFBooking_Brevo_Mails {
 			'booking' => isset( $booking['id'] ) ? (int) $booking['id'] : 0,
 			'at'      => ! empty( $booking['reminder_at'] ) ? (int) strtotime( $booking['reminder_at'] . ' UTC' ) : 0,
 		);
+		if ( ! $planned ) {
+			$item['quiet'] = 1;
+		}
 
 		// Unter der Sperre und frisch gelesen: Arbeitet der Cron die Liste gerade ab, geht der Eintrag nicht verloren.
 		FFBooking_Google::with_list_lock(
@@ -1225,6 +1256,7 @@ class FFBooking_Brevo_Mails {
 		foreach ( (array) $rows as $row ) {
 			if ( self::delete_scheduled( (string) $row['brevo_reminder_id'] ) ) {
 				FFBooking_Bookings::set_reminder( (int) $row['id'], FFBooking_Cron::STATE_OPEN, '' );
+				self::history_removed( (int) $row['id'], (string) $row['brevo_reminder_id'], (int) strtotime( $row['reminder_at'] . ' UTC' ) );
 			} else {
 				// Kennung bleibt stehen. Mit dem neuen oder ohne Schluessel laesst sie sich nicht mehr loeschen.
 				$failed[] = (int) $row['id'];
@@ -1304,6 +1336,9 @@ class FFBooking_Brevo_Mails {
 			$outcome = empty( $item['late'] ) ? self::delete_outcome( $ref ) : false;
 			if ( true === $outcome ) {
 				$done[] = $ref;
+				if ( empty( $item['quiet'] ) ) {
+					self::history_removed( (int) $item['booking'], $ref, isset( $item['at'] ) ? (int) $item['at'] : 0 );
+				}
 				continue;
 			}
 			if ( ! empty( $item['late'] ) || ( ! empty( $item['at'] ) && (int) $item['at'] <= $now ) ) {

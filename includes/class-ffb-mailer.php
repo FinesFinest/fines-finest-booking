@@ -1832,7 +1832,8 @@ class FFBooking_Mailer {
 	 *
 	 * @param string $mail_key Mail-Schluessel.
 	 * @param array  $booking  Buchung.
-	 * @param array  $extra    Wie bei render().
+	 * @param array  $extra    Wie bei render(). Dazu actor: wer den Versand ausgeloest hat, fuer den Verlauf
+	 *                         (FFBooking_History::ACTOR_-Konstanten, ab Werk plugin).
 	 * @return bool Ob die Mail angenommen wurde. False auch, wenn sie abgeschaltet ist.
 	 */
 	public static function send( $mail_key, $booking, $extra = array() ) {
@@ -1844,8 +1845,13 @@ class FFBooking_Mailer {
 			return false;
 		}
 
+		// Jeder Versand einer Buchungs-Mail steht im Verlauf. Testmails laufen ueber deliver() und zaehlen nicht.
+		$history_id = isset( $booking['id'] ) ? (int) $booking['id'] : 0;
+		$actor      = isset( $extra['actor'] ) ? (string) $extra['actor'] : FFBooking_History::ACTOR_PLUGIN;
+
 		$mail = self::render( $mail_key, $booking, $extra );
 		if ( ! is_email( $mail['to'] ) ) {
+			FFBooking_History::record_mail( $history_id, $mail_key, false, '', $actor );
 			return false;
 		}
 
@@ -1859,12 +1865,21 @@ class FFBooking_Mailer {
 		 * @param array  $extra    Zusatzangaben.
 		 */
 		if ( true === apply_filters( 'ffbooking_mail_transport', false, $mail_key, $booking, $mail, $extra ) ) {
+			FFBooking_History::record_mail( $history_id, $mail_key, true, FFBooking_History::VIA_BREVO, $actor );
 			return true;
 		}
 
 		$file = '' !== $mail['ics'] ? self::write_ics( $booking, $mail['ics'], $mail['ics_method'] ) : '';
 		$sent = self::dispatch( $mail['to'], $mail['subject'], $mail['html'], $file ? array( $file ) : array(), $mail['headers'], isset( $mail['fallback'] ) ? (array) $mail['fallback'] : array() );
 		self::cleanup( $file );
+
+		$ways = array(
+			'notify'   => FFBooking_History::VIA_OWN,
+			'fallback' => FFBooking_History::VIA_FALLBACK,
+			'standard' => FFBooking_History::VIA_WEBSITE,
+		);
+		$last = self::last_dispatch();
+		FFBooking_History::record_mail( $history_id, $mail_key, $sent, isset( $ways[ $last['route'] ] ) ? $ways[ $last['route'] ] : '', $actor );
 
 		return $sent;
 	}
@@ -1894,11 +1909,19 @@ class FFBooking_Mailer {
 	 * Bestaetigung an die Person, die gebucht hat.
 	 *
 	 * @param array $booking Buchung.
-	 * @param array $event   Termintyp.
+	 * @param array  $event   Termintyp.
+	 * @param string $actor   Wer den Versand ausgeloest hat, fuer den Verlauf.
 	 * @return bool Ob die Mail angenommen wurde.
 	 */
-	public static function send_confirmation( $booking, $event ) {
-		return self::send( 'confirmation', $booking, array( 'event' => $event ) );
+	public static function send_confirmation( $booking, $event, $actor = 'plugin' ) {
+		return self::send(
+			'confirmation',
+			$booking,
+			array(
+				'event' => $event,
+				'actor' => $actor,
+			)
+		);
 	}
 
 	/**

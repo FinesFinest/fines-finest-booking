@@ -527,6 +527,9 @@ class FFBooking_Cron {
 			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}ffbooking_bookings WHERE start_utc < %s", $cutoff ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- eigene Tabelle.
 		}
 
+		// Der Verlauf geht mit seiner Buchung, auch wenn sie auf einem anderen Weg verschwunden ist.
+		FFBooking_History::delete_orphans();
+
 		// Abgelaufene Einladungslinks verlieren ihren Hash, alte Datensaetze verschwinden.
 		FFBooking_Invites::cleanup();
 

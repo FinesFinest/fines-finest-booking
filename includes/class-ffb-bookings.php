@@ -269,7 +269,12 @@ class FFBooking_Bookings {
 			return new WP_Error( 'ffbooking_db', __( 'The booking could not be saved.', 'fines-finest-booking' ) );
 		}
 
-		return (int) $wpdb->insert_id;
+		// Die ID vor dem Verlauf merken, sein Eintrag setzt insert_id neu.
+		$id         = (int) $wpdb->insert_id;
+		$event_code = $held ? FFBooking_History::REQUESTED : ( (int) $args['created_by'] > 0 ? FFBooking_History::ADDED : FFBooking_History::BOOKED );
+		FFBooking_History::record( $id, $event_code, FFBooking_History::ADDED === $event_code ? FFBooking_History::ACTOR_OPERATOR : FFBooking_History::ACTOR_PERSON );
+
+		return $id;
 	}
 
 	/**
@@ -339,6 +344,9 @@ class FFBooking_Bookings {
 				return new WP_Error( 'ffbooking_not_pending', '', $fresh ? array( 'status' => (string) $fresh['status'] ) : $state );
 			}
 
+			// Bestaetigen kann nur die Betreiber*in.
+			FFBooking_History::record( (int) $id, FFBooking_History::CONFIRMED, FFBooking_History::ACTOR_OPERATOR );
+
 			return $fresh;
 		} finally {
 			self::release_lock();
@@ -400,6 +408,7 @@ class FFBooking_Bookings {
 			$google = FFBooking_Google::create_event( $payload, $event );
 			if ( is_wp_error( $google ) ) {
 				$google_error = $google->get_error_message();
+				FFBooking_History::record( $booking_id, FFBooking_History::GOOGLE_FAILED, FFBooking_History::ACTOR_PLUGIN, array( 'op' => 'create' ) );
 			} else {
 				$payload['meet_url'] = $google['meet_url'];
 
@@ -755,9 +764,17 @@ class FFBooking_Bookings {
 			return false;
 		}
 
+		FFBooking_History::record( $id, FFBooking_History::CANCELLED, 'operator' === $by ? FFBooking_History::ACTOR_OPERATOR : FFBooking_History::ACTOR_PERSON );
+
 		// Termin und Sperrzeiten. Scheitert das Loeschen, versucht es der Cron stuendlich wieder.
+		$left = false;
 		foreach ( self::google_event_ids( $booking ) as $event_id ) {
-			FFBooking_Google::delete_or_queue( $event_id, FFBooking_Google::calendar_of( $booking ), $booking );
+			if ( ! FFBooking_Google::delete_or_queue( $event_id, FFBooking_Google::calendar_of( $booking ), $booking ) && FFBooking_Google::is_connected() ) {
+				$left = true;
+			}
+		}
+		if ( $left ) {
+			FFBooking_History::record( $id, FFBooking_History::GOOGLE_FAILED, FFBooking_History::ACTOR_PLUGIN, array( 'op' => 'delete' ) );
 		}
 
 		self::bump_ics_sequence( $id );
@@ -1066,9 +1083,25 @@ class FFBooking_Bookings {
 		$moved     = self::get( (int) $old['id'] );
 		$payload   = self::payload( $moved );
 
+		// Verschieben geht nur ueber den Link der Person. Dieselbe Zeit noch einmal ist kein Ereignis.
+		if ( (string) $old['start_utc'] !== $start->format( 'Y-m-d H:i:s' ) || (int) $old['event_type_id'] !== (int) $event['id'] ) {
+			FFBooking_History::record(
+				(int) $old['id'],
+				FFBooking_History::MOVED,
+				FFBooking_History::ACTOR_PERSON,
+				array(
+					'from'      => (string) $old['start_utc'],
+					'to'        => $start->format( 'Y-m-d H:i:s' ),
+					'from_type' => (int) $old['event_type_id'],
+					'to_type'   => (int) $event['id'],
+				)
+			);
+		}
+
 		if ( FFBooking_Google::is_connected() ) {
 			$google = FFBooking_Google::move_event( $payload, $event, $old, $old_event );
 			if ( is_wp_error( $google ) ) {
+				FFBooking_History::record( (int) $old['id'], FFBooking_History::GOOGLE_FAILED, FFBooking_History::ACTOR_PLUGIN, array( 'op' => 'move' ) );
 				// Es steht kein neuer Eintrag. Der alte ist samt Meet-Link noch im Kalender, darum bleiben seine IDs
 				// und der Link an der Buchung. So stimmt der Link in der Mail weiter. Eine spaetere Absage oder ein
 				// weiteres Verschieben findet den Eintrag. Er zeigt aber noch die alte Zeit, das steht im Log.
