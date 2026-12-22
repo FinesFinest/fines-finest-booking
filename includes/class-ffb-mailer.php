@@ -1555,6 +1555,14 @@ class FFBooking_Mailer {
 				}
 				break;
 
+			case 'followup':
+				// Nur der Weg zum naechsten Termin: kein Datenblock, kein Absage- oder Verschieben-Link.
+				$page = (string) ffbooking_get_setting( 'booking_page_url', '' );
+				if ( '' !== $page ) {
+					$actions .= self::button( $page, __( 'Book a new appointment', 'fines-finest-booking' ) );
+				}
+				break;
+
 			case 'cancellation':
 			case 'request_declined':
 			case 'request_expired':
@@ -1989,6 +1997,17 @@ class FFBooking_Mailer {
 	 */
 	public static function send_reminder( $booking, $event ) {
 		return self::send( 'reminder', $booking, array( 'event' => $event ) );
+	}
+
+	/**
+	 * Mail nach dem Termin. Ab Werk aus, send() prueft das.
+	 *
+	 * @param array $booking Buchung.
+	 * @param array $event   Termintyp.
+	 * @return bool Ob die Mail angenommen wurde.
+	 */
+	public static function send_followup( $booking, $event ) {
+		return self::send( 'followup', $booking, array( 'event' => $event ) );
 	}
 
 	/**

@@ -31,7 +31,7 @@ class FFBooking_Mail_Texts {
 	 *
 	 * @var string[]
 	 */
-	const CUSTOMER_KEYS = array( 'confirmation', 'reminder', 'rescheduled', 'cancellation', 'request_received', 'request_declined', 'request_expired' );
+	const CUSTOMER_KEYS = array( 'confirmation', 'reminder', 'rescheduled', 'cancellation', 'followup', 'request_received', 'request_declined', 'request_expired' );
 
 	/**
 	 * Mails an die Betreiber*in.
@@ -54,7 +54,15 @@ class FFBooking_Mail_Texts {
 	 *
 	 * @var string[]
 	 */
-	const SWITCHABLE_KEYS = array( 'reminder', 'operator_new', 'operator_rescheduled', 'operator_cancellation', 'operator_withdrawn' );
+	const SWITCHABLE_KEYS = array( 'reminder', 'followup', 'operator_new', 'operator_rescheduled', 'operator_cancellation', 'operator_withdrawn' );
+
+	/**
+	 * Abschaltbare Mails, die ab Werk aus sind. Alle anderen sind ab Werk an. "Nach dem Termin" darf nach einem
+	 * Update niemanden ungefragt erreichen.
+	 *
+	 * @var string[]
+	 */
+	const DEFAULT_OFF_KEYS = array( 'followup' );
 
 	/**
 	 * Bearbeitbare Felder je Mail.
@@ -93,6 +101,16 @@ class FFBooking_Mail_Texts {
 	}
 
 	/**
+	 * Geht die Mail ohne eigene Einstellung raus?
+	 *
+	 * @param string $mail_key Mail-Schluessel.
+	 * @return bool
+	 */
+	public static function default_on( $mail_key ) {
+		return ! in_array( $mail_key, self::DEFAULT_OFF_KEYS, true );
+	}
+
+	/**
 	 * Name der Mail fuer die Oberflaeche.
 	 *
 	 * @param string $mail_key Mail-Schluessel.
@@ -104,6 +122,7 @@ class FFBooking_Mail_Texts {
 			'reminder'              => __( 'Reminder', 'fines-finest-booking' ),
 			'rescheduled'           => __( 'Rescheduled', 'fines-finest-booking' ),
 			'cancellation'          => __( 'Cancellation', 'fines-finest-booking' ),
+			'followup'              => __( 'After the appointment', 'fines-finest-booking' ),
 			'operator_new'          => __( 'New booking (to you)', 'fines-finest-booking' ),
 			'operator_rescheduled'  => __( 'Rescheduled (to you)', 'fines-finest-booking' ),
 			'operator_cancellation' => __( 'Cancellation (to you)', 'fines-finest-booking' ),
@@ -156,6 +175,13 @@ class FFBooking_Mail_Texts {
 					'heading' => __( 'Appointment cancelled', 'fines-finest-booking' ),
 					'intro'   => $hello . "\n\n" . __( 'Your appointment on {datum}, {uhrzeit} is cancelled. The slot is available again.', 'fines-finest-booking' ),
 					'outro'   => __( 'If you would like a new appointment, just book one.', 'fines-finest-booking' ),
+				);
+			case 'followup':
+				return array(
+					'subject' => __( 'Thank you: {termintyp} on {datum}', 'fines-finest-booking' ),
+					'heading' => __( 'Thank you for your time', 'fines-finest-booking' ),
+					'intro'   => $hello . "\n\n" . __( 'Thank you for our appointment on {datum}.', 'fines-finest-booking' ),
+					'outro'   => '',
 				);
 			case 'operator_new':
 				return array(
@@ -301,7 +327,7 @@ class FFBooking_Mail_Texts {
 
 		$global = self::global_texts();
 
-		return ! isset( $global[ $mail_key ]['send'] ) || (bool) $global[ $mail_key ]['send'];
+		return isset( $global[ $mail_key ]['send'] ) ? (bool) $global[ $mail_key ]['send'] : self::default_on( $mail_key );
 	}
 
 	/**

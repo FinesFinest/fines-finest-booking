@@ -875,7 +875,7 @@ class RequestsTest extends FFBooking_Nachpruefung_Test_Case {
 
 	public function test_einrichtungsstand_zaehlt_nur_mails_die_brevo_kann() {
 		$GLOBALS['ffbooking_test_filters']['ffbooking_mail_brevo_count'] = 2;
-		$this->assertStringContainsString( 'Brevo template for 2 of 7', FFBooking_Mails_Admin::status_row()['gut'] );
+		$this->assertStringContainsString( 'Brevo template for 2 of 8', FFBooking_Mails_Admin::status_row()['gut'] );
 	}
 
 	/*

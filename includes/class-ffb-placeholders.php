@@ -77,6 +77,10 @@ class FFBooking_Placeholders {
 			// und steht nur in "Anfrage erhalten", danach gibt es nichts mehr zurueckzuziehen.
 			$names = array_values( array_diff( $names, array( 'meet_link', 'verschieben_link' ), 'request_received' === $mail_key ? array() : array( 'absage_link' ) ) );
 		}
+		if ( 'followup' === $mail_key ) {
+			// Der Termin ist vorbei: nichts zum Absagen, Verschieben oder Beitreten.
+			$names = array_values( array_diff( $names, array( 'meet_link', 'absage_link', 'verschieben_link' ) ) );
+		}
 		if ( in_array( $mail_key, self::$with_deadline, true ) ) {
 			$names[] = 'frist';
 		}
@@ -207,6 +211,11 @@ class FFBooking_Placeholders {
 			if ( 'request_received' !== $mail_key ) {
 				unset( $values['absage_link'] );
 			}
+		}
+
+		if ( 'followup' === $mail_key ) {
+			// Wie in names(): Die Links zum Termin gibt es nach dem Termin nicht.
+			unset( $values['meet_link'], $values['absage_link'], $values['verschieben_link'] );
 		}
 
 		if ( FFBooking_Mail_Texts::is_operator( $mail_key ) ) {
