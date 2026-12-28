@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests fuer die eigene Absenderadresse der Mails an die Betreiber*in (BP-41 Punkt 3).
+ * Tests fuer die eigene Absenderadresse der Mails an die Betreiber*in.
  *
  * @package FinesFinestBooking
  */

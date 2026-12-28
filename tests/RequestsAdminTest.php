@@ -1,6 +1,6 @@
 <?php
 /**
- * Version 1.10, BP-86: Anfragen im Backend. Rechte, Nonce, Meldungen, Maskierung, Zahl am Menue,
+ * Version 1.10: Anfragen im Backend. Rechte, Nonce, Meldungen, Maskierung, Zahl am Menue,
  * Felder im Termintyp.
  *
  * Jeder Test laeuft in einem eigenen Prozess: Die Ersatzfunktionen der Verwaltung sollen keinen

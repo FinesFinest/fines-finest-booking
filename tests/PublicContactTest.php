@@ -1,6 +1,6 @@
 <?php
 /**
- * BP-29: oeffentliche Kontaktadresse statt Benachrichtigungsadresse im Quelltext.
+ * oeffentliche Kontaktadresse statt Benachrichtigungsadresse im Quelltext.
  *
  * @package FinesFinestBooking
  */

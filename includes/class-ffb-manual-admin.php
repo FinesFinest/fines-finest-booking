@@ -1,6 +1,6 @@
 <?php
 /**
- * Termin im Backend selbst eintragen (BP-75), etwa nach einem Telefonat.
+ * Termin im Backend selbst eintragen, etwa nach einem Telefonat.
  *
  * Seite "admin.php?page=ffbooking-add", erreichbar ueber den Knopf ueber der Buchungsliste. Alles geht ohne
  * Skript: Das Formular schickt an sich selbst. Ueberschneidungen mit anderen Buchungen und offenen Anfragen

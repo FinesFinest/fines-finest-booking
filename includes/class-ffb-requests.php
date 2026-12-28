@@ -1,6 +1,6 @@
 <?php
 /**
- * Buchung als Anfrage: annehmen, ablehnen, verfallen, zurueckziehen (BP-86).
+ * Buchung als Anfrage: annehmen, ablehnen, verfallen, zurueckziehen.
  *
  * @package FinesFinestBooking
  */

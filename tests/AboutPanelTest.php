@@ -24,7 +24,7 @@ class AboutPanelTest extends TestCase {
 	}
 
 	/**
-	 * BP-57: Die Formularseite steht als Adresse im Plugin, der Link traegt nur die Version.
+	 * Die Formularseite steht als Adresse im Plugin, der Link traegt nur die Version.
 	 */
 	public function test_adresse_des_formulars_steht_im_plugin() {
 		$main = file_get_contents( ABSPATH . 'fines-finest-booking.php' );

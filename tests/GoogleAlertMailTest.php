@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests fuer die Mails bei gestoerter Google-Verbindung (BP-20, Entscheidung Fine 01.12.2026):
+ * Tests fuer die Mails bei gestoerter Google-Verbindung (Entscheidung vom 01.12.2026):
  * erste Mail, eine Erinnerung nach drei Tagen, solange die Verbindung kaputt ist,
  * und eine Entwarnung, sobald sie wieder laeuft.
  *

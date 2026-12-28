@@ -1,6 +1,6 @@
 <?php
 /**
- * Vergleicht die Texte der .pot zweier Staende (BP-80).
+ * Vergleicht die Texte der .pot zweier Staende.
  *
  * Gehoert nicht ins Plugin: bin/ ist in .gitattributes von git archive ausgenommen und
  * landet weder im GitHub-ZIP noch in der Verzeichnis-Fassung.

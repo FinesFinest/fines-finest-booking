@@ -1,6 +1,6 @@
 <?php
 /**
- * BP-36: Alte Slugs bleiben nach einer Umbenennung gueltig.
+ * Alte Slugs bleiben nach einer Umbenennung gueltig.
  *
  * @package FinesFinestBooking
  */

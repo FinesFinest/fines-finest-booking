@@ -1,4 +1,4 @@
-# Release-Ablauf: Texte zuerst, Version danach (ab 1.9.1, BP-80)
+# Release-Ablauf: Texte zuerst, Version danach (ab 1.9.1)
 
 Gilt für jedes Release bei wordpress.org. Grund: Websites mit automatischen Updates bekommen eine neue Version sonst, bevor translate.wordpress.org das Sprachpaket gebaut hat. Neue Texte sind dann englisch, auch die Betreffzeilen der Mails (bei 1.9.0 knapp ein Tag).
 

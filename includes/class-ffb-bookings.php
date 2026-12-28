@@ -31,7 +31,7 @@ class FFBooking_Bookings {
 	 * Zustaende, die eine Zeit nur auf Frist blockieren: solange hold_until in der Zukunft liegt.
 	 *
 	 * Das ist die eine Stelle fuer blockierende Zustaende. Zusammen mit confirmed (blockiert immer) lesen sie
-	 * alle Abfragen und blocks() von hier. Fuer das Bezahlen (BP-77) kommt hier pending_payment dazu.
+	 * alle Abfragen und blocks() von hier. Fuer das Bezahlen kommt hier pending_payment dazu.
 	 */
 	const HELD_STATES = array( self::STATUS_PENDING );
 

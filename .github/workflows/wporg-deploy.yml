@@ -6,7 +6,7 @@ name: Bei wordpress.org veroeffentlichen
 # Art "tag" (Standard, auch bei jedem Tag): schiebt die Fassung ohne GitHub-Updater in das
 # SVN-Repository von wordpress.org: trunk, tags/<Version> und die Bilder aus .wordpress-org als assets.
 #
-# Art "trunk-only" (nur von Hand, BP-80): schiebt den Stand von main nur nach trunk. Kein Tag,
+# Art "trunk-only" (nur von Hand): schiebt den Stand von main nur nach trunk. Kein Tag,
 # keine Bilder, der Stable tag bleibt auf der veroeffentlichten Version. Websites bekommen kein
 # Update, translate.wordpress.org liest die neuen Texte aber schon in "Development" ein.
 # Sperre: Der Lauf bricht ab, wenn "Stable tag" in readme.txt auf keinen vorhandenen Tag im SVN

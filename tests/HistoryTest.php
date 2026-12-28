@@ -1,6 +1,6 @@
 <?php
 /**
- * Version 1.10, BP-85: Verlauf je Buchung. Jedes Ereignis genau ein Eintrag, keine Angaben zur Person,
+ * Version 1.10: Verlauf je Buchung. Jedes Ereignis genau ein Eintrag, keine Angaben zur Person,
  * eine fehlende Tabelle haelt nichts auf, Loeschung und Auskunft erfassen den Verlauf.
  *
  * @package FinesFinestBooking

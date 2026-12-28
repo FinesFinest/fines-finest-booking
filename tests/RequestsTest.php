@@ -1,8 +1,8 @@
 <?php
 /**
- * Version 1.10, BP-86: Buchung als Anfrage. Annehmen, entscheiden, zurueckziehen, verfallen, samt Mails.
+ * Version 1.10: Buchung als Anfrage. Annehmen, entscheiden, zurueckziehen, verfallen, samt Mails.
  *
- * Zu jeder Zeile aus Abschnitt 3 von docs/PLAN-1.10.md steht hier oder in PendingBookingsTest ein Test.
+ * Zu jeder Zeile aus Abschnitt 3 des Plans zu 1.10 steht hier oder in PendingBookingsTest ein Test.
  *
  * @package FinesFinestBooking
  */

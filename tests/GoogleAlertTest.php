@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests fuer die Meldung einer gestoerten Google-Verbindung (BP-20).
+ * Tests fuer die Meldung einer gestoerten Google-Verbindung.
  *
  * Geprueft werden die Entscheidungen ohne Netz und ohne Mailversand: Art des Fehlers,
  * Stand des Vorfalls, faellige Mail, Sichtbarkeit und die Sperre gegen doppelten Versand.

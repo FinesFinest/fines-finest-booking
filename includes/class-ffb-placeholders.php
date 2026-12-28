@@ -305,7 +305,7 @@ class FFBooking_Placeholders {
 	/**
 	 * Maskiert das Plugin die Textwerte, bevor sie als params an Brevo gehen?
 	 *
-	 * Ab Werk nein. Brevo maskiert {{ params.X }} selbst (Test BP-59 am 05.12.2026: "<b>x</b>" kam als
+	 * Ab Werk nein. Brevo maskiert {{ params.X }} selbst (Test am 05.12.2026: "<b>x</b>" kam als
 	 * Text an, ein vorab maskiertes "&amp;" wurde doppelt maskiert und stand sichtbar in der Mail).
 	 * Wer in einer Vorlage den Brevo-Filter "safe" benutzt, schaltet die Maskierung von Brevo dort ab
 	 * und kann sie hier einschalten: Konstante FFBOOKING_BREVO_ESCAPE auf true (fines-finest-booking.php

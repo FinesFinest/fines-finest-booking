@@ -1,6 +1,6 @@
 <?php
 /**
- * Verlauf je Buchung: was wann passiert ist (BP-85).
+ * Verlauf je Buchung: was wann passiert ist.
  *
  * @package FinesFinestBooking
  */

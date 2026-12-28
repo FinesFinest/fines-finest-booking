@@ -984,7 +984,7 @@ class FFBooking_Admin {
 			'sort_order'       => $input['sort_order'] ?? 0,
 		);
 
-		// Anfrage (BP-86). Die Markierung unterscheidet "Kaestchen leer" von "Formular ohne dieses Feld".
+		// Anfrage. Die Markierung unterscheidet "Kaestchen leer" von "Formular ohne dieses Feld".
 		if ( isset( $input['approval_section'] ) ) {
 			$data['requires_approval'] = ! empty( $input['requires_approval'] );
 			$data['hold_hours']        = $input['hold_hours'] ?? 0;
@@ -1140,7 +1140,7 @@ class FFBooking_Admin {
 	}
 
 	/**
-	 * Adresse, unter der Fine den Buchungskalender eines Termintyps so sieht wie Kund*innen.
+	 * Adresse, unter der die Betreiber*in den Buchungskalender eines Termintyps so sieht wie Kund*innen.
 	 *
 	 * Ist eine Buchungsseite eingetragen, zeigt sie die Vorschau im Design der Website.
 	 * Sonst liefert das Plugin eine schlanke eigene Seite.
@@ -3528,7 +3528,7 @@ class FFBooking_Admin {
 	/**
 	 * Adresse des Feedback-Formulars, leer, solange es keine eigene Seite gibt.
 	 *
-	 * Die Konstante FFBOOKING_FEEDBACK_URL zeigt bis zur fertigen Formularseite (BP-57) auf die Startseite.
+	 * Die Konstante FFBOOKING_FEEDBACK_URL zeigt bis zur fertigen Formularseite auf die Startseite.
 	 * Eine Adresse ohne Pfad gilt darum als "noch keine", der Reiter zeigt den Link dann nicht.
 	 *
 	 * @param string|null $url Adresse, sonst die Konstante.

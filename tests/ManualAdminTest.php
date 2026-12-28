@@ -1,6 +1,6 @@
 <?php
 /**
- * Version 1.10, BP-75: Termin im Backend selbst eintragen.
+ * Version 1.10: Termin im Backend selbst eintragen.
  *
  * @package FinesFinestBooking
  */

@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests fuer die Meldungen an die Betreiber*in mit eigener Absenderadresse (BP-90): Antwortadresse,
+ * Tests fuer die Meldungen an die Betreiber*in mit eigener Absenderadresse: Antwortadresse,
  * Knopf "Antworten", Ersatzweg und Testmail.
  *
  * @package FinesFinestBooking

@@ -1,6 +1,6 @@
 <?php
 /**
- * Mail nach dem Termin (BP-74).
+ * Mail nach dem Termin.
  *
  * @package FinesFinestBooking
  */

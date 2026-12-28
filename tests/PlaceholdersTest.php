@@ -239,7 +239,7 @@ class PlaceholdersTest extends TestCase {
 	}
 
 	/**
-	 * Ab Werk aus (BP-59: Brevo maskiert selbst). Text geht roh raus, Links bleiben auf http und https begrenzt.
+	 * Ab Werk aus (Brevo maskiert selbst). Text geht roh raus, Links bleiben auf http und https begrenzt.
 	 */
 	public function test_brevo_params_roh_wenn_abgeschaltet() {
 		$this->assertFalse( FFBooking_Placeholders::brevo_escape(), 'Ab Werk aus.' );

@@ -1,6 +1,6 @@
 <?php
 /**
- * Version 1.10, BP-74: Mail nach dem Termin. Ab Werk aus, Planung, Versand, Abschalten je Termin.
+ * Version 1.10: Mail nach dem Termin. Ab Werk aus, Planung, Versand, Abschalten je Termin.
  *
  * @package FinesFinestBooking
  */

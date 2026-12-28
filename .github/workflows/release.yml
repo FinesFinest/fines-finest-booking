@@ -47,7 +47,7 @@ jobs:
         run: phpunit --testdox
 
       - name: Neue Texte gegen den vorigen Tag (nur Info)
-        # BP-80: Bei 0 neuen Texten gibt es nach dem Release keine Sprachluecke.
+        # Bei 0 neuen Texten gibt es nach dem Release keine Sprachluecke.
         continue-on-error: true
         run: |
           VORHER=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
